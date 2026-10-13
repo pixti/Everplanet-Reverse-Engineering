@@ -48,11 +48,13 @@ public final class SkillHandlers {
                 .register("PuCharUseSkill_AreaEvent", (c, b) -> areaEvent(c.game(), b))
                 .register("PuCharUseSkill_Teleport", (c, b) -> teleport(c.game(), b))
                 .register("PuCharUseSkill_Buff", (c, b) -> buff(c.game(), b))
-                .register("PuCharUseSkill_BuffDetach", (c, b) -> {
-                    if (!c.game().buffs().ride(b, false)) {
-                        NpcHandlers.replayAll(c.game(), "skill_buff_detach", b, "SKILL_BUFF");
-                    }
-                })
+                .register("PuCharUseSkill_BuffDetach", (c, b) -> buffDetach(c.game(), b))
+                .register("PuCharUseSkill_ForceMove", (c, b) -> acknowledge(c.game(), b, "ForceMove"))
+                .register("PuCharUseSkill_Drain", (c, b) -> acknowledge(c.game(), b, "Drain"))
+                .register("PuCharUseSkill_PlayWith", (c, b) -> acknowledge(c.game(), b, "PlayWith"))
+                .register("PuCharUseSkill_SimpleHandler", (c, b) -> acknowledge(c.game(), b, "SimpleHandler"))
+                .register("PuCharUseSkill_MinionCommand", (c, b) -> acknowledge(c.game(), b, "MinionCommand"))
+                .register("PuCharUseSkill_Decoy", (c, b) -> acknowledge(c.game(), b, "Decoy"))
                 .register("PuCharUseSkill_Heal", (c, b) -> heal(c.game(), b))
                 .register("PuCharUseSkill_CreateItem", (c, b) -> createItem(c.game(), b))
                 .register("PuCharDetachBuff", (c, b) -> {
@@ -407,18 +409,93 @@ public final class SkillHandlers {
 
     // ---- buff skills / consumables -------------------------------------------------------------------------------------
 
-    /** PuCharUseSkill_Buff [u64 skill][u32 tick][i32 slot | -1]...: a consumable (slot >= 0), a ride skill, or a replay. */
+    /** buff request target: [u64 skill][u32 tick][i32 slot][u32 1][15 B mask][u8 0][u32 target] (T3 decoded 56/56). */
+    private static final int BUFF_TARGET_AT = 40;
+
+    /**
+     * PuCharUseSkill_Buff [u64 skill][u32 tick][i32 slot | -1][u32 1][archive target]..[u8 seq][u32 skill][u8 lvl][ff][0]:
+     * a consumable (slot >= 0), a ride skill, else a buff skill. T3 answer of a buff skill (56/56): MP (PdChangeLevel
+     * there, T1 PdStatArchive form here) -> buff element ON on the target -> PdSkillCast [caster][skill][seq][position].
+     * Skills without SrBuff fall back to the captured T1 answer, else only the cast is answered (the client stays
+     * usable).
+     */
     void buff(GameSession s, byte[] body) {
         int slot = body.length >= 20 ? new PacketReader(body, 16).i32() : -1;
         if (slot >= 0) {
             consumable(s, body, slot, null);
             return;
         }
-        if (!s.buffs().ride(body, true)) {
-            s.buffs().autoDismount("buff skill");
-            NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF");
+        if (s.buffs().ride(body, true)) {
+            skillMp(s, body, "ride");
+            return;
+        }
+        s.buffs().autoDismount("buff skill");
+        if (body.length < 12 || s.player().isDead()) {
+            return;
+        }
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        int lvl = (int) Math.max(1, skill64 >>> 32);
+        Long buff = s.data().skills().srBuff(sk, lvl);
+        if (buff == null && NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF")) {
+            skillMp(s, body, "buff");
+            return;
         }
         skillMp(s, body, "buff");
+        long pid = s.playerId();
+        long target = body.length >= BUFF_TARGET_AT + 4 ? new PacketReader(body, BUFF_TARGET_AT).u32() : pid;
+        if (buff != null) {
+            if (target == pid || target == 0) {
+                s.buffs().on(buff, "buff skill " + sk + " L" + lvl + " (T3 form)");
+            } else {
+                s.send("PdStatArchive", StatArchive.buff(target, s.player().nextBuffSerial(), buff, true, s.ctx().clock().tickMs()),
+                        String.format("gen(buff skill %d buff %d ON on 0x%08X, T3 form)", sk, buff, target));
+            }
+        }
+        int seq = body.length >= 8 ? body[body.length - 8] & 0xff : 0;
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(buff skill " + sk + " L" + lvl + " cast seq " + seq + ")");
+        s.mark("SKILL_BUFF");
+    }
+
+    /**
+     * PuCharUseSkill_BuffDetach [u64 skill][u32 tick]..: a ride swap / dismount, else the skill's buff goes OFF and the
+     * cast is answered (T3 18: PdSkillCast, with the buff element OFF when one was on).
+     */
+    void buffDetach(GameSession s, byte[] body) {
+        if (s.buffs().ride(body, false) || body.length < 12) {
+            return;
+        }
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        Long buff = s.data().skills().srBuff(sk, (int) Math.max(1, skill64 >>> 32));
+        if (buff == null && NpcHandlers.replayAll(s, "skill_buff_detach", body, "SKILL_BUFF")) {
+            return;
+        }
+        if (buff != null) {
+            s.buffs().off(buff, "skill " + sk + " detached");
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(s.playerId(), skill64, s.nextHealSeq(), s.buffs().castPos()), "gen(buff detach " + sk + ", T3 form)");
+    }
+
+    /**
+     * skill requests whose effect was never captured (ForceMove, Drain, PlayWith, SimpleHandler, MinionCommand, Decoy):
+     * the cast is answered with PdSkillCast and the MP is taken, so the client finishes the cast and keeps its skills
+     * usable. The effect itself (knock-back, summons, decoys) is not generated - EverPlanet docs/java-server/WORK.md 4.19.
+     */
+    void acknowledge(GameSession s, byte[] body, String kind) {
+        if (body.length < 12 || s.player().isDead()) {
+            return;
+        }
+        s.buffs().autoDismount(kind + " skill");
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        long cd = s.data().skills().levelCooldownMs(sk, (int) Math.max(1, skill64 >>> 32));
+        if (cd > 0) {
+            s.send("PdStatArchive", StatArchive.cooldown(s.playerId(), sk, cd), "gen(skill " + sk + " cooldown " + cd + " ms)");
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(s.playerId(), skill64, s.nextHealSeq(), s.buffs().castPos()),
+                "gen(" + kind + " skill " + sk + ": cast acknowledged, effect not generated)");
+        skillMp(s, body, kind);
     }
 
     /**

@@ -155,7 +155,13 @@ public final class MonsterAi {
         }
         int[] l = legs.get(i);
         m.seg = new LiveMonster.Segment(l[0], l[1], l[2], l[3], now(), m.walk);
-        s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], m.walk));
+        // T3 (K based client) wanders with PcIntelMoveTo only (24,710 moves, no PdIntelIdlePathMove); T1 used the
+        // idle path form. --idle-move idlepath restores the T1 / Python form.
+        if (s.options().idleMoveTo()) {
+            s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, l[0], l[1], l[2], l[3], m.walk));
+        } else {
+            s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], m.walk));
+        }
         double dur = Math.hypot(l[2] - l[0], l[3] - l[1]) / m.walk;
         s.after(dur, () -> walkLegs(m, gen, w, legs, i + 1));
     }

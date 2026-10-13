@@ -21,7 +21,7 @@ public record GameOptions(
         Integer aggroLevelGap, Double aggroLowRange, Double leashRange, boolean zoneBuffsInMoveZone, boolean planetBuffOnEntry,
         boolean nextBuff, boolean fp, boolean originalDamageModel, String reactorAuto, boolean regionDotRecord, boolean healRecord,
         boolean skillCastAtCaster, boolean homingChase, boolean chaseCollision, Integer startMap, boolean npcDialog,
-        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves, boolean monsterCollision, boolean playerCollisionLog, int adminPort) {
+        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves, boolean monsterCollision, boolean playerCollisionLog, int adminPort, boolean idleMoveTo, String logDir) {
 
     public static GameOptions defaults() {
         return new Builder().build();
@@ -69,13 +69,16 @@ public record GameOptions(
         public boolean monsterCollision = true;
         public boolean playerCollisionLog = true;
         public int adminPort = 3399;
+        public boolean idleMoveTo = true;
+        /** server log folder; null = {@code <reference root>/logs/java-server}, "off" = console only. */
+        public String logDir;
 
         public GameOptions build() {
             return new GameOptions(entryBatch, uncapturedMaps, bagSize, saveDir, save, autosaveSeconds, spawnRoll, monsterRanks,
                     monsterMove, monsterAttack, drops, killExp, durabilityLoss, durabilityLossScale, aggroRange, aggroMax, packAggro,
                     aggroLevelGap, aggroLowRange, leashRange, zoneBuffsInMoveZone, planetBuffOnEntry, nextBuff, fp, originalDamageModel,
                     reactorAuto, regionDotRecord, healRecord, skillCastAtCaster, homingChase, chaseCollision, startMap, npcDialog,
-                    reactorEngine, portalGeneral, seed, importSaves, monsterCollision, playerCollisionLog, adminPort);
+                    reactorEngine, portalGeneral, seed, importSaves, monsterCollision, playerCollisionLog, adminPort, idleMoveTo, logDir);
         }
 
         private static boolean onOff(String v, String on, String off) {
@@ -123,6 +126,8 @@ public record GameOptions(
                 Map.entry("--chase-collision", (b, v) -> b.chaseCollision = onOff(v, "on", "off")),
                 Map.entry("--player-collision", (b, v) -> b.playerCollisionLog = onOff(v, "log", "off")),
                 Map.entry("--admin-port", (b, v) -> b.adminPort = Integer.parseInt(v)),
+                Map.entry("--idle-move", (b, v) -> b.idleMoveTo = onOff(v, "moveto", "idlepath")),
+                Map.entry("--log-dir", (b, v) -> b.logDir = v),
                 Map.entry("--start-map", (b, v) -> b.startMap = Integer.parseInt(v)),
                 Map.entry("--seed", (b, v) -> b.seed = Long.parseLong(v)),
                 Map.entry("--import-saves", (b, v) -> b.importSaves = Path.of(v)));

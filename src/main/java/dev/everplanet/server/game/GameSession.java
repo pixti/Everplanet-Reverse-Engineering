@@ -288,6 +288,7 @@ public final class GameSession {
         byte[] b = map == 0 && mz[4] == 3 ? mz : MoveZone.withField2(mz, ctx.clock().zoneTick(map));
         moveZone = b;
         viaPortal = portal;
+        nextZone();                      // the old map's timers (monster moves, ticks) stop now, not at the client's ack
         for (long inst : Set.copyOf(areaEvents)) {
             removeAreaEvent(inst, "map change");
         }
