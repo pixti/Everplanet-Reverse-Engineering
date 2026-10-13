@@ -70,6 +70,11 @@ public class CharacterSave {
     public Map<String, Integer> professions = new TreeMap<>();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> recipes = new ArrayList<>();
+    /** Java only (T3 mail / attendance). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<SavedPost> posts = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<String> attendance = new ArrayList<>();
 
     private final Map<String, Object> extra = new TreeMap<>();
 
@@ -84,6 +89,18 @@ public class CharacterSave {
 
     /** a timed buff kept over a relog (start wall time t in seconds, duration ms). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class SavedPost {
+        public int id;
+        public String sender;
+        public String title;
+        public String body;
+        public long sent;
+        public long expire;
+        public boolean read;
+        public long item;
+        public int count;
+    }
+
     public static class SavedBuff {
         public long group;
         public long serial;

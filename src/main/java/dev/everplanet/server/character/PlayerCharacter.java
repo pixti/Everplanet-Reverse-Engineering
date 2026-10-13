@@ -59,6 +59,7 @@ public final class PlayerCharacter {
     private Inventory inventory;
     private final QuestLog quests = new QuestLog();
     private final Professions professions = new Professions();
+    private final Mailbox mailbox = new Mailbox();
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -175,6 +176,7 @@ public final class PlayerCharacter {
         c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
         c.rebirthDay = s.rebirthDay;
         c.professions.load(s.professions, s.recipes);
+        c.mailbox.load(s.posts, s.attendance);
         c.extra.putAll(s.extra());
         return c;
     }
@@ -237,6 +239,8 @@ public final class PlayerCharacter {
         });
         s.professions = professions.savedGrades();
         s.recipes = professions.savedRecipes();
+        s.posts = mailbox.savedPosts();
+        s.attendance = mailbox.savedDays();
         extra.forEach(s::putExtra);
         return s;
     }
@@ -417,6 +421,10 @@ public final class PlayerCharacter {
 
     public Professions professions() {
         return professions;
+    }
+
+    public Mailbox mailbox() {
+        return mailbox;
     }
 
     public synchronized List<long[]> quickSlots() {

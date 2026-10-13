@@ -218,7 +218,7 @@ public final class NpcHandlers {
 
     /**
      * PuNpcInteractService [npc][service] -> PdInvokeGameService [service][npc][16 B 0] (T1 26/26) for a service in the
-     * NPC's NpcTable b8; mailbox (14) also PdOnOpenPostBox [8 B 0] (3/3).
+     * NPC's NpcTable b8; mailbox (14) also PdOnOpenPostBox (T1 3/3 empty, generated from the mailbox: {@link MailHandlers}).
      */
     void service(GameSession s, byte[] body) {
         if (body.length < 12) {
@@ -234,7 +234,7 @@ public final class NpcHandlers {
         }
         s.send("PdInvokeGameService", GameMessages.invokeGameService(svc, npc), String.format("gen(service %d npc 0x%08X)", svc, npc));
         if (svc == 14) {
-            s.send("PdOnOpenPostBox", PacketWriter.message("PdOnOpenPostBox").zeros(8).toBytes(), "gen(service 14)");
+            MailHandlers.openPostBox(s);
         }
         s.mark("NPC_SERVICE");
     }

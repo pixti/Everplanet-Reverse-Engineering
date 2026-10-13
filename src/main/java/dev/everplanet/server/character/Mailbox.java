@@ -1,0 +1,133 @@
+package dev.everplanet.server.character;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * Posts and the attendance record of a character (T3 2nd capture; Java-only save keys {@code posts}, {@code attendance}).
+ *
+ * <p>Post ids are one byte on the wire (PdOnOpenPostBox element [u8 id]), so the smallest free id 1..255 is used.
+ * Times are the wire form: low 16 bits = days since 1900-01-01, high 16 bits = seconds of the day / 2 (LIKELY: the
+ * T3 posts of the 2026-10-05 and 2026-10-08 sessions decode to those dates; a post expires 30 days later, T3 4/4).
+ */
+public final class Mailbox {
+
+    public static final int EXPIRE_DAYS = 30;
+    private static final LocalDate DAY_ZERO = LocalDate.of(1900, 1, 1);
+
+    /** one post; {@code item} 0 = no attachment. */
+    public record Post(int id, String sender, String title, String body, long sent, long expire, boolean read, long item, int count) {
+
+        Post withRead() {
+            return new Post(id, sender, title, body, sent, expire, true, item, count);
+        }
+
+        Post withTaken(int n) {
+            return n >= count ? new Post(id, sender, title, body, sent, expire, read, 0, 0)
+                    : new Post(id, sender, title, body, sent, expire, read, item, count - n);
+        }
+    }
+
+    private final Map<Integer, Post> posts = new TreeMap<>();
+    private final TreeSet<String> attended = new TreeSet<>();
+
+    /** the wire time of a moment. */
+    public static long wireTime(LocalDateTime t) {
+        long day = ChronoUnit.DAYS.between(DAY_ZERO, t.toLocalDate());
+        return (t.toLocalTime().toSecondOfDay() / 2L) << 16 | (day & 0xffff);
+    }
+
+    /** adds a post; null when all 255 ids are taken. */
+    public synchronized Post add(String sender, String title, String body, long item, int count, LocalDateTime now) {
+        int id = 1;
+        while (posts.containsKey(id)) {
+            id++;
+        }
+        if (id > 255) {
+            return null;
+        }
+        Post p = new Post(id, sender, title, body, wireTime(now), wireTime(now.plusDays(EXPIRE_DAYS)), false, item, count);
+        posts.put(id, p);
+        return p;
+    }
+
+    public synchronized List<Post> all() {
+        return List.copyOf(posts.values());
+    }
+
+    public synchronized List<Post> unread() {
+        return posts.values().stream().filter(p -> !p.read()).toList();
+    }
+
+    public synchronized Post get(int id) {
+        return posts.get(id);
+    }
+
+    public synchronized Post markRead(int id) {
+        return posts.computeIfPresent(id, (k, p) -> p.withRead());
+    }
+
+    /** {@code n} of the attachment taken; the attachment is gone when all of it was taken. */
+    public synchronized Post takeAttachment(int id, int n) {
+        return posts.computeIfPresent(id, (k, p) -> p.withTaken(n));
+    }
+
+    /** removes read posts without an attachment; returns how many. */
+    public synchronized int discardRead() {
+        int before = posts.size();
+        posts.values().removeIf(p -> p.read() && p.item() == 0);
+        return before - posts.size();
+    }
+
+    /** records an attendance day (ISO date); false when it was already recorded. */
+    public synchronized boolean attend(LocalDate day) {
+        return attended.add(day.toString());
+    }
+
+    /** attendance days in the month of {@code day}. */
+    public synchronized int attendedInMonth(LocalDate day) {
+        String prefix = day.toString().substring(0, 7);
+        return (int) attended.stream().filter(d -> d.startsWith(prefix)).count();
+    }
+
+    synchronized void load(List<CharacterSave.SavedPost> saved, List<String> days) {
+        posts.clear();
+        attended.clear();
+        if (saved != null) {
+            for (CharacterSave.SavedPost s : saved) {
+                posts.put(s.id, new Post(s.id, s.sender, s.title, s.body, s.sent, s.expire, s.read, s.item, s.count));
+            }
+        }
+        if (days != null) {
+            attended.addAll(days);
+        }
+    }
+
+    synchronized List<CharacterSave.SavedPost> savedPosts() {
+        List<CharacterSave.SavedPost> out = new ArrayList<>();
+        for (Post p : posts.values()) {
+            CharacterSave.SavedPost s = new CharacterSave.SavedPost();
+            s.id = p.id();
+            s.sender = p.sender();
+            s.title = p.title();
+            s.body = p.body();
+            s.sent = p.sent();
+            s.expire = p.expire();
+            s.read = p.read();
+            s.item = p.item();
+            s.count = p.count();
+            out.add(s);
+        }
+        return out;
+    }
+
+    synchronized List<String> savedDays() {
+        return List.copyOf(attended);
+    }
+}
