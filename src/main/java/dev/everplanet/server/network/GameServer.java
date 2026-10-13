@@ -51,6 +51,7 @@ public final class GameServer implements AutoCloseable {
     private final Set<ClientConnection> connections = ConcurrentHashMap.newKeySet();
     private final Thread acceptThread;
     private final ScheduledExecutorService autosave;
+    private AdminServer admin;
 
     private GameServer(ServerSocket serverSocket, ServerContext context, MessageDispatcher dispatcher, MessageNames names) {
         this.serverSocket = serverSocket;
@@ -101,6 +102,13 @@ public final class GameServer implements AutoCloseable {
                     : MessageNames.of(dispatcher.handledNames());
             GameServer server = new GameServer(socket, ctx, dispatcher, names);
             server.acceptThread.start();
+            if (game.adminPort() > 0) {
+                try {
+                    server.admin = AdminServer.start(game.adminPort(), ctx);
+                } catch (IOException e) {
+                    LOG.warning("admin channel NOT started on port " + game.adminPort() + ": " + e.getMessage() + " (game server unaffected)");
+                }
+            }
             if (game.save() && game.autosaveSeconds() > 0) {
                 long ms = (long) (game.autosaveSeconds() * 1000);
                 server.autosave.scheduleWithFixedDelay(() -> character.save("autosave"), ms, ms, TimeUnit.MILLISECONDS);
@@ -140,6 +148,11 @@ public final class GameServer implements AutoCloseable {
         return serverSocket.getLocalPort();
     }
 
+    /** the admin channel, or null when it is off. */
+    public AdminServer admin() {
+        return admin;
+    }
+
     public ServerContext context() {
         return context;
     }
@@ -147,6 +160,9 @@ public final class GameServer implements AutoCloseable {
     @Override
     public void close() throws IOException {
         serverSocket.close();
+        if (admin != null) {
+            admin.close();
+        }
         connections.forEach(ClientConnection::close);
         autosave.shutdownNow();
         context.character().save("server stop");

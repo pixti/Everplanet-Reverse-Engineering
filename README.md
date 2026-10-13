@@ -20,7 +20,7 @@ Java 로 독립적으로 재구현합니다.
 | 한국어 클라이언트 실접속 | **아직 확인 전** |
 | 충돌 월드 (몬스터 벽 차단, 리액터 문) | 이식, Python 대비 동일 결과 테스트 |
 | 원본 클라 피해 판정 함수 (명중·회피·막기·치명) | 기계어를 Java 로 이식, Unicorn 실행 결과와 3,000건 동일 |
-| 관리자 콘솔 (GameConsole) | 미이식 |
+| 관리자 채널 (기준 프로젝트의 GameConsole GUI 호환, 127.0.0.1:3399) | 이식 |
 
 기능별 상세 표·추측 기록·다음 작업: [WORK.md](WORK.md)
 
@@ -67,6 +67,8 @@ build\install\everplanet-server\bin\everplanet-server.bat --reference-root ..\Ev
   `--save-dir`, `--import-saves`, `--no-save` 로 바꿀 수 있습니다.
 - 옵션 목록: 잘못된 옵션을 주면 전체 사용법이 출력됩니다. 게임 옵션은 Python `ep_server.py` 와 이름·기본값이 같습니다.
 - Ctrl+C 로 종료 (종료 시 저장).
+- 테스트 도구: 기준 프로젝트의 GameConsole GUI(`py -3.13 ..\EverPlanet	ools\local_server\game_console.py`)가
+  관리자 채널(127.0.0.1:3399, `--admin-port 0` 이면 꺼짐)로 이동·아이템·EXP·회복·몬스터 생성 명령을 보냅니다.
 
 ## 테스트
 ```bat

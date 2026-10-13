@@ -74,6 +74,11 @@ public final class Regions {
         return row != null && row.has("b1") ? row.get("b1").asText() : null;
     }
 
+    /** the MoRegion ids the client last reported it is inside, sorted. */
+    public List<Long> insideRegions() {
+        return sorted(inside, Set.of());
+    }
+
     /** PuChaEsNotify carries the full set the client is inside -> diff with the last set. */
     public void update(List<Long> ids) {
         Set<Object> old = inside;

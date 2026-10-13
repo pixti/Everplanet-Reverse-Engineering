@@ -28,6 +28,7 @@ public final class TestServers {
         b.game.bagSize = 24;
         b.game.monsterMove = false;
         b.game.seed = 1L;
+        b.game.adminPort = 0;
         return b;
     }
 

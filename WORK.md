@@ -40,6 +40,7 @@ K = 한국어 클라이언트.
 | 캐릭터 생성 9직업 · 이름 확인 · 삭제 · 복구 | ✅ | ✅ | ✅ 생성 바이트 동일 | 미검증 | | | |
 | 게임 서버 진입 · 맵 진입 · 캐릭터 선택 복귀 · 재진입 | ✅ | ✅ | ✅ 재생 + 마일스톤 순서 | 미검증 | | | |
 | 세이브 (원자적 쓰기, 자동 저장, 종료 저장, 첫 실행 시 Python 세이브 복사) | ✅ | ✅ | ✅ 기동 확인 | 미검증 | | | |
+| 관리자 채널 (GameConsole GUI, 127.0.0.1:3399 JSON 줄) — 이동·아이템·EXP·회복·몬스터 생성 등 21개 명령 | ✅ | ✅ | ✅ AdminServerTest | — (테스트 도구) | | | |
 | 잘못된 요청 · 핸들러 예외 → 연결 유지 | ✅ | ✅ | ✅ Robustness + 캡처 요청 760개 재생 | — | | | |
 
 ### 2.2 월드 · 이동
@@ -143,7 +144,8 @@ K = 한국어 클라이언트.
 | 기능 | 이유 | 영향 |
 |---|---|---|
 | 충돌 진단 로그 (`collision_diag.py`) | 분석용 로그 | 없음 (플레이어 벽 통과 검사는 이식) |
-| GameConsole / 관리자 채널 (`admin_server.py`, 3399) | 테스트 도구, 서버 기능 아님 | 아이템 지급·이동 명령 없음 |
+| '!콘솔' 채팅 명령 (GameConsole 창 띄우기) | GUI 실행은 Python 도구 몫 | GameConsole 은 직접 실행 (`py -3.13 tools\local_server\game_console.py`) |
+| `log_tail` 관리자 명령 | Java 는 콘솔 로그만 씀 | GameConsole 로그 탭이 비어 있음 |
 | `--stat-config`, `--exp-set/find`, `--marble-*`, `--movespeed-*`, `--dur-set` | 캡처 재생 바이트 패치 실험 | 없음 |
 | `--ai-resync-on-hit`, `--idle-state-on-return`, `--heal-t2-cast` | Python 실험 옵션 | 없음 |
 | `--ai-log`, `--pos-log-interval`, `--log-name`, `--fixture`, `--appear-gen` | 로그·분석용 / 생성이 항상 켜짐 | 없음 |
@@ -260,6 +262,7 @@ K = 한국어 클라이언트.
 | `ProfessionHandlersTest` | ProfessionDb·RecipeTable, T3 응답 바이트, T3 요청 소켓 재생 (세이브 캐릭터 899) |
 | `CraftHandlersTest` | T3 레코드 전후 재현, 강화/판별/장착/해제 응답 바이트, 비용식, GameConstDb 표 |
 | `ClientHitFunctionTest` | 원본 판정 함수 0xa030f0 Java 이식 ↔ Unicorn 실행 결과 3,000건 (결과·방어 전·최종 피해), 몬스터 프리셋 연결 600건 |
+| `AdminServerTest` | GameConsole 프로토콜로 상태·아이템·이동·회복·live 명령이 게임 세션에 반영되는지 (소켓) |
 | `CollisionGoldenTest` | 맵 257·263·513·516·2049 의 벽 수(종류별)·벽 표본·임의 이동 300건 ↔ Python `tools/collision/world.py` |
 | `CapturedRequestsSoakTest` | T1 캡처 11개 + T3 캡처 2개 세션의 게임 요청 142종 ~1,500개를 실제 세이브 캐릭터(899, L48)에 재생, 몬스터 AI 켬 → 핸들러·타이머 경고 0 |
 | `ConnectionRobustnessTest` | 빈 본문·잘린 요청·모르는 클래스·길이 초과·프레임 중간 종료 |
