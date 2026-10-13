@@ -93,10 +93,20 @@ class RulesGoldenTest {
             same(w.path("hit"), ms == null ? null : tree(java.util.Arrays.asList(ms.hitMs(), ms.mult())), k + " hit");
             SkillData.DamageCoef dc = sd.damageCoef(sid, 1);
             same(w.path("coef"), dc == null ? null : tree(List.of(dc.d(), dc.base(), dc.r())), k + " coef");
-            SkillData.Area ar = sd.area(sid);
-            same(w.path("area"), ar == null ? null : tree(List.of(ar.intervalMs(), ar.ticks(), ar.radius(), ar.range())), k + " area");
+            // SrAreaEvent: Java reads the flag-bit layout (areaEvents below); the reference only knew two records
             assertEquals(w.path("targets").asInt(), sd.maxTargets(sid), k + " targets");
         });
+    }
+
+    /** SrAreaEvent flag-bit layout: values match the skill texts (5 / 6 hits, 4 m circles, 9 m projectile). */
+    @Test
+    void areaEvents() {
+        SkillData sd = services.data().skills();
+        assertEquals(new SkillData.Area(128, 1, (float) 2.2, 9.0), sd.area(2160003));
+        assertEquals(new SkillData.Area(128, 5, 3.0, 0.0), sd.area(2160007));
+        assertEquals(new SkillData.Area(1000, 12, 4.0, 0.0), sd.area(2010114));
+        assertEquals(new SkillData.Area(1000, 6, 4.0, 0.0), sd.area(2020004));
+        assertEquals(new SkillData.Area(400, 4, 3.0, 0.0), sd.area(2160011));
     }
 
     /** SrBuff inside SrDamage: 2030004 L1 puts 1021011 on the target 25 % of the time (T3: element on the hit monster). */

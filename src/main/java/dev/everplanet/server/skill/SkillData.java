@@ -500,10 +500,15 @@ public final class SkillData {
         return new DamageCoef(f.getOrDefault(0, 1.0), f.getOrDefault(3, 0.0), f.getOrDefault(4, 0.0));
     }
 
+    /** fields per flag bit of SrAreaEvent [1, 1, flags, ...] in bit order (bit 8 = shape, radius, ?). */
+    private static final int[] AREA_FIELDS = {1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1};
+
     /**
-     * SrAreaEvent of a player skill (SUSPECTED meanings from 2160003 / 2160007): floats > 0x3f000000 among v[7:];
-     * range = largest float >= 5 except 8.0 (flight speed), radius = largest in 0.5..5 (default 2.0), ticks v[6] (1..10),
-     * projectile (range > 0) = one pass.
+     * SrAreaEvent [1, 1, flags, fields in flag bit order]: bit 0 duration ms, bit 1 interval ms, bit 5 hit count, bit 7
+     * flight speed, bit 8 [shape, radius, ?], bit 9 range (projectile). LIKELY: the field counts fit all 9 decoded
+     * records (2160003 0x3ab: 1024, 128, 1, 3, 8.0, [6, 2.2, 1], 9.0; 2010114 0x13: 12000, 1000, 1). Without bit 8 the
+     * radius is the skill record's target circle ([.., 6, radius, ..], stRangeFar). Hits: bit 5 count, else duration /
+     * interval, else 1.
      */
     public Area area(long skill) {
         JsonNode r = row(skill);
@@ -516,24 +521,72 @@ public final class SkillData {
                 }
             }
         }
-        if (v == null || v.size() < 8) {
+        if (v == null || v.size() < 3 || !Json.isInt(v.get(2))) {
             return null;
         }
-        List<Double> fl = new ArrayList<>();
-        for (int i = 7; i < v.size(); i++) {
-            JsonNode x = v.get(i);
-            if (Json.isInt(x) && Json.asLong(x) > 0x3f000000L) {
-                fl.add(Numbers.f32Bits(Json.asLong(x)));
+        long flags = Json.asLong(v.get(2));
+        Map<Integer, List<JsonNode>> f = new HashMap<>();
+        int p = 3;
+        for (int bit = 0; bit < AREA_FIELDS.length; bit++) {
+            if ((flags & (1L << bit)) != 0) {
+                List<JsonNode> vals = new ArrayList<>();
+                for (int k = 0; k < AREA_FIELDS[bit] && p < v.size(); k++) {
+                    vals.add(v.get(p++));
+                }
+                f.put(bit, vals);
             }
         }
-        double rng = fl.stream().filter(f -> f >= 5.0 && f != 8.0).mapToDouble(Double::doubleValue).max().orElse(0.0);
-        double rad = fl.stream().filter(f -> f >= 0.5 && f < 5.0).mapToDouble(Double::doubleValue).max().orElse(2.0);
-        int ticks = Json.isInt(v.get(6)) && Json.asLong(v.get(6)) >= 1 && Json.asLong(v.get(6)) <= 10 ? (int) Json.asLong(v.get(6)) : 1;
-        if (rng > 0) {
+        long dur = intField(f, 0, 0);
+        long interval = intField(f, 1, 0);
+        long count = intField(f, 5, 0);
+        double radius = f.containsKey(8) && f.get(8).size() >= 2 ? floatOf(f.get(8).get(1)) : 0;
+        if (radius <= 0) {
+            radius = recordRadius(b16);
+        }
+        double range = f.containsKey(9) && !f.get(9).isEmpty() ? floatOf(f.get(9).get(0)) : 0;
+        int ticks;
+        if (range > 0) {
+            ticks = 1;
+        } else if (count >= 1 && count <= 30) {
+            ticks = (int) count;
+        } else if (dur > 0 && interval > 0) {
+            ticks = (int) Math.max(1, Math.min(30, Math.round((double) dur / interval)));
+        } else {
             ticks = 1;
         }
-        int interval = Json.isInt(v.get(2)) ? (int) Json.asLong(v.get(2)) : 300;
-        return new Area(interval, ticks, rad, rng);
+        return new Area(interval > 0 ? (int) interval : 300, ticks, radius > 0 ? radius : 2.0, range);
+    }
+
+    private static long intField(Map<Integer, List<JsonNode>> f, int bit, long dflt) {
+        List<JsonNode> l = f.get(bit);
+        return l != null && !l.isEmpty() && Json.isInt(l.get(0)) ? Json.asLong(l.get(0)) : dflt;
+    }
+
+    /** a field written as float bits (0.1 .. 100) or a plain small integer. */
+    private static double floatOf(JsonNode x) {
+        if (!Json.isInt(x)) {
+            return x != null && x.isNumber() ? x.asDouble() : 0;
+        }
+        long b = Json.asLong(x);
+        if (b > 0x3d000000L && b < 0x43000000L) {
+            return Numbers.f32Bits(b);
+        }
+        return b < 1000 ? b : 0;
+    }
+
+    /** the skill record's target circle: the last [6, radius] pair with a float radius 0.5 .. 50 (stRangeFar, LIKELY). */
+    private static double recordRadius(JsonNode b16) {
+        JsonNode v = b16 == null ? null : b16.get("v");
+        double out = 0;
+        for (int i = 0; v != null && i + 1 < v.size(); i++) {
+            if (Json.isInt(v.get(i)) && Json.asLong(v.get(i)) == 6 && Json.isInt(v.get(i + 1))) {
+                long b = Json.asLong(v.get(i + 1));
+                if (b > 0x3f000000L && b < 0x42480000L) {
+                    out = Numbers.f32Bits(b);
+                }
+            }
+        }
+        return out;
     }
 
     /** '대상: {stMaxCount}명': base record ... 25|27, N ... (SUSPECTED); default 5. */
