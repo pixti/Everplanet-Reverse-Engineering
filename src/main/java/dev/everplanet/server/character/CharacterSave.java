@@ -70,6 +70,8 @@ public class CharacterSave {
     public Map<String, Integer> professions = new TreeMap<>();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> recipes = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, List<Integer>> professionPractice = new TreeMap<>();
     /** Java only (T3 mail / attendance). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<SavedPost> posts = new ArrayList<>();

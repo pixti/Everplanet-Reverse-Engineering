@@ -7,6 +7,7 @@ import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.reactor.ReactorMachine;
@@ -263,6 +264,12 @@ public final class Reactors {
                 int cnt = pc.quests().count(q, mi);
                 if (mi < ms.size() && cnt >= 0 && ms.get(mi).count() > 0 && cnt >= ms.get(mi).count()) {
                     return new Refusal(message(v).message(), "quest " + q + " mission " + mi + " already complete");
+                }
+            } else if ("PiGatherResource".equals(n) && v.size() > 3 && Json.isInt(v.get(3))) {
+                int prof = (int) Json.asLong(v.get(3));
+                if (pc.professions().grade(prof) == 0) {
+                    var p = s.data().professions().profession(prof);
+                    return new Refusal(0, (p == null ? "전문 기술" : p.name()) + "을(를) 배워야 채집할 수 있습니다");
                 }
             } else if ("PiPlanetDailyGift".equals(n)) {
                 if (PlanetData.today().equals(pc.planetWellDay())) {
@@ -568,6 +575,7 @@ public final class Reactors {
                 }
             }
             case "PiPlanetDailyGift" -> s.planets().dailyGift(r, v);
+            case "PiGatherResource" -> gather(v);
             case "PiItemGive" -> {
                 long[] ic = itemCount(v);
                 Inventory.AddResult ar = inv.add(ic[0], (int) ic[1]);
@@ -688,6 +696,67 @@ public final class Reactors {
                 s.monsters().alert(mon);
             }
         }
+    }
+
+    /**
+     * PiGatherResource [text, 0, 0, profession, n, chance, (k, (item, count, weight) x k) x ..]: gathering ore / herbs.
+     * GUESSES (never captured): the first list always gives one item picked by weight, every further list gives one more
+     * with v[5] / 2^20; the profession gains its ProfessionDb xp per gather and the practice is shown with
+     * PdPracticeProfession [profession][level][xp][xp to next] (T3 form of the farming harvest).
+     */
+    private void gather(JsonNode v) {
+        if (v.size() < 7 || !Json.isInt(v.get(3))) {
+            return;
+        }
+        int prof = (int) Json.asLong(v.get(3));
+        double bonus = Json.isInt(v.get(5)) ? Json.asLong(v.get(5)) / 1048576.0 : 0;
+        Inventory inv = s.player().inventory();
+        List<byte[]> ents = new ArrayList<>();
+        List<String> got = new ArrayList<>();
+        int p = 6;
+        boolean first = true;
+        while (p < v.size() && Json.isInt(v.get(p))) {
+            int k = (int) Json.asLong(v.get(p++));
+            List<long[]> items = new ArrayList<>();
+            for (int i = 0; i < k && p + 2 < v.size(); i++, p += 3) {
+                items.add(new long[] {Json.asLong(v.get(p)), Json.asLong(v.get(p + 1)), Json.asLong(v.get(p + 2))});
+            }
+            boolean roll = first || s.rng().nextDouble() < bonus;
+            first = false;
+            long total = items.stream().mapToLong(x -> x[2]).sum();
+            if (!roll || total <= 0) {
+                continue;
+            }
+            double x = s.rng().nextDouble() * total;
+            for (long[] it : items) {
+                x -= it[2];
+                if (x < 0) {
+                    var ar = inv.add(it[0], (int) Math.max(1, it[1]));
+                    ents.addAll(ar.entries());
+                    if (ar.added() > 0) {
+                        got.add(it[0] + " x" + ar.added());
+                        s.loot().itemMissions(it[0]);
+                    }
+                    break;
+                }
+            }
+        }
+        if (!ents.isEmpty()) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(gathered " + got + ", GUESS rule)");
+        }
+        var pd = s.data().professions();
+        var info = pd.profession(prof);
+        int[] lx = s.player().professions().practice(prof);
+        int level = lx[0];
+        int xp = lx[1] + (info == null || info.xp() <= 0 ? 100 : info.xp());
+        while (pd.xpToNext(level) > 0 && xp >= pd.xpToNext(level)) {
+            xp -= pd.xpToNext(level);
+            level++;
+        }
+        s.player().professions().setPractice(prof, level, xp);
+        s.send("PdPracticeProfession", PacketWriter.message("PdPracticeProfession").u32(prof).u32(level).u32(xp).u32(pd.xpToNext(level)).toBytes(),
+                "gen(profession " + prof + " practice L" + level + " xp " + xp + "/" + pd.xpToNext(level) + ", T3 form)");
+        s.save("gathering");
     }
 
     /**

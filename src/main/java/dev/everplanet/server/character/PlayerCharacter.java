@@ -179,7 +179,7 @@ public final class PlayerCharacter {
         c.waypointUses = s.waypointUses;
         c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
         c.rebirthDay = s.rebirthDay;
-        c.professions.load(s.professions, s.recipes);
+        c.professions.load(s.professions, s.recipes, s.professionPractice);
         c.mailbox.load(s.posts, s.attendance);
         if (s.achievements != null) {
             c.achievementsRewarded.addAll(s.achievements);
@@ -246,6 +246,7 @@ public final class PlayerCharacter {
         });
         s.professions = professions.savedGrades();
         s.recipes = professions.savedRecipes();
+        s.professionPractice = professions.savedPractice();
         s.posts = mailbox.savedPosts();
         s.attendance = mailbox.savedDays();
         s.achievements = new ArrayList<>(achievementsRewarded);

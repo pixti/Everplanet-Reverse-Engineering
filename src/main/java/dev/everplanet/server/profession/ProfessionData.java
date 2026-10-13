@@ -28,11 +28,12 @@ public final class ProfessionData {
     public record Grade(int id, String name, int levelCap, int requiredLevel, long cost) {
     }
 
-    /** one profession; {@code primary} professions count against the client's primary limit. */
-    public record Profession(int id, String type, String name, boolean primary) {
+    /** one profession; {@code primary} professions count against the client's primary limit; {@code xp} per practice. */
+    public record Profession(int id, String type, String name, boolean primary, int xp) {
     }
 
-    private record Db(Map<Integer, Grade> grades, Map<Integer, Profession> professions) {
+    /** XpTable rows {from level, xp needed per level}. */
+    private record Db(Map<Integer, Grade> grades, Map<Integer, Profession> professions, List<int[]> xpTable) {
     }
 
     private final Lazy<Db> db;
@@ -54,9 +55,14 @@ public final class ProfessionData {
         List<Element> all = new ArrayList<>(x.all("Profession"));
         for (int i = 0; i < all.size(); i++) {
             Element p = all.get(i);
-            profs.put(i + 1, new Profession(i + 1, p.getAttribute("type"), p.getAttribute("name"), "true".equals(p.getAttribute("primary"))));
+            profs.put(i + 1, new Profession(i + 1, p.getAttribute("type"), p.getAttribute("name"), "true".equals(p.getAttribute("primary")),
+                    intAttr(p, "xp")));
         }
-        return new Db(Map.copyOf(grades), Map.copyOf(profs));
+        List<int[]> xp = new ArrayList<>();
+        for (Element e : x.all("Xp")) {
+            xp.add(new int[] {intAttr(e, "level"), intAttr(e, "xp")});
+        }
+        return new Db(Map.copyOf(grades), Map.copyOf(profs), List.copyOf(xp));
     }
 
     private static int intAttr(Element e, String name) {
@@ -70,6 +76,21 @@ public final class ProfessionData {
 
     public Profession profession(int id) {
         return db.get().professions().get(id);
+    }
+
+    /**
+     * XP needed to go from {@code level} to level + 1: the XpTable row with the highest level <= level + 1
+     * (rows 2 / 5 / 20 / 40 ... = 100 / 300 / 400 / 500 ...; LIKELY reading of the table, T3: one harvest 1 -> 2 with
+     * 100 shown).
+     */
+    public int xpToNext(int level) {
+        int need = 0;
+        for (int[] r : db.get().xpTable()) {
+            if (r[0] <= level + 1) {
+                need = r[1];
+            }
+        }
+        return need;
     }
 
     /** RecipeTable b7: the profession a recipe needs, or null for an unknown recipe. */
