@@ -7,6 +7,7 @@ import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -16,6 +17,8 @@ import java.util.List;
  *                     + PrLearnProfession [u32 1][u32 profession][u32 grade]               (T3 11/11, grade 1 cost 100)
  * PqUnlearnProfession [u32 profession] -> PrUnlearnProfession [u32 profession]              (T3 5/5)
  * PqLearnRecipe       [u32 recipe][u32 npc] -> PrLearnRecipe [u32 result 1 / 0][u32 recipe] (T3 29: 1 success, 28 failures)
+ * PqProduceFromRecipe [u32 recipe] -> PrProduceFromRecipe [u32 1][u8 great][inventory block]  (NEVER captured: the
+ *                     layout is the K reader's (u32 u8 b15 u8), the meanings are GUESSES - WORK.md 4.25)
  * </pre>
  * Refusals the client explains itself (level, money, already learned: StringBag_GameMsg learnProfession*) are logged
  * and not answered - the server's refusal form was never captured.
@@ -25,7 +28,9 @@ public final class ProfessionHandlers {
     public void register(MessageDispatcher d) {
         d.register("PqLearnProfession", (c, b) -> learn(c.game(), b))
                 .register("PqUnlearnProfession", (c, b) -> unlearn(c.game(), b))
-                .register("PqLearnRecipe", (c, b) -> learnRecipe(c.game(), b));
+                .register("PqLearnRecipe", (c, b) -> learnRecipe(c.game(), b))
+                .register("PqProduceFromRecipe", (c, b) -> produce(c.game(), b))
+                .register("PuCharActivity_ProduceItem", (c, b) -> c.game().log("PuCharActivity_ProduceItem (crafting cast bar start, shown to others only) - no answer"));
     }
 
     static byte[] learnAnswer(int profession, int grade) {
@@ -110,5 +115,57 @@ public final class ProfessionHandlers {
             s.save("recipe learned");
         }
         s.send("PrLearnRecipe", recipeAnswer(ok, recipe), "gen(recipe " + recipe + " profession " + prof + ": " + (ok ? "learned" : "refused") + ")");
+    }
+
+    /**
+     * crafting: the recipe must be known, its profession learned at the recipe level (practice level), the materials in
+     * the bags. Materials go, the product (great success by the b9 chance) comes, the profession gains practice XP. A
+     * refusal is logged and answered [0][0] without inventory change (GUESS).
+     */
+    void produce(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        long id = new PacketReader(body, 4).u32();
+        ProfessionData data = s.data().professions();
+        ProfessionData.Recipe r = data.recipe(id);
+        PlayerCharacter pc = s.player();
+        String refusal = null;
+        if (r == null) {
+            refusal = "not in RecipeTable";
+        } else if (!pc.professions().knowsRecipe(id)) {
+            refusal = "recipe not learned";
+        } else if (pc.professions().grade(r.profession()) == 0) {
+            refusal = "profession " + r.profession() + " not learned";
+        } else if (pc.professions().practice(r.profession())[0] < r.level()) {
+            refusal = "profession level " + pc.professions().practice(r.profession())[0] + " < " + r.level();
+        } else {
+            for (long[] m : r.materials()) {
+                if (pc.inventory().countOf(m[0]) < m[1]) {
+                    refusal = "material " + m[0] + " x" + m[1] + " missing (have " + pc.inventory().countOf(m[0]) + ")";
+                    break;
+                }
+            }
+        }
+        if (refusal != null) {
+            s.send("PrProduceFromRecipe", PacketWriter.message("PrProduceFromRecipe").u32(0).u8(0).zeros(16).toBytes(),
+                    "gen(produce " + id + " refused: " + refusal + ", GUESS form)");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>();
+        for (long[] m : r.materials()) {
+            ents.addAll(pc.inventory().removeItem(m[0], (int) m[1]));
+        }
+        boolean great = r.greatItem() != 0 && s.rng().nextDouble() < r.greatChance();
+        long item = great ? r.greatItem() : r.product();
+        int count = great ? r.greatCount() : r.count();
+        var ar = pc.inventory().add(item, count);
+        ents.addAll(ar.entries());
+        PacketWriter w = PacketWriter.message("PrProduceFromRecipe").u32(1).u8(great ? 1 : 0);
+        s.send("PrProduceFromRecipe", StatArchive.inventoryBlock(w, ents, null).toBytes(),
+                "gen(produced " + item + " x" + ar.added() + (great ? " GREAT" : "") + " from recipe " + id + ", GUESS form)");
+        s.loot().itemMissions(item);
+        s.reactors().practice(r.profession());
+        s.save("crafting");
     }
 }

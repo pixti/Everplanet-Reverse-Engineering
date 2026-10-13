@@ -93,6 +93,54 @@ public final class ProfessionData {
         return need;
     }
 
+    /** a recipe: profession and its level, product (count), great success (chance, item, count), materials {item, count}. */
+    public record Recipe(long id, int profession, int level, long product, int count, double greatChance, long greatItem, int greatCount,
+                         List<long[]> materials) {
+    }
+
+    /**
+     * RecipeTable: b7 profession, b8 [profession level, item list], b9 [chance /2^20, item list] = great success, b10
+     * [n, item list x n]; an item list entry is [flags, item, (count if flags & 2)] (LIKELY: 10152001 힘 증가 보약 I =
+     * b8 [5, 1, 203030001], b9 [52428, 3, 203030001, 2] = 5 % for 2, b10 [2, 3, 204321001, 2, 1, 204710001]; 10136012 five
+     * single materials [5, 1, a, 1, b, ..]). b2 5000 = the client's cast bar, b4 (85 / 4000 / 35000) UNKNOWN - not charged.
+     */
+    public Recipe recipe(long id) {
+        JsonNode r = recipes.get().row(id);
+        if (r == null || !r.path("b7").isInt()) {
+            return null;
+        }
+        JsonNode b8 = r.path("b8");
+        if (!b8.isArray() || b8.size() < 3) {
+            return null;
+        }
+        long[] product = entry(b8, 1);
+        long[] great = r.path("b9").isArray() && r.path("b9").size() >= 3 ? entry(r.path("b9"), 1) : null;
+        List<long[]> mats = new ArrayList<>();
+        JsonNode b10 = r.path("b10");
+        if (b10.isArray() && b10.size() > 0) {
+            int p = 1;
+            for (int k = 0; k < b10.get(0).asInt() && p < b10.size(); k++) {
+                long[] e = entry(b10, p);
+                mats.add(new long[] {e[0], e[1]});
+                p = (int) e[2];
+            }
+        }
+        return new Recipe(id, r.path("b7").asInt(), b8.get(0).asInt(), product[0], (int) product[1],
+                great == null ? 0 : r.path("b9").get(0).asLong() / 1048576.0, great == null ? 0 : great[0], great == null ? 0 : (int) great[1],
+                List.copyOf(mats));
+    }
+
+    /** item list entry at p: {item, count, next index}. */
+    private static long[] entry(JsonNode a, int p) {
+        long flags = a.path(p).asLong();
+        JsonNode it = a.path(p + 1);
+        long item = it.isObject() ? it.path("id").asLong() : it.asLong();
+        if ((flags & 2) != 0) {
+            return new long[] {item, a.path(p + 2).asLong(1), p + 3};
+        }
+        return new long[] {item, 1, p + 2};
+    }
+
     /** RecipeTable b7: the profession a recipe needs, or null for an unknown recipe. */
     public Integer recipeProfession(long recipe) {
         JsonNode r = recipes.get().row(recipe);

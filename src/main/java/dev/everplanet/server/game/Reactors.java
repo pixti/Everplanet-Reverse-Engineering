@@ -744,6 +744,12 @@ public final class Reactors {
         if (!ents.isEmpty()) {
             s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(gathered " + got + ", GUESS rule)");
         }
+        practice(prof);
+        s.save("gathering");
+    }
+
+    /** one practice of a profession: its ProfessionDb xp, level ups by the XpTable, PdPracticeProfession (T3 harvest form). */
+    void practice(int prof) {
         var pd = s.data().professions();
         var info = pd.profession(prof);
         int[] lx = s.player().professions().practice(prof);
@@ -756,7 +762,6 @@ public final class Reactors {
         s.player().professions().setPractice(prof, level, xp);
         s.send("PdPracticeProfession", PacketWriter.message("PdPracticeProfession").u32(prof).u32(level).u32(xp).u32(pd.xpToNext(level)).toBytes(),
                 "gen(profession " + prof + " practice L" + level + " xp " + xp + "/" + pd.xpToNext(level) + ", T3 form)");
-        s.save("gathering");
     }
 
     /**

@@ -124,6 +124,21 @@ class RulesGoldenTest {
         assertEquals("76", cd.presetRow(4).get("maxHp"));
     }
 
+    /** RecipeTable decoding: 10152001 힘 증가 보약 I (2 kinds of materials, 5 % great success x2), 10136012 five materials. */
+    @Test
+    void recipes() {
+        var pd = services.data().professions();
+        var r = pd.recipe(10152001);
+        assertEquals(5, r.profession());
+        assertEquals(5, r.level());
+        assertEquals(203030001, r.product());
+        assertEquals(1, r.count());
+        assertEquals(2, r.greatCount());
+        assertEquals(0.05, r.greatChance(), 1e-3);
+        assertEquals(List.of("204321001x2", "204710001x1"), r.materials().stream().map(m -> m[0] + "x" + m[1]).toList());
+        assertEquals(5, pd.recipe(10136012).materials().size());
+    }
+
     /** SrBuff inside SrDamage: 2030004 L1 puts 1021011 on the target 25 % of the time (T3: element on the hit monster). */
     @Test
     void attackDebuffs() {
