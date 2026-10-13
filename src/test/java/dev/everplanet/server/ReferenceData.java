@@ -68,7 +68,7 @@ public final class ReferenceData {
     /** a file of the reference project; skips the calling test when it is not there. */
     public static Path require(String relative) {
         Path p = root().resolve(relative);
-        assumeTrue(Files.isRegularFile(p), "reference data not available: " + p.toAbsolutePath().normalize());
+        assumeTrue(Files.exists(p), "reference data not available: " + p.toAbsolutePath().normalize());
         return p;
     }
 }
