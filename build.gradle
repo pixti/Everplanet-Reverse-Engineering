@@ -1,0 +1,47 @@
+plugins {
+    id 'application'
+}
+
+group = 'dev.everplanet'
+version = '0.1.0-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+// Bytecode/API level = Java 21 (LTS). Any JDK >= 21 builds and runs it; the development machine has JDK 26.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+dependencies {
+    // JSON: capture fixtures, catalogs and (later) save files of the reference project
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Data of the Python reference project (capture fixtures, catalogs). Override: -PreferenceRoot=<path>
+def referenceRoot = (findProperty('referenceRoot') ?: file('../EverPlanet').absolutePath).toString()
+
+application {
+    mainClass = 'dev.everplanet.server.ServerMain'
+}
+
+tasks.named('run', JavaExec) {
+    args = ['--reference-root', referenceRoot] + (project.hasProperty('serverArgs') ? project.property('serverArgs').toString().split(' ').toList() : [])
+    standardInput = System.in
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    systemProperty 'ep.referenceRoot', referenceRoot
+    testLogging {
+        events = ['failed', 'skipped']
+        exceptionFormat = 'full'
+    }
+}
