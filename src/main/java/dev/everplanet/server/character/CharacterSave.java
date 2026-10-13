@@ -75,6 +75,9 @@ public class CharacterSave {
     public List<SavedPost> posts = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<String> attendance = new ArrayList<>();
+    /** Java only: achievements whose reward was taken. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<Long> achievements = new ArrayList<>();
 
     private final Map<String, Object> extra = new TreeMap<>();
 

@@ -1,18 +1,19 @@
 package dev.everplanet.server.game;
 
-import dev.everplanet.server.character.CharacterFactory;
+import dev.everplanet.server.achievement.AchievementData;
 import dev.everplanet.server.character.ChaSelectSerializer;
+import dev.everplanet.server.character.CharacterFactory;
 import dev.everplanet.server.character.Progression;
 import dev.everplanet.server.combat.CombatData;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
-import dev.everplanet.server.profession.ProfessionData;
 import dev.everplanet.server.fixture.ZoneSnapshots;
 import dev.everplanet.server.item.CraftData;
 import dev.everplanet.server.item.ItemData;
-import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.item.RepairCost;
+import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.monster.MonsterCatalog;
+import dev.everplanet.server.profession.ProfessionData;
 import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.skill.SkillData;
 import dev.everplanet.server.world.WorldData;
@@ -42,6 +43,7 @@ public final class GameData {
     private final ProfessionData professions;
     private final CraftData craft;
     private final AttendanceData attendance;
+    private final AchievementData achievements;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -65,6 +67,11 @@ public final class GameData {
         this.professions = new ProfessionData(root);
         this.craft = new CraftData(root);
         this.attendance = new AttendanceData(root);
+        this.achievements = new AchievementData(root);
+    }
+
+    public AchievementData achievements() {
+        return achievements;
     }
 
     public AttendanceData attendance() {

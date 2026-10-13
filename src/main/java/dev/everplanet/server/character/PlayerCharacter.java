@@ -60,6 +60,7 @@ public final class PlayerCharacter {
     private final QuestLog quests = new QuestLog();
     private final Professions professions = new Professions();
     private final Mailbox mailbox = new Mailbox();
+    private final Set<Long> achievementsRewarded = new TreeSet<>();
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -177,6 +178,9 @@ public final class PlayerCharacter {
         c.rebirthDay = s.rebirthDay;
         c.professions.load(s.professions, s.recipes);
         c.mailbox.load(s.posts, s.attendance);
+        if (s.achievements != null) {
+            c.achievementsRewarded.addAll(s.achievements);
+        }
         c.extra.putAll(s.extra());
         return c;
     }
@@ -241,6 +245,7 @@ public final class PlayerCharacter {
         s.recipes = professions.savedRecipes();
         s.posts = mailbox.savedPosts();
         s.attendance = mailbox.savedDays();
+        s.achievements = new ArrayList<>(achievementsRewarded);
         extra.forEach(s::putExtra);
         return s;
     }
@@ -425,6 +430,11 @@ public final class PlayerCharacter {
 
     public Mailbox mailbox() {
         return mailbox;
+    }
+
+    /** marks an achievement's reward as taken; false when it already was. */
+    public synchronized boolean takeAchievementReward(long achv) {
+        return achievementsRewarded.add(achv);
     }
 
     public synchronized List<long[]> quickSlots() {
