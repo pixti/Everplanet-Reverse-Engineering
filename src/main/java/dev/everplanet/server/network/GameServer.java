@@ -150,6 +150,11 @@ public final class GameServer implements AutoCloseable {
         return serverSocket.getLocalPort();
     }
 
+    /** the request classes this server answers or accepts. */
+    public Set<String> handledNames() {
+        return dispatcher.handledNames();
+    }
+
     /** the admin channel, or null when it is off. */
     public AdminServer admin() {
         return admin;

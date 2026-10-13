@@ -282,6 +282,7 @@ K = 한국어 클라이언트.
 | `AdminServerTest` | GameConsole 프로토콜로 상태·아이템·이동·회복·live 명령이 게임 세션에 반영되는지 (소켓) |
 | `CollisionGoldenTest` | 맵 257·263·513·516·2049 의 벽 수(종류별)·벽 표본·임의 이동 300건 ↔ Python `tools/collision/world.py` |
 | `CapturedRequestsSoakTest` | T1 캡처 11개 + T3 캡처 2개 세션의 게임 요청 142종 ~1,500개를 실제 세이브 캐릭터(899, L48)에 재생, 몬스터 AI 켬 → 핸들러·타이머 경고 0 |
+| `FuzzRequestsTest` | 처리하는 모든 요청 종류에 무작위 본문 (6회씩, 시드 고정) → 예상 밖 예외 0, 연결 유지 |
 | `ConnectionRobustnessTest` | 빈 본문·잘린 요청·모르는 클래스·길이 초과·프레임 중간 종료 |
 
 golden 재생성: `py -3.13 tools/export_python_golden.py` (기준 프로젝트의 Python 함수를 직접 호출, 충돌 부분은 numpy 필요).

@@ -5,6 +5,7 @@ import dev.everplanet.server.protocol.ClassHash;
 import dev.everplanet.server.protocol.Frames;
 import dev.everplanet.server.protocol.LoginMessages;
 import dev.everplanet.server.protocol.MessageNames;
+import dev.everplanet.server.protocol.PacketFormatException;
 import dev.everplanet.server.session.Milestone;
 import dev.everplanet.server.session.ServerContext;
 
@@ -151,6 +152,9 @@ public final class ClientConnection implements Runnable {
         } catch (IOException | UncheckedIOException e) {
             LOG.info(() -> String.format("c%d send failed in %s: %s", id, name, e.getMessage()));
             close();
+        } catch (PacketFormatException e) {
+            // a malformed request (cut short, impossible length): the client's fault, not a server error
+            LOG.info(() -> String.format("c%d malformed %s: %s (not answered, connection kept)", id, name, e.getMessage()));
         } catch (RuntimeException e) {
             // one bad request must not drop the client's connection
             LOG.log(Level.WARNING, String.format("c%d ERROR in %s handler (connection kept)", id, name), e);
