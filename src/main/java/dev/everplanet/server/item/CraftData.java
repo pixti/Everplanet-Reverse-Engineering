@@ -1,6 +1,8 @@
 package dev.everplanet.server.item;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.data.DttbTable;
 import dev.everplanet.server.data.Lazy;
 import dev.everplanet.server.data.XmlFile;
 import org.w3c.dom.Element;
@@ -31,13 +33,68 @@ public final class CraftData {
     }
 
     private record Db(Map<String, List<EnhanceLevel>> enhance, Map<String, Map<String, int[]>> socketRange,
-                      Map<Integer, Double> attachProb, Map<String, Double> detachDust) {
+                      Map<Integer, Double> attachProb, Map<String, Double> detachDust, double decomposeCritical) {
+    }
+
+    /** gem synthesis cost of a grade (gemSynthCostVector). */
+    public record SynthCost(long money, int starDust) {
+    }
+
+    private record Synth(Map<Integer, List<double[]>> byDiff, List<double[]> top, Map<Integer, SynthCost> cost) {
+    }
+
+    /** gems of the Korean ItemTable (ItemClass b45 71): grade b47, family = hundreds digit of 2060801xx..2060805xx. */
+    private record Gems(Map<Long, Integer> grade, Map<Integer, Map<Integer, List<Long>>> byFamilyGrade) {
     }
 
     private final Lazy<Db> db;
+    private final Lazy<Synth> synth;
+    private final Lazy<Gems> gems;
 
     public CraftData(DataRoot root) {
         this.db = Lazy.of(() -> load(root.kGameDb("GameConstDb")));
+        this.synth = Lazy.of(() -> loadSynth(root.kGameDb("GameConstDb")));
+        this.gems = Lazy.of(() -> loadGems(root.kTable("ItemTable")));
+    }
+
+    private static Synth loadSynth(XmlFile x) {
+        Map<Integer, List<double[]>> byDiff = new HashMap<>();
+        List<double[]> top = List.of();
+        for (Element g : x.all("GemSynth")) {
+            List<double[]> results = new ArrayList<>();
+            for (Element r : XmlFile.all(g, "Result")) {
+                results.add(new double[] {intAttr(r, "gradeChange"), prob(r, "pb")});
+            }
+            if (!g.getAttribute("gradeSpecified").isEmpty()) {
+                top = List.copyOf(results);
+            } else {
+                byDiff.put(intAttr(g, "gradeDiff"), List.copyOf(results));
+            }
+        }
+        Map<Integer, SynthCost> cost = new HashMap<>();
+        for (Element c : x.all("Cost")) {
+            if (!c.getAttribute("starDust").isEmpty()) {
+                cost.put(intAttr(c, "grade"), new SynthCost(Long.parseLong(c.getAttribute("money")), intAttr(c, "starDust")));
+            }
+        }
+        return new Synth(Map.copyOf(byDiff), top, Map.copyOf(cost));
+    }
+
+    private static Gems loadGems(DttbTable items) {
+        Map<Long, Integer> grade = new HashMap<>();
+        Map<Integer, Map<Integer, List<Long>>> fam = new HashMap<>();
+        for (JsonNode r : items.rows()) {
+            if (r.path("b45").asInt() != 71 || !r.path("b47").isInt() || r.path("b47").asInt() < 1) {
+                continue;
+            }
+            long id = r.path("id").asLong();
+            int g = r.path("b47").asInt();
+            grade.put(id, g);
+            if (id >= 206080100 && id < 206080600) {
+                fam.computeIfAbsent((int) (id / 100 % 10), k -> new HashMap<>()).computeIfAbsent(g, k -> new ArrayList<>()).add(id);
+            }
+        }
+        return new Gems(Map.copyOf(grade), fam);
     }
 
     private static Db load(XmlFile x) {
@@ -74,7 +131,8 @@ public final class CraftData {
                 XmlFile.all(sd, "Entity").forEach(e -> detach.put(e.getAttribute("grade"), XmlFile.number(e.getAttribute("ratio"))));
             }
         }
-        return new Db(Map.copyOf(enhance), Map.copyOf(range), Map.copyOf(attach), Map.copyOf(detach));
+        String crit = XmlFile.attributes(x.root()).get("decomposeCriticalProb");
+        return new Db(Map.copyOf(enhance), Map.copyOf(range), Map.copyOf(attach), Map.copyOf(detach), crit == null ? 0 : XmlFile.number(crit));
     }
 
     private static double prob(Element e, String name) {
@@ -85,6 +143,34 @@ public final class CraftData {
     private static int intAttr(Element e, String name) {
         String v = e.getAttribute(name);
         return v.isEmpty() ? 0 : Integer.parseInt(v);
+    }
+
+    /** gem grade (ItemTable b47), or null when the item is not a gem. */
+    public Integer gemGrade(long item) {
+        return gems.get().grade().get(item);
+    }
+
+    /** gems of a family (1..5, the hundreds digit) and grade; empty when none. */
+    public List<Long> gemsOf(int family, int grade) {
+        return gems.get().byFamilyGrade().getOrDefault(family, Map.of()).getOrDefault(grade, List.of());
+    }
+
+    public static int gemFamily(long gem) {
+        return (int) (gem / 100 % 10);
+    }
+
+    /** {gradeChange, probability} outcomes of a synthesis (gradeSpecified table when a material has the top grade 13). */
+    public List<double[]> synthOutcomes(int gradeA, int gradeB) {
+        Synth sy = synth.get();
+        if (Math.max(gradeA, gradeB) >= 13 && !sy.top().isEmpty()) {
+            return sy.top();
+        }
+        int diff = Math.min(Math.abs(gradeA - gradeB), sy.byDiff().keySet().stream().max(Integer::compare).orElse(0));
+        return sy.byDiff().getOrDefault(diff, List.of());
+    }
+
+    public SynthCost synthCost(int grade) {
+        return synth.get().cost().get(grade);
     }
 
     public static String gradeName(int grade) {
@@ -106,6 +192,11 @@ public final class CraftData {
 
     public double attachProb(int existing) {
         return db.get().attachProb().getOrDefault(existing, 0.0);
+    }
+
+    /** GameConstDb decomposeCriticalProb (0.1). */
+    public double decomposeCritical() {
+        return db.get().decomposeCritical();
     }
 
     public double detachDustRatio(int grade) {

@@ -2,6 +2,7 @@ package dev.everplanet.server.game;
 
 import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.item.CraftData;
+import dev.everplanet.server.item.Equipment;
 import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.item.InventoryEntry;
 import dev.everplanet.server.item.ItemData;
@@ -23,6 +24,8 @@ import java.util.List;
  * PqItemIdentify [slot][u32 0] -> PrItemIdentify [u8 1][u8 random stats][u32 slot][block: money, dust, record + sockets]
  * PqGemAttach    [slot][u32 gem item] -> PrGemAttach [u32 0][block: gem -1, record with the gem]   (T3 1/1)
  * PqGemDetach    [slot][u8 socket][3 B] -> PrGemDetach [u32 0][block: dust -n, record, gem back]  (T3 1/1)
+ * PqDecomposeItem [slot] -> PrDecomposeItem [u32 482][block: slot -1, star dust +n]              (T3 4/4)
+ * PuGemSynth     [slot A][slot B] -> PdGemSynth [u32 0][u32 result gem][block: money, dust, gems, result] (T3 6)
  * </pre>
  * Record fields: enhancement level = equipment sub 0x08 byte, sockets = sub 0x40 [0x80 | count][n][idx, gem] x n
  * (T3 records before / after each request). See WORK.md 4.14 for the guessed rules.
@@ -31,6 +34,7 @@ public final class CraftHandlers {
 
     static final int ENHANCE_OK = 468;
     static final int ENHANCE_REFUSED = 481;
+    static final int DECOMPOSE_OK = 482;
     /** detach star dust = this x StarDustOnDetach ratio (T3 1/1: uncommon 1.5 -> 15; base GUESS). */
     private static final int DETACH_DUST_BASE = 10;
 
@@ -38,7 +42,9 @@ public final class CraftHandlers {
         d.register("PqEnhanceItem", (c, b) -> enhance(c.game(), b))
                 .register("PqItemIdentify", (c, b) -> identify(c.game(), b))
                 .register("PqGemAttach", (c, b) -> gemAttach(c.game(), b))
-                .register("PqGemDetach", (c, b) -> gemDetach(c.game(), b));
+                .register("PqGemDetach", (c, b) -> gemDetach(c.game(), b))
+                .register("PqDecomposeItem", (c, b) -> decompose(c.game(), b))
+                .register("PuGemSynth", (c, b) -> gemSynth(c.game(), b));
     }
 
     static byte[] enhanceAnswer(int code, int slot, List<byte[]> entries) {
@@ -53,6 +59,14 @@ public final class CraftHandlers {
     static byte[] gemAnswer(String cls, int code, List<byte[]> entries) {
         PacketWriter w = PacketWriter.message(cls).u32(code);
         return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    static byte[] decomposeAnswer(List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrDecomposeItem").u32(DECOMPOSE_OK), entries, null).toBytes();
+    }
+
+    static byte[] synthAnswer(long result, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PdGemSynth").u32(0).u32(result), entries, null).toBytes();
     }
 
     /** marble / star dust of an identification: value x grade / 8, max(1, marble / 160) (T3 3/3 + the enhance L0 costs 2/2). */
@@ -233,5 +247,89 @@ public final class CraftHandlers {
         ents.addAll(e.inv().add(gem, 1).entries());
         s.send("PrGemDetach", gemAnswer("PrGemDetach", 0, ents), "gen(gem " + gem + " detached from slot " + slot + " for " + dust + " star dust, T3 form)");
         s.save("gem detach");
+    }
+
+    /**
+     * decomposition: the item is removed and star dust given - the identification dust max(1, value x grade / 8 / 160)
+     * (T3 3/3 with known items); GameConstDb decomposeCriticalProb (0.1) doubles it (GUESS: the 'luck' message exists,
+     * T3 never showed it). Socket gems are lost (GemBackProbOnDecompose 0 for every grade).
+     */
+    void decompose(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        int slot = (int) new PacketReader(body, 4).u32();
+        Inventory inv = s.player().inventory();
+        Long item = inv.itemAt(slot);
+        if (item == null || s.data().items().maxDurability(item) <= 0 || slot < Equipment.WORN_SLOTS) {
+            s.log("PqDecomposeItem slot " + slot + ": not equipment in a bag (item " + item + ") - not answered");
+            return;
+        }
+        long dust = identifyCost(s.data().repairCost().itemValue(item).value(), s.data().items().grade(item))[1];
+        boolean luck = s.rng().nextDouble() < s.data().craft().decomposeCritical();
+        if (luck) {
+            dust *= 2;
+        }
+        List<byte[]> ents = new ArrayList<>(inv.remove(slot, 1).entries());
+        ents.addAll(inv.add(CraftData.STAR_DUST, (int) dust).entries());
+        s.send("PrDecomposeItem", decomposeAnswer(ents), "gen(decompose " + item + " slot " + slot + ": star dust +" + dust + (luck ? " (luck x2, GUESS)" : "") + ", T3 form)");
+        s.save("decompose");
+    }
+
+    /**
+     * gem synthesis (GameConstDb gemSynthVector / gemSynthCostVector): result grade = the higher material grade +
+     * a gradeChange rolled from the table of the grade difference; cost = the cost row of the higher grade. GUESSES:
+     * a negative change fails and consumes material B only (T3 2 failures lost one gem), the result keeps the family of
+     * material A (T3 changed families), T3's own cost formula is not reproduced (its money / dust differ from the table).
+     */
+    void gemSynth(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slotA = (int) r.u32();
+        int slotB = (int) r.u32();
+        Inventory inv = s.player().inventory();
+        CraftData craft = s.data().craft();
+        Long a = inv.itemAt(slotA);
+        Long b = inv.itemAt(slotB);
+        Integer ga = a == null ? null : craft.gemGrade(a);
+        Integer gb = b == null ? null : craft.gemGrade(b);
+        if (ga == null || gb == null || slotA == slotB) {
+            s.log("PuGemSynth " + slotA + " + " + slotB + ": two gems needed (" + a + ", " + b + ") - not answered");
+            return;
+        }
+        int top = Math.max(ga, gb);
+        CraftData.SynthCost cost = craft.synthCost(top);
+        if (cost == null || inv.money() < cost.money() || inv.countOf(CraftData.STAR_DUST) < cost.starDust()) {
+            s.log("PuGemSynth grade " + top + ": cost " + cost + " not payable - not answered (client: gemSynth_NotEnough*)");
+            return;
+        }
+        int change = 0;
+        double roll = s.rng().nextDouble();
+        for (double[] o : craft.synthOutcomes(ga, gb)) {
+            roll -= o[1];
+            if (roll < 0) {
+                change = (int) o[0];
+                break;
+            }
+        }
+        List<byte[]> ents = new ArrayList<>();
+        ents.add(inv.moneyDelta(-cost.money()));
+        ents.addAll(takeDust(inv, cost.starDust()));
+        int grade = Math.min(13, top + change);
+        List<Long> candidates = craft.gemsOf(CraftData.gemFamily(a), grade);
+        if (change < 0 || candidates.isEmpty()) {
+            ents.addAll(inv.remove(slotB, 1).entries());
+            s.send("PdGemSynth", synthAnswer(a, ents), "gen(gem synthesis " + a + " + " + b + " failed (change " + change + "), material B lost - GUESS)");
+            s.save("gem synthesis");
+            return;
+        }
+        long result = candidates.get(s.rng().nextInt(candidates.size()));
+        ents.addAll(inv.remove(slotA, 1).entries());
+        ents.addAll(inv.remove(slotB, 1).entries());
+        ents.addAll(inv.add(result, 1).entries());
+        s.send("PdGemSynth", synthAnswer(result, ents), "gen(gem synthesis " + a + " (G" + ga + ") + " + b + " (G" + gb + ") -> " + result + " (G" + grade + "))");
+        s.save("gem synthesis");
     }
 }

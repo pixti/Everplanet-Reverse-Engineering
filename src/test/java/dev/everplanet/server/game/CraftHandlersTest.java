@@ -99,4 +99,28 @@ class CraftHandlersTest {
         assertEquals(0.7, d.attachProb(2), 1e-9);
         assertEquals(1.5, d.detachDustRatio(2));
     }
+
+    /** decomposition / synthesis frames rebuilt around the T3 entries (T3 used kind 4 "add to stack" entries, Java sends kind 3). */
+    @Test
+    void decomposeAndSynthFrames() {
+        assertEquals("02cbab23e2010000000000000000000000000000040000000200000005d5000104630202",
+                hex(CraftHandlers.decomposeAnswer(List.of(h("05d50001"), h("04630202")))));
+        assertEquals("c1f6e244000000003889480c0000000000000000000000000400000005000000016f250563020205660201036602013889480c05680201",
+                hex(CraftHandlers.synthAnswer(206080312L, List.of(h("016f25"), h("05630202"), h("05660201"), h("036602013889480c"), h("05680201")))));
+    }
+
+    @Test
+    void gemTables() {
+        ReferenceData.require("analysis/dttb-json/ItemTable.json");
+        CraftData d = new CraftData(new DataRoot(ReferenceData.root()));
+        assertEquals(1, d.gemGrade(206080111L));
+        assertEquals(3, d.gemGrade(206080221L));
+        assertNull(d.gemGrade(201333608L));
+        assertEquals(true, d.gemsOf(1, 2).contains(206080112L));
+        assertEquals(2, CraftData.gemFamily(206080221L));
+        assertEquals(1.0, d.synthOutcomes(2, 2).stream().mapToDouble(o -> o[1]).sum(), 1e-6);
+        assertEquals(0.46, d.synthOutcomes(13, 5).stream().filter(o -> o[0] == 1).findFirst().orElseThrow()[1], 1e-9);
+        assertEquals(new CraftData.SynthCost(1200, 3), d.synthCost(3));
+        assertEquals(0.1, d.decomposeCritical(), 1e-9);
+    }
 }
