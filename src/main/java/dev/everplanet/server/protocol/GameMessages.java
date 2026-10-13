@@ -33,6 +33,13 @@ public final class GameMessages {
         return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
     }
 
+    /** PrInvenSort [u32 0][15 B zero mask][u8 0][n][(u32 from, u32 to) x n][u32 1][u32 tab] (T3 16/16). */
+    public static byte[] invenSortMoves(List<int[]> moves, int tab) {
+        PacketWriter w = PacketWriter.message("PrInvenSort").u32(0).zeros(16).u32(moves.size());
+        moves.forEach(m -> w.u32(m[0]).u32(m[1]));
+        return w.u32(1).u32(tab).toBytes();
+    }
+
     /** PrResetIndun [u32 request value echoed][u32 0] (T3 3/3). */
     public static byte[] resetIndun(long value) {
         return PacketWriter.message("PrResetIndun").u32(value).u32(0).toBytes();

@@ -279,18 +279,30 @@ public final class ItemHandlers {
     }
 
     /**
-     * PqInvenSort [u8 mode + 3 B][i32 tab][u32] -> PrInvenSort [0][inventory: remove all + set sorted][u32 0][u32 0][u32 0]
-     * (original reader). Localhost sort (T1 answered every sort with nothing moved); tab -1 = every tab.
+     * PqInvenSort [u8 1 + 3 B][i32 tab][u8 action + 3 B] (T3: action 1 = merge, 0 = sort) -> PrInvenSort
+     * [u32 0][15 B mask][u8 0][n][(from, to) x n][u32 1][u32 tab] (T3 16/16, the block always empty).
+     * Sort: the pair list (T3 form, CONFIRMED accepted by the K based T3 client). Merge with partial stacks to combine:
+     * T3 never merged anything, so the counts go through the inventory block like the Python reference (remove all +
+     * set sorted, n = 0) - GUESS, verify on T3 with two partial stacks. Tab outside 0..5: every tab, Python form.
      */
     void sort(GameSession s, byte[] body) {
         int tab = body.length >= 12 ? new PacketReader(body, 8).i32() : -1;
+        boolean merge = body.length >= 13 && body[12] == 1;
+        var inv = pc(s).inventory();
+        if (tab >= 0 && tab < 6 && !(merge && inv.mergeable(200 * (tab + 1)))) {
+            List<Inventory.Move> moves = inv.sortMoves(200 * (tab + 1));
+            List<int[]> pairs = moves.stream().map(m -> new int[] {m.from(), m.to()}).toList();
+            s.send("PrInvenSort", GameMessages.invenSortMoves(pairs, tab), "gen(inventory sort tab " + tab + ": " + moves.size() + " moves, T3 form)");
+            s.save("inventory sort");
+            return;
+        }
         List<Integer> tabs = tab < 0 || tab >= 6 ? List.of(0, 1, 2, 3, 4, 5) : List.of(tab);
         List<byte[]> ents = new ArrayList<>();
         for (int k : tabs) {
-            ents.addAll(pc(s).inventory().sortBag(200 * (k + 1)));
+            ents.addAll(inv.sortBag(200 * (k + 1)));
         }
-        PacketWriter w = StatArchive.inventoryBlock(PacketWriter.message("PrInvenSort").u32(0), ents, null).u32(0).u32(0).u32(0);
-        s.send("PrInvenSort", w.toBytes(), "gen(inventory sort tab " + tab + ": " + ents.size() + " entries)");
+        PacketWriter w = StatArchive.inventoryBlock(PacketWriter.message("PrInvenSort").u32(0), ents, null).u32(0).u32(1).u32(Math.max(tab, 0));
+        s.send("PrInvenSort", w.toBytes(), "gen(inventory " + (merge ? "merge" : "sort") + " tab " + tab + ": " + ents.size() + " entries, block form (GUESS))");
         s.save("inventory sort");
     }
 

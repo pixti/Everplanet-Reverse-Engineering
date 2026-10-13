@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -216,6 +217,49 @@ public final class Inventory {
         return out;
     }
 
+    /** a slot move of a sort: the item of {@code from} goes to {@code to} (all moves of one answer at once). */
+    public record Move(int from, int to) {
+    }
+
+    /** true when two partial stacks of the same plain item could be merged in this bag. */
+    public synchronized boolean mergeable(int bag) {
+        Map<Long, Integer> partial = new HashMap<>();
+        for (Stack e : slots.subMap(bag, bag + bagSize).values()) {
+            if (e.record == null && e.count < data.maxStack(e.item) && partial.merge(e.item, 1, Integer::sum) > 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * sorts one bag without merging: order by ItemClass then item id (stable), packed from the first slot. Returns the
+     * moves of the T3 PrInvenSort pair list (T3 16/16: a permutation applied at once, e.g. 402 <-> 403).
+     * The order rule is the localhost rule - the original order is UNKNOWN.
+     */
+    public synchronized List<Move> sortMoves(int bag) {
+        record Old(int slot, Stack stack) {
+        }
+        List<Old> old = new ArrayList<>();
+        slots.subMap(bag, bag + bagSize).forEach((s, e) -> old.add(new Old(s, e)));
+        old.sort(Comparator.comparingInt((Old o) -> {
+            Integer c = data.itemClass(o.stack.item);
+            return c == null || c == 0 ? 999 : c;
+        }).thenComparingLong(o -> o.stack.item));
+        List<Move> moves = new ArrayList<>();
+        for (int k = 0; k < old.size(); k++) {
+            slots.remove(old.get(k).slot);
+        }
+        for (int k = 0; k < old.size(); k++) {
+            Old o = old.get(k);
+            slots.put(bag + k, o.stack);
+            if (o.slot != bag + k) {
+                moves.add(new Move(o.slot, bag + k));
+            }
+        }
+        return moves;
+    }
+
     /**
      * sort one bag (base 200 / 400 / ...): merge stacks, order by ItemClass then item id, pack from the first slot.
      * Entries: every old slot removed, then every new slot set. Localhost rule (T1 answered sorts with nothing moved).
@@ -306,6 +350,9 @@ public final class Inventory {
             }
             if (b != null && b.item != a.item) {
                 return refuse("split onto a different item");
+            }
+            if (b != null && b.count + n > data.maxStack(b.item)) {
+                return refuse("split over the stack limit " + data.maxStack(b.item));
             }
         }
         long ia = a.item;
