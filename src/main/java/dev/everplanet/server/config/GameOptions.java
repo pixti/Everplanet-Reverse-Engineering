@@ -69,7 +69,7 @@ public record GameOptions(
         public boolean monsterCollision = true;
         public boolean playerCollisionLog = true;
         public int adminPort = 3399;
-        public boolean idleMoveTo = true;
+        public boolean idleMoveTo = false;
         /** server log folder; null = {@code <reference root>/logs/java-server}, "off" = console only. */
         public String logDir;
 

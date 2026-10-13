@@ -377,5 +377,6 @@ public final class EntryHandlers {
             s.monsters().start(gen);
         }
         s.minions().zoneEntered(gen);
+        s.npcWalkers().zoneEntered(gen);
     }
 }

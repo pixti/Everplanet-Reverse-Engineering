@@ -47,6 +47,27 @@ public final class WorldMessages {
     }
 
     /**
+     * PdNpcAppear of a path NPC (65 B, T1 8/8 for 2 walkers): the standing form with state 3, then [u8 3][x][y][8 x 0]
+     * [x][y][x][y] (a move block at the spawn point; T1 repeated the spawn point even while the NPC walked).
+     */
+    public static byte[] npcAppearPath(long inst, long npcId, int x4, int y4, float[] orient) {
+        PacketWriter w = PacketWriter.message("PdNpcAppear").u32(inst).u32(npcId).u16(x4).u16(y4);
+        if (orient != null) {
+            for (float f : orient) {
+                w.f32(f);
+            }
+        } else {
+            w.zeros(16);
+        }
+        return w.u8(0).u8(0).u32(0).u8(0).u8(0).u32(3).u8(3).u16(x4).u16(y4).zeros(8).u16(x4).u16(y4).u16(x4).u16(y4).toBytes();
+    }
+
+    /** PdNpcIdlePathMove [inst][x0][y0][x1][y1][u32 sequence][f32 speed] (T1 94 / 94, the sequence counts up per NPC). */
+    public static byte[] npcIdlePathMove(long inst, int x0, int y0, int x1, int y1, long seq, double speed) {
+        return PacketWriter.message("PdNpcIdlePathMove").u32(inst).u16(x0).u16(y0).u16(x1).u16(y1).u32(seq).f32((float) speed).toBytes();
+    }
+
+    /**
      * PdPortalAppear [u32 inst][u16 0][u16 0][u8 1][f32 x,y,z][f32 x4 orient (1,0,0,0)][u32 target code][u32 0]
      * [u8 isInvisible][u8 1][wstr modelPath] - CONFIRMED 13/13.
      */

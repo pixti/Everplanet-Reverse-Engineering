@@ -89,8 +89,31 @@ public final class GameAdmin {
             case "zone_effect" -> zoneEffect(a.getOrDefault("fx", "@ShineB").toString(), a.getOrDefault("target", "self").toString(),
                     a.getOrDefault("text", "").toString());
             case "save" -> save();
+            case "job" -> changeJob(intArg(a, "job"));
             default -> throw new IllegalArgumentException("알 수 없는 op '" + op + "'");
         };
+    }
+
+    /**
+     * TEST: forced job change (no PqChangeJobClass was ever captured). Inside the class ladder the T1 job change answer
+     * PrChangeJobClass shows it at once; another class (weapons, look, skill tree) takes effect after the character
+     * select (PrChaSelect carries the saved job).
+     */
+    private Object changeJob(int job) {
+        PlayerCharacter pc = s.player();
+        String cls = Progression.jobClass(job);
+        if (cls == null) {
+            throw new IllegalArgumentException("직업 번호 " + job + " 없음 (1~54, 예: 사냥꾼 13, 저격수 14)");
+        }
+        int old = pc.job();
+        boolean same = cls.equals(Progression.jobClass(old));
+        pc.setJob(job);
+        if (same) {
+            s.send("PrChangeJobClass", NpcHandlers.changeJobClass(job), "gen(console job change " + old + " -> " + job + ", T1 form)");
+        }
+        s.save("console job change");
+        say("직업 " + old + " -> " + job + " (" + cls + ")" + (same ? "" : " - 다른 계열: 캐릭터 선택으로 나갔다 들어오면 적용"));
+        return Map.of("job", job, "old", old, "class", cls, "live", same);
     }
 
     // ---- argument helpers -----------------------------------------------------------------------------------------------

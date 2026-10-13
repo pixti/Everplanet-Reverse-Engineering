@@ -122,8 +122,8 @@ public final class MapEntry {
                 if (n == null) {
                     return new Packet(x.cls(), x.body(), cap + "; NPC not in the map file");
                 }
-                if ("path".equals(n.idleMove())) {
-                    return new Packet(x.cls(), x.body(), cap + "; path NPC, state 3 UNKNOWN");
+                if (n.walks()) {
+                    return new Packet(x.cls(), n.appear(), "world(path npc " + n.npcId() + " " + n.pathId() + ", T1 state 3 form)");
                 }
                 return new Packet(x.cls(), n.appear(), "world(npc " + n.npcId() + ")");
             }

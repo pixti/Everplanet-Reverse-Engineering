@@ -352,6 +352,8 @@ public final class SkillHandlers {
                                 String.format("gen(area skill %d sandbag 0x%08X -%d)", sid, c.inst(), dmg));
                     }
                 } else {
+                    s.send("PdStatArchive", StatArchive.areaHit(c.inst(), 0, dmg, pid, sid, lvl),
+                            String.format("gen(area skill %d breakable 0x%08X -%d -> 0, GUESS)", sid, c.inst(), dmg));
                     s.reactors().breakBarrel(c.inst());
                 }
                 continue;

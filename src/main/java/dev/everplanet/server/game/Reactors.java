@@ -822,6 +822,9 @@ public final class Reactors {
             }
             return;
         }
+        // GUESS (WORK.md 4.27): the K client plays the hit effect / sound on the server's hit record (T3 answers every
+        // breakable hit with one, 172 / 172 on the sandbags); T1 sent none for barrels. HP 0 = broken.
+        s.send("PdStatArchive", StatArchive.ddHit(archive, 0), String.format("gen(breakable 0x%08X %d hit -> 0, then broken)", inst, b.spawn.breakableId()));
         breakBarrel(inst);
     }
 

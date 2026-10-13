@@ -32,6 +32,13 @@ public final class NpcHandlers {
     /** PrChangeJobClass 22 B (T1 3557 1/1): [u8 1][mask byte 11 0x08][u8 0][u8 0][u8 new job]. */
     private static final byte[] CHANGE_JOB_HEAD = HexFormat.of().parseHex("4df4fa0f010000000000000000000008000000000012");
 
+    /** PrChangeJobClass with the new job byte (T1 3557 form). */
+    static byte[] changeJobClass(int job) {
+        byte[] msg = CHANGE_JOB_HEAD.clone();
+        msg[msg.length - 1] = (byte) job;
+        return msg;
+    }
+
     public void register(MessageDispatcher d) {
         d.register("PuNpcInteractHello", (c, b) -> hello(c.game(), b))
                 .register("PuNpcInteractSelect", (c, b) -> select(c.game(), b))
@@ -382,9 +389,7 @@ public final class NpcHandlers {
         if (nj != null && Objects.equals(Progression.jobClass(nj), Progression.jobClass(pc.job())) && nj != pc.job()) {
             int old = pc.job();
             pc.setJob(nj);
-            byte[] msg = CHANGE_JOB_HEAD.clone();
-            msg[msg.length - 1] = (byte) (int) nj;
-            s.send("PrChangeJobClass", msg, "gen(job change " + old + " -> " + nj + " (quest " + q + "), T1 form)");
+            s.send("PrChangeJobClass", changeJobClass(nj), "gen(job change " + old + " -> " + nj + " (quest " + q + "), T1 form)");
             s.log("[JOB] " + old + " -> " + nj + " (" + Progression.jobClass(nj) + " quest " + q + ")");
             s.save("job change");
         }
@@ -418,6 +423,10 @@ public final class NpcHandlers {
             return;
         }
         s.log("PuChaSay channel " + channel + " text '" + text + "'");
+        if (channel == 0 && ConsoleLauncher.isCommand(text)) {
+            ConsoleLauncher.open(s);                          // '!콘솔' opens the GameConsole GUI, not echoed (reference)
+            return;
+        }
         s.send("PdChaSay", GameMessages.chaSay(pc.charId(), pc.name(), channel, text), "gen(chat echo channel " + channel + ", " + text.length() + " chars)");
         s.mark("CHAT");
     }

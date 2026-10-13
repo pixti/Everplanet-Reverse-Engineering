@@ -19,8 +19,12 @@ public final class Spawns {
         return o.length == 4 ? new float[] {(float) o[0], (float) o[1], (float) o[2], (float) o[3]} : null;
     }
 
-    /** a map file NPC. Path NPCs (idleMoveType=path) are sent standing: the patrol state 3 fields are UNKNOWN. */
-    public record Npc(long inst, long npcId, double[] pos, float[] orient, String idleMove) {
+    /** a map file NPC; a path NPC (idleMoveType=path) walks its MoPath idlePathId (NpcPaths). */
+    public record Npc(long inst, long npcId, double[] pos, float[] orient, String idleMove, String pathId) {
+
+        public boolean walks() {
+            return "path".equals(idleMove) && pathId != null;
+        }
 
         public int x4() {
             return (int) Numbers.pyRound(pos[0] * 4);
@@ -31,7 +35,7 @@ public final class Spawns {
         }
 
         public byte[] appear() {
-            return WorldMessages.npcAppear(inst, npcId, x4(), y4(), orient);
+            return walks() ? WorldMessages.npcAppearPath(inst, npcId, x4(), y4(), orient) : WorldMessages.npcAppear(inst, npcId, x4(), y4(), orient);
         }
     }
 

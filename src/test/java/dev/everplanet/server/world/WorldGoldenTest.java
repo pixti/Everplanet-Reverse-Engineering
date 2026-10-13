@@ -83,6 +83,34 @@ class WorldGoldenTest {
         return out;
     }
 
+    /** Mr.좀비 4020110 on 513 (T1-20261004, 65 B): the path NPC appear and its first route leg. */
+    @Test
+    void pathNpcAppearT1Form() {
+        MapState ms = world.map(513);
+        Spawns.Npc z = ms.npcs().values().stream().filter(n -> n.npcId() == 4020110).findFirst().orElseThrow();
+        assertEquals(0x70201006L, z.inst());
+        assertEquals("e2c79a37061020708e573d00d9017a010000000000000000000000000000000000000000000000000300000003d9017a010000000000000000d9017a01d9017a01",
+                java.util.HexFormat.of().formatHex(z.appear()));
+    }
+
+    /** ZomPath1 against the T1 walk: vertex to vertex, frame / fps seconds, speed = the straight leg / its time (~8; T1 8.00 - 8.03). */
+    @Test
+    void zombieRouteMatchesT1() {
+        DataRoot root = new DataRoot(ReferenceData.root());
+        NpcPaths paths = new NpcPaths(m -> root.resolve("extracted/official/Map/Ithaca/T1.bml.xml"));
+        List<NpcPaths.Leg> legs = paths.route(513, "ZomPath1");
+        assertEquals(12, legs.size());
+        NpcPaths.Leg first = legs.get(0);
+        assertEquals(List.of(474, 378, 510, 360), List.of(first.x0(), first.y0(), first.x1(), first.y1()));
+        assertEquals(4.99, first.seconds(), 0.01);
+        // T1 gaps between the legs 5.00 3.26 5.74 2.99 4.55 1.97 3.25 3.24 3.76 2.24 5.00 1.00 (one lap, from leg 0)
+        double[] t1 = {5.00, 3.26, 5.74, 2.99, 4.55, 1.97, 3.25, 3.24, 3.76, 2.24, 5.00, 1.14};
+        for (int i = 0; i < legs.size(); i++) {
+            assertEquals(t1[i], legs.get(i).seconds(), 0.35, "leg " + i);
+            assertTrue(legs.get(i).speed() > 6 && legs.get(i).speed() < 10, "speed of leg " + i + " " + legs.get(i).speed());
+        }
+    }
+
     @Test
     void everyMapMatchesPython() throws Exception {
         long clock = golden.path("clock").asLong();
@@ -92,7 +120,8 @@ class WorldGoldenTest {
             JsonNode w = e.getValue();
             MapState ms = world.map(m);
             assertNotNull(ms, "map " + m);
-            List<byte[]> npcs = ms.visibleNpcs().stream().map(Spawns.Npc::appear).toList();
+            // the reference sends every NPC standing; path NPCs now use the T1 walking form (pathNpcAppearT1Form)
+            List<byte[]> npcs = ms.visibleNpcs().stream().map(n -> WorldMessages.npcAppear(n.inst(), n.npcId(), n.x4(), n.y4(), n.orient())).toList();
             assertEquals(w.path("npcCount").asInt(), npcs.size(), "npc count " + m);
             assertEquals(w.path("npcs").asText(), digest(npcs), "npcs " + m);
             // without fixed slots (multi-spawn map, no capture) the instance ids follow a random monster count: compare the rest

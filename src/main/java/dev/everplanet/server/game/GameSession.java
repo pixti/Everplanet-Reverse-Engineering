@@ -51,6 +51,7 @@ public final class GameSession {
     private final Dungeons dungeons;
     private final Planets planets;
     private final Minions minions;
+    private final NpcWalkers npcWalkers;
 
     // zone
     private int zoneGen;
@@ -78,7 +79,8 @@ public final class GameSession {
     private boolean zoneBuffsInMoveZone;
     private boolean regenStarted;
     private boolean rebirthUsesSent;
-    private boolean vehicleSync;
+    /** owned vehicles still to be announced on this game connection (T2: after every login, 5/5). */
+    private boolean vehicleSync = true;
     private Transport transport;
     private int healSeq;
     private final List<Double> ddCalibration = new ArrayList<>();
@@ -150,6 +152,7 @@ public final class GameSession {
         this.dungeons = new Dungeons(this);
         this.planets = new Planets(this);
         this.minions = new Minions(this);
+        this.npcWalkers = new NpcWalkers(this);
     }
 
     // ---- infrastructure -------------------------------------------------------------------------------------------------
@@ -457,6 +460,10 @@ public final class GameSession {
     }
 
     // ---- components -------------------------------------------------------------------------------------------------------
+
+    NpcWalkers npcWalkers() {
+        return npcWalkers;
+    }
 
     public Minions minions() {
         return minions;

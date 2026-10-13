@@ -20,6 +20,7 @@ import dev.everplanet.server.world.AtlasData;
 import dev.everplanet.server.world.Collision;
 import dev.everplanet.server.world.MapEntry;
 import dev.everplanet.server.world.Navigation;
+import dev.everplanet.server.world.NpcPaths;
 import dev.everplanet.server.world.SpawnRule;
 import dev.everplanet.server.world.World;
 
@@ -54,6 +55,7 @@ public final class GameServices {
     private final Lazy<WanderModel> wander;
     private final Collision collision;
     private final ClientHitFunction clientHit;
+    private final NpcPaths npcPaths;
 
     public GameServices(ServerConfig config, RandomGenerator rng) throws IOException {
         DataRoot root = new DataRoot(config.referenceRoot());
@@ -77,6 +79,7 @@ public final class GameServices {
             return m;
         });
         this.wander = Lazy.of(() -> WanderModel.load(root));
+        this.npcPaths = new NpcPaths(m -> mapFile(root, m));
         ChiFormats chi = chiFormats(root);
         this.collision = chi == null ? Collision.NONE : collision(root, chi, config.game().monsterCollision());
         this.clientHit = chi == null ? null : new ClientHitFunction(chi::keystream);
@@ -103,11 +106,19 @@ public final class GameServices {
      */
     private Collision collision(DataRoot root, ChiFormats formats, boolean monsters) {
         WallBuilder builder = new WallBuilder(new ModelLibrary(root.resolve("extracted/official"), formats));
-        return new ServerCollision(m -> {
-            var row = data.worldData().catalog().row(m);
-            String f = row == null ? null : row.path("sources").path("K_map_file").asText(null);
-            return f == null ? null : root.resolve(f);
-        }, builder, monsters);
+        return new ServerCollision(m -> mapFile(root, m), builder, monsters);
+    }
+
+    /** the K map file of a map (map catalog sources.K_map_file), or null. */
+    private Path mapFile(DataRoot root, long mapId) {
+        var row = data.worldData().catalog().row(mapId);
+        String f = row == null ? null : row.path("sources").path("K_map_file").asText(null);
+        return f == null ? null : root.resolve(f);
+    }
+
+    /** patrol routes of path NPCs. */
+    public NpcPaths npcPaths() {
+        return npcPaths;
     }
 
     /** the original client hit function (null without the client tables: the formula model is used). */

@@ -67,7 +67,8 @@ public final class MapState {
                 continue;
             }
             Spawns.Npc st = new Spawns.Npc(MapIds.objectInstance(mapId, n.path("index").asInt()), n.path("npc_id").asLong(), p,
-                    Spawns.orient(Numbers.floats(a.path("orient").asText(null))), a.path("idleMoveType").asText(null));
+                    Spawns.orient(Numbers.floats(a.path("orient").asText(null))), a.path("idleMoveType").asText(null),
+                    a.path("idlePathId").asText(null));
             npcs.put(st.inst(), st);
         }
         List<Spawns.Npc> list = new ArrayList<>(npcs.values());
