@@ -325,3 +325,29 @@ for it, u in sorted(INV._use.items())[::7]:
 write('python-rules.json', {'source': 'python reference: world_state / reactor_machine / npc_dialog / profile_t1 / inventory',
                             'skills': skills, 'buffs': buffs, 'reactors': reactors, 'npcs': npcs, 'quests': quests, 'monsters': mons,
                             'npcResponses': npcinst, 'randomGives': randoms}, compact=True)
+
+# ---- collision world (tools/collision/world.py) ---------------------------------------------------------------------
+import random                                   # noqa: E402
+sys.path.insert(0, os.path.join(REF, 'tools', 'collision'))
+import world as CW                              # noqa: E402
+coll = {}
+for m in (257, 263, 513, 516, 2049):
+    try:
+        cw = CW.CollisionWorld(m)
+    except Exception as e:                      # map without a K file / models
+        coll[str(m)] = dict(error=str(e))
+        continue
+    ws = sorted(cw.walls, key=lambda w: (w.kind, w.x0, w.y0, w.x1, w.y1))
+    rnd = random.Random(m)
+    xs = [w.x0 for w in cw.walls] + [w.x1 for w in cw.walls]
+    ys = [w.y0 for w in cw.walls] + [w.y1 for w in cw.walls]
+    moves = []
+    for _ in range(300):
+        x0 = rnd.uniform(min(xs), max(xs)); y0 = rnd.uniform(min(ys), max(ys))
+        a = rnd.uniform(0, 6.283); d = rnd.uniform(0.5, 15)
+        r = cw.move(x0, y0, x0 + d * __import__('math').cos(a), y0 + d * __import__('math').sin(a))
+        moves.append([x0, y0, d, a, r.x, r.y, len(r.hits), len(r.path)])
+    coll[str(m)] = dict(stats=cw.stats(), n=len(cw.walls),
+                        sample=[[w.kind, w.x0, w.y0, w.x1, w.y1, w.zmin, w.zmax, w.base_z, w.ent] for w in ws[::max(1, len(ws) // 60)]],
+                        moves=moves)
+write('python-collision.json', {'source': 'python reference tools/collision/world.py', 'maps': coll}, compact=True)

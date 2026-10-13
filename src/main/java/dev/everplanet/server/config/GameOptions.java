@@ -19,7 +19,7 @@ public record GameOptions(
         Integer aggroLevelGap, Double aggroLowRange, Double leashRange, boolean zoneBuffsInMoveZone, boolean planetBuffOnEntry,
         boolean nextBuff, boolean fp, boolean originalDamageModel, String reactorAuto, boolean regionDotRecord, boolean healRecord,
         boolean skillCastAtCaster, boolean homingChase, boolean chaseCollision, Integer startMap, boolean npcDialog,
-        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves) {
+        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves, boolean monsterCollision, boolean playerCollisionLog) {
 
     public static GameOptions defaults() {
         return new Builder().build();
@@ -64,13 +64,15 @@ public record GameOptions(
         public boolean portalGeneral = true;
         public Long seed;
         public Path importSaves;
+        public boolean monsterCollision = true;
+        public boolean playerCollisionLog = true;
 
         public GameOptions build() {
             return new GameOptions(entryBatch, uncapturedMaps, bagSize, saveDir, save, autosaveSeconds, spawnRoll, monsterRanks,
                     monsterMove, monsterAttack, drops, killExp, durabilityLoss, durabilityLossScale, aggroRange, aggroMax, packAggro,
                     aggroLevelGap, aggroLowRange, leashRange, zoneBuffsInMoveZone, planetBuffOnEntry, nextBuff, fp, originalDamageModel,
                     reactorAuto, regionDotRecord, healRecord, skillCastAtCaster, homingChase, chaseCollision, startMap, npcDialog,
-                    reactorEngine, portalGeneral, seed, importSaves);
+                    reactorEngine, portalGeneral, seed, importSaves, monsterCollision, playerCollisionLog);
         }
 
         private static boolean onOff(String v, String on, String off) {
@@ -116,6 +118,7 @@ public record GameOptions(
                 Map.entry("--skillcast-pos", (b, v) -> b.skillCastAtCaster = onOff(v, "caster", "zero")),
                 Map.entry("--chase-model", (b, v) -> b.homingChase = onOff(v, "homing", "segment")),
                 Map.entry("--chase-collision", (b, v) -> b.chaseCollision = onOff(v, "on", "off")),
+                Map.entry("--player-collision", (b, v) -> b.playerCollisionLog = onOff(v, "log", "off")),
                 Map.entry("--start-map", (b, v) -> b.startMap = Integer.parseInt(v)),
                 Map.entry("--seed", (b, v) -> b.seed = Long.parseLong(v)),
                 Map.entry("--import-saves", (b, v) -> b.importSaves = Path.of(v)));
@@ -127,6 +130,7 @@ public record GameOptions(
                 Map.entry("--no-save", b -> b.save = false),
                 Map.entry("--no-monster-move", b -> b.monsterMove = false),
                 Map.entry("--no-monster-attack", b -> b.monsterAttack = false),
+                Map.entry("--no-monster-collision", b -> b.monsterCollision = false),
                 Map.entry("--no-drops", b -> b.drops = false),
                 Map.entry("--no-kill-exp", b -> b.killExp = false),
                 Map.entry("--no-npc-dialog", b -> b.npcDialog = false),

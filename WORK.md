@@ -51,7 +51,7 @@ K = 한국어 클라이언트.
 | 여행 거점 저장 · 워프 스킬 · 열기구/우주선 (요금) | ✅ | ✅ | ✅ 소크 | 미검증 (Py K 실기 ✓) | | | |
 | 장면 이동 진행 (PuChaMoveSceneProgress) | ✅ | ✅ | 소크 | 미검증 | | | 모노레일 (미구현) |
 | 지역 디버프 (EventSpace 진입/이탈, 틱) | ✅ | ✅ | 소크 | 미검증 | T3 비교 | Py LIKELY | |
-| 충돌 (지형·벽 메시) | ✅ (numpy) | ❌ | — | — | | | 5장 |
+| 충돌 (프랍 '$' 메시·MoPath 벽·맵 경계, 리액터 문) — 몬스터 이동 차단, 플레이어 통과 로그 | ✅ (numpy) | ✅ | ✅ Python 대비 5개 맵 벽 수·표본·이동 1,500건 동일 | 미검증 (Py K 실기 ✓ 추격 모델) | | Py LIKELY (반경·높이) | |
 
 ### 2.3 전투 · 몬스터
 
@@ -142,7 +142,7 @@ K = 한국어 클라이언트.
 ### 3.3 이식하지 않은 Python 기능
 | 기능 | 이유 | 영향 |
 |---|---|---|
-| 충돌 월드 (`tools/collision`, numpy, XDIC 메시) | 메시 해독 + 레이캐스트 이식 규모 큼 | 몬스터가 벽을 통과해 추격 (`Collision.NONE`) |
+| 충돌 진단 로그 (`collision_diag.py`) | 분석용 로그 | 없음 (플레이어 벽 통과 검사는 이식) |
 | 원본 클라 피해 함수 에뮬레이션 (Unicorn, T1 0xa030f0) | 에뮬레이터 의존 | `--damage-model original` 의 치명·막기 결과 없음 (공식 부분은 이식) |
 | GameConsole / 관리자 채널 (`admin_server.py`, 3399) | 테스트 도구, 서버 기능 아님 | 아이템 지급·이동 명령 없음 |
 | `--stat-config`, `--exp-set/find`, `--marble-*`, `--movespeed-*`, `--dur-set` | 캡처 재생 바이트 패치 실험 | 없음 |
@@ -260,10 +260,11 @@ K = 한국어 클라이언트.
 | `EntryFlowReplayTest` | T1-1 실클라 요청 재생 (로그인~맵 진입~복귀~재진입), 응답 = 캡처/Python |
 | `ProfessionHandlersTest` | ProfessionDb·RecipeTable, T3 응답 바이트, T3 요청 소켓 재생 (세이브 캐릭터 899) |
 | `CraftHandlersTest` | T3 레코드 전후 재현, 강화/판별/장착/해제 응답 바이트, 비용식, GameConstDb 표 |
+| `CollisionGoldenTest` | 맵 257·263·513·516·2049 의 벽 수(종류별)·벽 표본·임의 이동 300건 ↔ Python `tools/collision/world.py` |
 | `CapturedRequestsSoakTest` | T1 캡처 11개 + T3 캡처 2개 세션의 게임 요청 142종 ~1,500개를 실제 세이브 캐릭터(899, L48)에 재생, 몬스터 AI 켬 → 핸들러·타이머 경고 0 |
 | `ConnectionRobustnessTest` | 빈 본문·잘린 요청·모르는 클래스·길이 초과·프레임 중간 종료 |
 
-golden 재생성: `python tools/export_python_golden.py` (기준 프로젝트의 Python 함수를 직접 호출).
+golden 재생성: `py -3.13 tools/export_python_golden.py` (기준 프로젝트의 Python 함수를 직접 호출, 충돌 부분은 numpy 필요).
 테스트 JVM 힙 3 GB (전체 게임 데이터 로딩).
 
 ---
@@ -287,5 +288,5 @@ golden 재생성: `python tools/export_python_golden.py` (기준 프로젝트의
 1. **K 실접속 (사용자)**: Python 서버를 끈 상태에서 `run-server.bat` → `F:\dev\EverPlanet\RunKShimClient.bat`.
    로그의 마일스톤으로 진행 단계 확인. 확인 순서 제안: 캐릭터 목록 → 맵 진입 → NPC 대화 → 몬스터 전투 → 포션 → 정렬 → 퀘스트 포기.
 2. T3 미구현 2.6 의 우선순위: 전문기술·경작 → 출석·우편·업적 → 강화·판별·보석·분해 → 캐시샵 → 모노레일.
-3. 충돌 월드 이식 (몬스터 벽 통과), 원본 피해 함수 (치명·막기).
+3. 원본 피해 함수 (치명·막기) — Python 은 클라 함수를 Unicorn 으로 실행.
 4. 4장 추측 항목을 T3 캡처로 확인 (정렬 순서, 합치기, 퀘스트 포기 아이템, 보스 HP).

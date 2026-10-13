@@ -2,6 +2,7 @@ package dev.everplanet.server.game;
 
 import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.collision.ServerCollision;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
@@ -100,6 +101,10 @@ public final class MovementHandlers {
             int z = r.u16();
             double[] p = {x / 100.0, y / 100.0, (z - 0x8000) / 100.0};
             s.player().setSavedPos(p);
+            // the client collides the player itself; a move through a wall is only logged (no correction packet known)
+            if (s.options().playerCollisionLog() && s.services().collision() instanceof ServerCollision sc) {
+                sc.checkPlayerStep(s.curMap(), s.playerTrack(), p, s::log);
+            }
             s.setPlayerTrack(p);
         }
         s.monsters().positionReport();

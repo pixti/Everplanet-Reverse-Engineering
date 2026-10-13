@@ -120,6 +120,7 @@ public final class GameSession {
         this.conn = conn;
         this.ctx = ctx;
         this.monsters = new MonsterAi(this);
+        this.monsters.setCollision(ctx.services().collision());
         this.buffs = new Buffs(this);
         this.regions = new Regions(this);
         this.reactors = new Reactors(this);

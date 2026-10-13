@@ -1,5 +1,9 @@
 package dev.everplanet.server.game;
 
+import dev.everplanet.server.collision.ChiFormats;
+import dev.everplanet.server.collision.ModelLibrary;
+import dev.everplanet.server.collision.ServerCollision;
+import dev.everplanet.server.collision.WallBuilder;
 import dev.everplanet.server.config.ServerConfig;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
@@ -12,12 +16,15 @@ import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.quest.QuestData;
 import dev.everplanet.server.reactor.ReactorMachine;
 import dev.everplanet.server.world.AtlasData;
+import dev.everplanet.server.world.Collision;
 import dev.everplanet.server.world.MapEntry;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.SpawnRule;
 import dev.everplanet.server.world.World;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -44,6 +51,7 @@ public final class GameServices {
     private final AtlasData atlas;
     private final Lazy<Map<Long, List<ReactorMachine.State>>> reactorMachines;
     private final Lazy<WanderModel> wander;
+    private final Collision collision;
 
     public GameServices(ServerConfig config, RandomGenerator rng) throws IOException {
         DataRoot root = new DataRoot(config.referenceRoot());
@@ -67,6 +75,36 @@ public final class GameServices {
             return m;
         });
         this.wander = Lazy.of(() -> WanderModel.load(root));
+        this.collision = collision(root, config.game().monsterCollision());
+    }
+
+    /**
+     * the server collision world (Python reference --no-monster-collision); without the client key table or the models
+     * the server runs without collision, like the reference without numpy.
+     */
+    private Collision collision(DataRoot root, boolean monsters) {
+        Path keys = root.resolve("tools/chi_keytab.bin");
+        if (!Files.isRegularFile(keys)) {
+            LOG.warning("COLLISION off: " + keys + " not found (monsters move through walls)");
+            return Collision.NONE;
+        }
+        try {
+            ChiFormats formats = ChiFormats.load(keys);
+            WallBuilder builder = new WallBuilder(new ModelLibrary(root.resolve("extracted/official"), formats));
+            return new ServerCollision(m -> {
+                var row = data.worldData().catalog().row(m);
+                String f = row == null ? null : row.path("sources").path("K_map_file").asText(null);
+                return f == null ? null : root.resolve(f);
+            }, builder, monsters);
+        } catch (IOException e) {
+            LOG.warning("COLLISION off: " + e.getMessage());
+            return Collision.NONE;
+        }
+    }
+
+    /** the shared collision world of every map (monster moves, reactor gates, player step checks). */
+    public Collision collision() {
+        return collision;
     }
 
     public GameData data() {
