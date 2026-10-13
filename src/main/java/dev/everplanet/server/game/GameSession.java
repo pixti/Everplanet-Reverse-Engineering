@@ -50,6 +50,7 @@ public final class GameSession {
     private final Loot loot;
     private final Dungeons dungeons;
     private final Planets planets;
+    private final Minions minions;
 
     // zone
     private int zoneGen;
@@ -148,6 +149,7 @@ public final class GameSession {
         this.loot = new Loot(this);
         this.dungeons = new Dungeons(this);
         this.planets = new Planets(this);
+        this.minions = new Minions(this);
     }
 
     // ---- infrastructure -------------------------------------------------------------------------------------------------
@@ -455,6 +457,10 @@ public final class GameSession {
     }
 
     // ---- components -------------------------------------------------------------------------------------------------------
+
+    public Minions minions() {
+        return minions;
+    }
 
     public MonsterAi monsters() {
         return monsters;

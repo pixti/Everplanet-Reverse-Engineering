@@ -231,6 +231,39 @@ public final class CombatData {
         return new AttackProfile(atk, preset, out, dps, melee);
     }
 
+    /**
+     * the buffs a monster carries, listed after its attack skills in b31: [.., n, (s64, cd) x n, m, (1, buff, chance) x m]
+     * (3000001: 1051586, 1051561 = the two elements of T3 PcMinionAppear).
+     */
+    public List<Long> innateBuffs(long monster) {
+        JsonNode r = monsters.get().row(monster);
+        JsonNode b31 = r == null ? null : r.get("b31");
+        List<Long> out = new ArrayList<>();
+        if (Json.size(b31) < 4 || !Json.isInt(b31.get(2))) {
+            return out;
+        }
+        int p = 3 + 2 * (int) Json.asLong(b31.get(2));
+        if (p >= b31.size() || !Json.isInt(b31.get(p))) {
+            return out;
+        }
+        long m = Json.asLong(b31.get(p));
+        for (int k = 0; k < m && p + 3 + 3 * k <= b31.size() - 1; k++) {
+            JsonNode b = b31.get(p + 2 + 3 * k);
+            if (Json.isInt(b)) {
+                out.add(Json.asLong(b));
+            }
+        }
+        return out;
+    }
+
+    /** run speed in packet units / s: MonsterTable b22 x 4 (3000001: 18.48 = T3 pet approach speed), or the default. */
+    public double runSpeed(long monster, double dflt) {
+        JsonNode r = monsters.get().row(monster);
+        JsonNode b22 = r == null ? null : r.get("b22");
+        double v = Json.isInt(b22) ? 4 * Numbers.f32Bits(Json.asLong(b22)) : 0;
+        return v > 0 ? v : dflt;
+    }
+
     /** {physDefense, physMeleeAbsorbBonus} of DefaultPreset[level] (L22: 0, 0.25). */
     public double[] monsterDefense(int level) {
         Map<String, String> r = presetRow(level);

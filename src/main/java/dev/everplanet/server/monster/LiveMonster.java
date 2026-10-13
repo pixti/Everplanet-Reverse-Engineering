@@ -56,6 +56,9 @@ public final class LiveMonster {
     public double stunUntil;
     public double slowUntil;
     public double slowFactor = 1.0;
+    /** a decoy / pet the monster attacks instead of the player (0 = the player) and where it stands. */
+    public long tauntInst;
+    public Homing.Target taunt;
 
     public LiveMonster(long inst, long monsterId, int level, Spawns.Monster spawn, int maxHp, Long regenMs, double[] appearPos,
                        double[] home, String idleType, Double walk, Double run, boolean aggressive, boolean summoned) {

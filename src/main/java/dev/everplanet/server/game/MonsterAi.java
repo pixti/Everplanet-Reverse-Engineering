@@ -168,6 +168,15 @@ public final class MonsterAi {
         s.after(dur, () -> walkLegs(m, gen, w, legs, i + 1));
     }
 
+    /** where the monster's target stands: the decoy / pet it was taunted onto, else the player. */
+    private double[] targetPos(LiveMonster m) {
+        return m.taunt != null ? m.taunt.position() : s.playerPos();
+    }
+
+    private long targetId(LiveMonster m) {
+        return m.taunt != null ? m.tauntInst : s.playerId();
+    }
+
     // ---- alert / chase --------------------------------------------------------------------------------------------------
 
     /** hit or sight: state 4 now, chase after the approach delay. */
@@ -178,13 +187,14 @@ public final class MonsterAi {
         m.settle(now());
         m.state = LiveMonster.State.ALERT;
         m.alertTime = now();
+        s.minions().assist(m);
         s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 4, s.playerId()), String.format("gen(monster 0x%08X alert state 4)", m.inst));
         stateLog(m, 4, "alert (hit / sight)");
         combat(true);
         int gen = s.zoneGen();
         s.after(APPROACH_DELAY, () -> {
             if (s.atZone(gen) && m.state == LiveMonster.State.ALERT && m.hp > 0) {
-                aggro(m, s.playerPos(), true);
+                aggro(m, targetPos(m), true);
             }
         });
     }
@@ -201,7 +211,7 @@ public final class MonsterAi {
             int gen = s.zoneGen();
             s.after(m.holdUntil - now() + 0.05, () -> {
                 if (s.atZone(gen) && m.engaged() && m.hp > 0) {
-                    aggro(m, s.playerPos(), first);
+                    aggro(m, targetPos(m), first);
                 }
             });
             return;
@@ -227,11 +237,11 @@ public final class MonsterAi {
                 boolean hit = legs.size() != 1 || legs.get(0)[2] != r(bx) || legs.get(0)[3] != r(by);
                 return hit ? (legs.isEmpty() ? new double[] {ax, ay} : new double[] {legs.get(0)[2], legs.get(0)[3]}) : new double[] {bx, by};
             } : null;
-            m.homing = new LiveMonster.Homing(x0, y0, now(), run, CHASE_RANGE, s::playerPos, block);
+            m.homing = new LiveMonster.Homing(x0, y0, now(), run, CHASE_RANGE, () -> targetPos(m), block);
         } else {
             m.seg = new LiveMonster.Segment(x0, y0, x1, y1, now(), run);
         }
-        long pid = s.playerId();
+        long pid = targetId(m);
         if (first) {
             s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 5, pid), String.format("gen(monster 0x%08X combat state 5)", m.inst));
             stateLog(m, 5, "chase start");
@@ -275,7 +285,7 @@ public final class MonsterAi {
                 m.attacking = false;
                 return;
             }
-            double[] pp = s.playerPos();
+            double[] pp = targetPos(m);
             double now = now();
             if (pp != null) {
                 double[] p = m.position(now);
@@ -303,6 +313,10 @@ public final class MonsterAi {
                 .filter(k -> k != basic && ready.get(k.skill()) <= now).findFirst().orElse(basic);
         ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
         nextAny[0] = now + basic.cooldownMs() / 1000.0;
+        if (m.taunt != null) {
+            hitTaunter(m, prof, sk);
+            return;
+        }
         var pc = s.player();
         HitFormula.Hit h;
         String outcome = "model";
@@ -340,6 +354,50 @@ public final class MonsterAi {
         // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
         // sent again after the record's hit time (localhost addition)
         s.after(sk.hitMs() / 1000.0 + HP_SYNC_S, () -> s.vitals().hpSync("after monster hit"));
+    }
+
+    /** a taunted monster hits the decoy / pet (T3 form: cast, then the T3 hit record at the hit time). */
+    private void hitTaunter(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill sk) {
+        long target = m.tauntInst;
+        int lvl = (int) (sk.skill64() >>> 32);
+        HitFormula.Hit h = HitFormula.monsterHit(prof.attack(), sk.mult(), m.level, 0, s.rng(), s.minions().levelOf(target), prof.dps(), false);
+        s.quiet("PdSkillCast", GameMessages.skillCast(m.inst, sk.skill64(), 0xff, null));
+        int gen = s.zoneGen();
+        s.after(sk.hitMs() / 1000.0, () -> {
+            if (s.atZone(gen) && m.hp > 0 && m.tauntInst == target) {
+                s.minions().damaged(target, h.kind() == StatArchive.HIT_DODGE ? 0 : h.damage(), h.kind() == StatArchive.HIT_DODGE, m.inst, sk.skill(), lvl);
+            }
+        });
+    }
+
+    /**
+     * turns an engaged monster onto a decoy / pet: state 4 with the new target, then the approach (T3 허수아비: 4 chasing
+     * monsters -> PdIntelChangeState 4 [decoy] + PcIntelMoveApproach to it within 50 ms).
+     */
+    public void taunt(LiveMonster m, long inst, LiveMonster.Homing.Target where) {
+        if (m.hp <= 0 || !m.engaged()) {
+            return;
+        }
+        m.tauntInst = inst;
+        m.taunt = where;
+        s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 4, inst), String.format("gen(monster 0x%08X taunted onto 0x%08X, T3 form)", m.inst, inst));
+        aggro(m, where.position(), false);
+    }
+
+    /** the decoy / pet is gone: its monsters turn back on the player (T3: state 4 [player] when the decoy was removed). */
+    public void untaunt(long inst) {
+        for (LiveMonster m : new ArrayList<>(s.zoneMonsters().values())) {
+            if (m.tauntInst != inst) {
+                continue;
+            }
+            m.tauntInst = 0;
+            m.taunt = null;
+            if (m.hp > 0 && m.engaged()) {
+                s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 4, s.playerId()),
+                        String.format("gen(monster 0x%08X back on the player)", m.inst));
+                aggro(m, s.playerPos(), false);
+            }
+        }
     }
 
     // ---- debuffs ------------------------------------------------------------------------------------------------------
@@ -475,10 +533,10 @@ public final class MonsterAi {
         for (LiveMonster m : new ArrayList<>(s.zoneMonsters().values())) {
             if (m.state == LiveMonster.State.CHASE) {
                 double[] p = m.position(now);
-                if (Math.hypot(p[0] - pp[0], p[1] - pp[1]) > leash) {
+                if (m.taunt == null && Math.hypot(p[0] - pp[0], p[1] - pp[1]) > leash) {
                     leash(m);
                 } else if (now - m.chaseTime >= chaseResend()) {
-                    aggro(m, pp, false);
+                    aggro(m, targetPos(m), false);
                 }
             }
         }
@@ -583,10 +641,18 @@ public final class MonsterAi {
                 Math.hypot(pp[0] - p[0], pp[1] - p[1]), Math.hypot(m.home[0] - p[0], m.home[1] - p[1]), leash, m.hp, m.maxHp));
     }
 
-    /** a monster's HP went down (client Dd hit or server area hit): reaction, death, respawn. */
+    /** a monster's HP went down by the player (client Dd hit or server area hit): reaction, death, respawn. */
     public void afterHit(LiveMonster m) {
-        s.mark("COMBAT");
         s.loot().durabilityLoss("durabilityLossChanceAtk", new int[] {16}, "hit dealt");
+        if (m.hp > 0) {
+            s.minions().assist(m);
+        }
+        afterDamage(m);
+    }
+
+    /** a monster's HP went down (player or pet): reaction, death, respawn. */
+    public void afterDamage(LiveMonster m) {
+        s.mark("COMBAT");
         if (m.hp > 0 && enabled()) {
             hitCheck(m);
             alert(m);
@@ -626,6 +692,8 @@ public final class MonsterAi {
             }
         }
         m.hp = m.maxHp;
+        m.tauntInst = 0;
+        m.taunt = null;
         m.pos = m.appearPos.clone();
         m.seg = null;
         m.homing = null;

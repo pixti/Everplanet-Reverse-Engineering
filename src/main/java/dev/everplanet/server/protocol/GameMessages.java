@@ -91,6 +91,39 @@ public final class GameMessages {
                 .u16(x1).u16(y1).f32((float) range).f32((float) run).toBytes();
     }
 
+    /**
+     * T3 approach form (pets following the owner, monsters turning on a decoy): [inst][0][x0][y0][target][x0][y0][0]
+     * [x1][y1][f32 range][f32 speed] - the start is repeated where the T1 form has two zero words.
+     */
+    public static byte[] moveApproachT3(long inst, int x0, int y0, long target, int x1, int y1, double range, double speed) {
+        return PacketWriter.message("PcIntelMoveApproach").u32(inst).u32(0).u16(x0).u16(y0).u32(target).u16(x0).u16(y0).u32(0)
+                .u16(x1).u16(y1).f32((float) range).f32((float) speed).toBytes();
+    }
+
+    private static final byte[] MINION_FLAGS = HexFormat.of().parseHex("000000000000060200000000");
+    private static final byte[] MINION_TAG = HexFormat.of().parseHex("01012f57995201");
+
+    /**
+     * PcMinionAppear (T3 41/41, 141 B): [inst][monster][1][0][u32 7 = the summon skill level (GUESS)][12 B flags]
+     * [inst][7 B tag, constant per session][n][(u32 i, u32 buff, 9 x 0, u8 1, 10 x 0) x n = the MonsterTable b31 buffs]
+     * [4 x 0][x][y][u8 3][11 x 0][owner][x][y][x][y][u32 tick][1][1].
+     */
+    public static byte[] minionAppear(long inst, long monster, int skillLevel, List<Long> buffs, int x, int y, long owner, long tick) {
+        PacketWriter w = PacketWriter.message("PcMinionAppear").u32(inst).u32(monster).u32(1).u32(0).u32(skillLevel).bytes(MINION_FLAGS)
+                .u32(inst).bytes(MINION_TAG).u32(buffs.size());
+        for (int i = 0; i < buffs.size(); i++) {
+            w.u32(i + 1).u32(buffs.get(i)).zeros(9).u8(1).zeros(10);
+        }
+        return w.zeros(4).u16(x).u16(y).u8(3).zeros(11).u32(owner).u16(x).u16(y).u16(x).u16(y).u32(tick).u8(1).u8(1).toBytes();
+    }
+
+    private static final byte[] DECOY_FLAGS = HexFormat.of().parseHex("03000000000000000000060000000000");
+
+    /** PdDecoyAppear (T3 1/1, 37 B): [inst][16 B flags][inst][u8 1][u8 6][u8 level][vint HP][u16 x][u16 y]. */
+    public static byte[] decoyAppear(long inst, int level, int hp, int x, int y) {
+        return PacketWriter.message("PdDecoyAppear").u32(inst).bytes(DECOY_FLAGS).u32(inst).u8(1).u8(6).u8(level).vint(hp).u16(x).u16(y).toBytes();
+    }
+
     /** PcIntelMoveTo [inst][0][x0][y0][x1][y1][f32 speed] (leash return). */
     public static byte[] moveTo(long inst, int x0, int y0, int x1, int y1, double speed) {
         return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();

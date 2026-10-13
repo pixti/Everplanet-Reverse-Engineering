@@ -144,6 +144,17 @@ public final class StatArchive {
                 .u32(attacker).u8(0).u32(skill).u8(level & 0xff).u8(0).toBytes();
     }
 
+    /**
+     * T3 hit record of fights the server runs (pet on a monster, monster on a decoy; T3 40+): [target][vint HP][u32 0]
+     * [u32 0x63][u8 1][vint change][u8 1][u8 0x25][u8 1 hit / 4 miss][u32 damage][u16 0][attacker][u8 ff][u32 skill]
+     * [u8 level][u8 ff].
+     */
+    public static byte[] hitT3(long target, int hp, int dmg, boolean miss, long attacker, long skill, int level) {
+        int d = miss ? 0 : Math.max(0, dmg);
+        return archive(HIT_MASK).u32(target).vint(Math.max(0, hp)).u32(0).u32(0x63).u8(1).vint(-d).u8(1).u8(0x25).u8(miss ? 4 : 1).u32(d).u16(0)
+                .u32(attacker).u8(0xff).u32(skill).u8(level & 0xff).u8(0xff).toBytes();
+    }
+
     /** debuff tick without a source (41 B, T1 4/4): [u32 0][u32 39][u8 9][vint -amount][u8 0][u8 1][u8 2][u16 amount]. */
     public static byte[] dotTick(long player, int hp, int amount) {
         return archive(HIT_MASK).u32(player).vint(hp).u32(0).u32(39).u8(9).vint(-amount).u8(0).u8(1).u8(HIT_DOT_TICK).u16(amount).toBytes();

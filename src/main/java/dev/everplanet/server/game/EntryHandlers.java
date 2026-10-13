@@ -376,5 +376,6 @@ public final class EntryHandlers {
         if (ctx.config().game().monsterMove() && !s.zoneMonsters().isEmpty()) {
             s.monsters().start(gen);
         }
+        s.minions().zoneEntered(gen);
     }
 }

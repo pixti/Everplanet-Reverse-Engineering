@@ -336,6 +336,88 @@ public final class SkillData {
         return Json.isInt(id) ? Json.asLong(id) : null;
     }
 
+    /** the skill's texts (b16 string values) joined, '' when none. */
+    public String text(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        StringBuilder b = new StringBuilder();
+        for (JsonNode x : Json.list(b16 == null ? null : b16.get("v"))) {
+            if (x.isTextual()) {
+                b.append(x.asText()).append(' ');
+            }
+        }
+        return b.toString();
+    }
+
+    /** a summon: MonsterTable id, level, life in ms (-1 = until dismissed). */
+    public record MinionSpawn(long monster, int level, long lifeMs) {
+    }
+
+    /**
+     * PiMinionSpawn inside the level entry's SrSimpleHandler: ["", 0, 0, monster, level, 1, 1, 0, 0, life ms, 0]
+     * (2030125 L7 -> 3000001, T3 PcMinionAppear monster 3000001; level / life meanings LIKELY from the texts '31레벨의
+     * 황제 독수리' and the slime's 25000).
+     */
+    public MinionSpawn minionSpawn(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode h = e == null ? null : sub(e.get("v"), "SrSimpleHandler");
+        JsonNode p = h == null ? null : sub(Json.values(h), "PiMinionSpawn");
+        JsonNode v = p == null ? null : Json.values(p);
+        if (Json.size(v) < 10 || !Json.isInt(v.get(3)) || !Json.isInt(v.get(4))) {
+            return null;
+        }
+        return new MinionSpawn(Json.asLong(v.get(3)), (int) Json.asLong(v.get(4)), Json.isInt(v.get(9)) ? Json.asLong(v.get(9)) : -1);
+    }
+
+    /** an order to the pet: {@code order} 1 attack, 2 stop, 3 mode, 4 dismiss, 5 cast {@code cast64}. */
+    public record MinionCommand(int order, long cast64) {
+    }
+
+    /**
+     * SrMinionCommand: [1, order] (2050004 집중 공격 1, 2050005 전투 중지 2, 2050002 / 3 모드 3, 2050006 소환 취소 4 - names) or
+     * [3, 5, skill64] / [2, skill64] = the pet casts skill64 (T3: 2030103 L3 -> the pet cast 2072001 L3).
+     */
+    public MinionCommand minionCommand(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode c = e == null ? null : sub(e.get("v"), "SrMinionCommand");
+        JsonNode v = c == null ? null : Json.values(c);
+        int n = Json.size(v);
+        if (n >= 2 && Json.isInt(v.get(n - 1)) && Json.asLong(v.get(n - 1)) > 0xffffffffL) {
+            return new MinionCommand(5, Json.asLong(v.get(n - 1)));
+        }
+        if (n >= 2 && Json.isInt(v.get(1))) {
+            return new MinionCommand((int) Json.asLong(v.get(1)), 0);
+        }
+        return null;
+    }
+
+    /** SrDecoy [1, decoy level] (2040004 L1 -> 4, T3 PdDecoyAppear level 4), or null. */
+    public Integer decoyLevel(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode d = e == null ? null : sub(e.get("v"), "SrDecoy");
+        JsonNode v = d == null ? null : Json.values(d);
+        return Json.size(v) >= 2 && Json.isInt(v.get(1)) ? (int) Json.asLong(v.get(1)) : null;
+    }
+
+    /**
+     * radius of a pet skill in packet units: the first float 1..30 m among the level entry's plain values (2072001 L1-4:
+     * 3 / 4 / 5 / 5 m = '반경 {mtRangeFar}m'), else the skill record's [6, radius], else 4 m.
+     */
+    public double castRadius(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        for (JsonNode x : Json.list(e == null ? null : e.get("v"))) {
+            if (Json.isInt(x)) {
+                long b = Json.asLong(x);
+                if (b >= 0x3f800000L && b <= 0x41f00000L) {
+                    return 4 * Numbers.f32Bits(b);
+                }
+            }
+        }
+        JsonNode r = row(skill);
+        double rec = recordRadius(r == null ? null : r.get("b16"));
+        return 4 * (rec > 0 ? rec : 4.0);
+    }
+
     /** item and count of an item creating skill (화살 소환), or null. */
     public record CreateItem(long item, int count) {
     }

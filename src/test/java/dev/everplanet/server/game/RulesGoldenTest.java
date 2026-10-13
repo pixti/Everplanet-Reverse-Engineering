@@ -109,6 +109,21 @@ class RulesGoldenTest {
         assertEquals(new SkillData.Area(400, 4, 3.0, 0.0), sd.area(2160011));
     }
 
+    /** pets and decoys: T3 2030125 L7 -> PcMinionAppear 3000001 with buffs 1051586 / 1051561, speed 18.48; 2040004 L1 -> decoy L4 HP 76. */
+    @Test
+    void minions() {
+        SkillData sd = services.data().skills();
+        assertEquals(new SkillData.MinionSpawn(3000001, 43, -1), sd.minionSpawn(2030125, 7));
+        assertEquals(new SkillData.MinionCommand(5, 2072001L | 3L << 32), sd.minionCommand(2030103, 3));
+        assertEquals(new SkillData.MinionCommand(2, 0), sd.minionCommand(2050005, 1));
+        assertEquals(4, sd.decoyLevel(2040004, 1));
+        assertEquals(20.0, sd.castRadius(2072001, 3), 1e-6);
+        var cd = services.data().combat();
+        assertEquals(List.of(1051586L, 1051561L), cd.innateBuffs(3000001));
+        assertEquals(Float.intBitsToFloat(0x4193d70a), cd.runSpeed(3000001, 0), 1e-4);
+        assertEquals("76", cd.presetRow(4).get("maxHp"));
+    }
+
     /** SrBuff inside SrDamage: 2030004 L1 puts 1021011 on the target 25 % of the time (T3: element on the hit monster). */
     @Test
     void attackDebuffs() {

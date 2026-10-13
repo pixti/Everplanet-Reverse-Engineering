@@ -52,9 +52,9 @@ public final class SkillHandlers {
                 .register("PuCharUseSkill_ForceMove", (c, b) -> acknowledge(c.game(), b, "ForceMove"))
                 .register("PuCharUseSkill_Drain", (c, b) -> acknowledge(c.game(), b, "Drain"))
                 .register("PuCharUseSkill_PlayWith", (c, b) -> acknowledge(c.game(), b, "PlayWith"))
-                .register("PuCharUseSkill_SimpleHandler", (c, b) -> acknowledge(c.game(), b, "SimpleHandler"))
-                .register("PuCharUseSkill_MinionCommand", (c, b) -> acknowledge(c.game(), b, "MinionCommand"))
-                .register("PuCharUseSkill_Decoy", (c, b) -> acknowledge(c.game(), b, "Decoy"))
+                .register("PuCharUseSkill_SimpleHandler", (c, b) -> c.game().minions().summon(b))
+                .register("PuCharUseSkill_MinionCommand", (c, b) -> c.game().minions().command(b))
+                .register("PuCharUseSkill_Decoy", (c, b) -> c.game().minions().decoy(b))
                 .register("PuCharUseSkill_Heal", (c, b) -> heal(c.game(), b))
                 .register("PuCharUseSkill_CreateItem", (c, b) -> createItem(c.game(), b))
                 .register("PuCharDetachBuff", (c, b) -> {
@@ -516,7 +516,7 @@ public final class SkillHandlers {
      * the cast is answered with PdSkillCast and the MP is taken, so the client finishes the cast and keeps its skills
      * usable. The effect itself (knock-back, summons, decoys) is not generated - EverPlanet docs/java-server/WORK.md 4.19.
      */
-    void acknowledge(GameSession s, byte[] body, String kind) {
+    static void acknowledge(GameSession s, byte[] body, String kind) {
         if (body.length < 12 || s.player().isDead()) {
             return;
         }
