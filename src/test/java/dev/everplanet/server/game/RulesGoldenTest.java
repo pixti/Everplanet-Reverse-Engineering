@@ -139,6 +139,16 @@ class RulesGoldenTest {
         assertEquals(5, pd.recipe(10136012).materials().size());
     }
 
+    /** monster skill ranges: [10, n, flags, min?, max?] - bomb 2064410 3..8 m, melee 2064409 2 m. */
+    @Test
+    void monsterSkillRanges() {
+        SkillData sd = services.data().skills();
+        assertEquals(3.0, sd.monsterSkill(2064410).minRange());
+        assertEquals(8.0, sd.monsterSkill(2064410).maxRange());
+        assertEquals(0.0, sd.monsterSkill(2064409).minRange());
+        assertEquals(2.0, sd.monsterSkill(2064409).maxRange());
+    }
+
     /** SrBuff inside SrDamage: 2030004 L1 puts 1021011 on the target 25 % of the time (T3: element on the hit monster). */
     @Test
     void attackDebuffs() {

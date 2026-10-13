@@ -43,6 +43,9 @@ public final class MonsterAi {
     private static final double APPROACH_DELAY = 1.0;
     private static final double COMBAT_OFF_S = 3.0;
     private static final double CHASE_RANGE = 3.0;
+    /** a monster whose basic attack reaches this far (packet units, 5 m) is a ranged attacker: it stops at its range. */
+    private static final double RANGED_BASIC = 20.0;
+    private static final double RANGE_SLACK = 2.0;
     private static final double CHASE_RESEND_SEGMENT_S = 1.8;
     private static final double CHASE_RESEND_HOMING_S = 1.0;
     private static final double ATTACK_RANGE = 16.0;
@@ -237,7 +240,7 @@ public final class MonsterAi {
                 boolean hit = legs.size() != 1 || legs.get(0)[2] != r(bx) || legs.get(0)[3] != r(by);
                 return hit ? (legs.isEmpty() ? new double[] {ax, ay} : new double[] {legs.get(0)[2], legs.get(0)[3]}) : new double[] {bx, by};
             } : null;
-            m.homing = new LiveMonster.Homing(x0, y0, now(), run, CHASE_RANGE, () -> targetPos(m), block);
+            m.homing = new LiveMonster.Homing(x0, y0, now(), run, chaseRange(m), () -> targetPos(m), block);
         } else {
             m.seg = new LiveMonster.Segment(x0, y0, x1, y1, now(), run);
         }
@@ -247,12 +250,33 @@ public final class MonsterAi {
             stateLog(m, 5, "chase start");
             startAttacks(m);
         }
-        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, run, CHASE_RANGE);
+        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, run, chaseRange(m));
         if (first) {
             s.send("PcIntelMoveApproach", ap, String.format("gen(chase 0x%08X %d,%d -> %d,%d run %.1f)", m.inst, x0, y0, x1, y1, run));
         } else {
             s.quiet("PcIntelMoveApproach", ap);
         }
+    }
+
+    /**
+     * how close the monster comes: melee monsters 3 packet units (T1 / Python), ranged ones (basic attack reaching 5 m+)
+     * stop 0.5 m inside the basic attack's range (T3 10-14 patch 'min / max range, ranged skills'; GUESS distance).
+     */
+    private double chaseRange(LiveMonster m) {
+        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank());
+        if (prof == null) {
+            return CHASE_RANGE;
+        }
+        double basic = prof.skills().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).map(CombatData.AttackSkill::maxRange)
+                .orElse(0.0);
+        return basic >= RANGED_BASIC ? basic - RANGE_SLACK : CHASE_RANGE;
+    }
+
+    /** a skill fits the distance: within its max range (or the general attack range) and not under its min range. */
+    private static boolean inRange(CombatData.AttackSkill k, double dist) {
+        double max = Math.max(ATTACK_RANGE, k.maxRange() + RANGE_SLACK);
+        double min = Math.max(0, k.minRange() - RANGE_SLACK);
+        return dist <= max && dist >= min;
     }
 
     // ---- attacks ------------------------------------------------------------------------------------------------------
@@ -298,7 +322,8 @@ public final class MonsterAi {
                     arrive = 0;
                 }
                 double dist = Math.hypot(pp[0] - p[0], pp[1] - p[1]);
-                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && dist <= ATTACK_RANGE && !m.stunned(now)) {
+                boolean any = prof.skills().stream().anyMatch(k -> inRange(k, dist));
+                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && (any || dist <= ATTACK_RANGE) && !m.stunned(now)) {
                     hit(m, prof, basic, ready, nextAny, now, dist);
                 }
             }
@@ -310,7 +335,7 @@ public final class MonsterAi {
                      double now, double dist) {
         // special skills (longer cooldown) first when ready, else the basic attack
         CombatData.AttackSkill sk = prof.skills().stream().sorted(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs).reversed())
-                .filter(k -> k != basic && ready.get(k.skill()) <= now).findFirst().orElse(basic);
+                .filter(k -> k != basic && ready.get(k.skill()) <= now && inRange(k, dist)).findFirst().orElse(basic);
         ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
         nextAny[0] = now + basic.cooldownMs() / 1000.0;
         if (m.taunt != null) {

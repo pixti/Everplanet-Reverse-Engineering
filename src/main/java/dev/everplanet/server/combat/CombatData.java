@@ -28,8 +28,8 @@ public final class CombatData {
      */
     private static final Map<Integer, String> RANKS = Map.of(2, "veteran", 3, "chief", 4, "miniboss", 5, "boss");
 
-    /** one monster attack skill. */
-    public record AttackSkill(long skill, long skill64, long cooldownMs, long hitMs, Double mult) {
+    /** one monster attack skill; ranges in packet units (0 = no limit known). */
+    public record AttackSkill(long skill, long skill64, long cooldownMs, long hitMs, Double mult, double minRange, double maxRange) {
     }
 
     /** attack profile of a monster at a level. */
@@ -219,7 +219,7 @@ public final class CombatData {
                 long cd = Json.asLong(b31.get(4 + 2 * k));
                 SkillData.MonsterSkill info = skills.monsterSkill(s64 & 0xffffffffL);
                 if (info != null) {
-                    out.add(new AttackSkill(info.skill(), s64, cd, info.hitMs(), info.mult()));
+                    out.add(new AttackSkill(info.skill(), s64, cd, info.hitMs(), info.mult(), 4 * info.minRange(), 4 * info.maxRange()));
                 }
             }
         }

@@ -40,7 +40,7 @@ public final class SkillData {
     }
 
     /** a monster skill: hit ms of its record and the SrDamage multiplier (null when absent). */
-    public record MonsterSkill(long skill, long hitMs, Double mult) {
+    public record MonsterSkill(long skill, long hitMs, Double mult, double minRange, double maxRange) {
     }
 
     public static final int COST_MP = 4;
@@ -483,7 +483,40 @@ public final class SkillData {
                 }
             }
         }
-        return new MonsterSkill(skill, hitMs, mult);
+        double[] range = targetRange(v);
+        return new MonsterSkill(skill, hitMs, mult, range[0], range[1]);
+    }
+
+    /**
+     * the target block of a monster skill entry: [10, n, flags, (f32 min if flags & 1), (f32 max if flags & 2)] in metres
+     * (LIKELY: 2,520 of 2,999 monster skills; flags 2 '2.0' = 1,162 melee hits, flags 3 '3.0..8.0' = 380 bombs / arrows;
+     * flags 4 / 8 = area kinds, not modelled). {0, 0} when absent.
+     */
+    private static double[] targetRange(JsonNode v) {
+        for (int i = 0; i + 3 < Json.size(v); i++) {
+            JsonNode a = v.get(i);
+            JsonNode n = v.get(i + 1);
+            JsonNode k = v.get(i + 2);
+            if (Json.isInt(a) && Json.asLong(a) == 10 && Json.isInt(n) && Json.asLong(n) < 64 && Json.isInt(k) && Json.asLong(k) < 16
+                    && isFloatBits(v.get(i + 3))) {
+                long flags = Json.asLong(k);
+                int p = i + 3;
+                double min = 0;
+                double max = 0;
+                if ((flags & 1) != 0 && isFloatBits(v.get(p))) {
+                    min = Numbers.f32Bits(Json.asLong(v.get(p++)));
+                }
+                if ((flags & 2) != 0 && p < v.size() && isFloatBits(v.get(p))) {
+                    max = Numbers.f32Bits(Json.asLong(v.get(p)));
+                }
+                return new double[] {min, max};
+            }
+        }
+        return new double[] {0, 0};
+    }
+
+    private static boolean isFloatBits(JsonNode x) {
+        return Json.isInt(x) && Json.asLong(x) > 0x3c000000L && Json.asLong(x) < 0x48000000L;
     }
 
     /** SrDamage fields of byte 0 of the mask; field 3 kept as an int, others as float32. */
