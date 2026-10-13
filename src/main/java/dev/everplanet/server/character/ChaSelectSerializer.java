@@ -7,6 +7,7 @@ import dev.everplanet.server.protocol.ClassHash;
 import dev.everplanet.server.protocol.PacketWriter;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -199,7 +200,7 @@ public final class ChaSelectSerializer {
             case "active_quests" -> {
                 // numeric quest order (Python to_save sorts the quests by id before serializing)
                 w.u32(s.activeQuests.size());
-                s.activeQuests.entrySet().stream().sorted(Map.Entry.comparingByKey(java.util.Comparator.comparingLong(Long::parseLong)))
+                s.activeQuests.entrySet().stream().sorted(Map.Entry.comparingByKey(Comparator.comparingLong(Long::parseLong)))
                         .forEach(e -> {
                     String q = e.getKey();
                     List<Integer> c = e.getValue();

@@ -5,6 +5,9 @@ import dev.everplanet.server.config.GameOptions;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.network.ClientConnection;
 import dev.everplanet.server.network.ConnectionRole;
+import dev.everplanet.server.npc.NpcDialog;
+import dev.everplanet.server.npc.NpcScript;
+import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.MoveZone;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.session.ServerContext;
@@ -12,8 +15,11 @@ import dev.everplanet.server.world.Spawns;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
@@ -74,7 +80,7 @@ public final class GameSession {
     private boolean vehicleSync;
     private Transport transport;
     private int healSeq;
-    private final java.util.List<Double> ddCalibration = new java.util.ArrayList<>();
+    private final List<Double> ddCalibration = new ArrayList<>();
     private double desyncAt;
 
     /** a barrel / box of the zone. */
@@ -92,8 +98,8 @@ public final class GameSession {
     }
 
     /** the open generated NPC dialog: NPC instance, NpcTable id, state name, selections, pending query. */
-    public record Dialog(long inst, long npcId, String state, java.util.List<dev.everplanet.server.npc.NpcDialog.Choice> selections,
-                         dev.everplanet.server.npc.NpcScript.Query query) {
+    public record Dialog(long inst, long npcId, String state, List<NpcDialog.Choice> selections,
+                         NpcScript.Query query) {
     }
 
     /** a scene ride inside the map (monorail, boat, flume): lands at {@code end} when the client reports progress 1. */
@@ -314,7 +320,7 @@ public final class GameSession {
         return breakables;
     }
 
-    void resetBreakables(java.util.List<Spawns.Breakable> list) {
+    void resetBreakables(List<Spawns.Breakable> list) {
         breakables.clear();
         list.forEach(b -> breakables.put(b.inst(), new Breakable(b)));
     }
@@ -330,7 +336,7 @@ public final class GameSession {
     /** PcZoRemove of an area-skill instance, once (also after a map change: the client kept a hammer otherwise). */
     public void removeAreaEvent(long inst, String why) {
         if (areaEvents.remove(inst) && !closed()) {
-            send("PcZoRemove", dev.everplanet.server.protocol.GameMessages.zoRemove(inst), String.format("gen(area skill remove 0x%08X, %s)", inst, why));
+            send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(area skill remove 0x%08X, %s)", inst, why));
         }
     }
 
@@ -402,7 +408,7 @@ public final class GameSession {
     }
 
     /** observed / model ratios of the client's own Dd hits (server area damage calibration). */
-    java.util.List<Double> ddCalibration() {
+    List<Double> ddCalibration() {
         return ddCalibration;
     }
 
@@ -497,12 +503,12 @@ public final class GameSession {
         if (els.isEmpty()) {
             return body;
         }
-        PacketWriter w = new PacketWriter(body.length + 32 * els.size()).bytes(java.util.Arrays.copyOfRange(body, 0, 32)).u32(els.size());
-        byte[] tick = java.util.Arrays.copyOfRange(body, 24, 28);
+        PacketWriter w = new PacketWriter(body.length + 32 * els.size()).bytes(Arrays.copyOfRange(body, 0, 32)).u32(els.size());
+        byte[] tick = Arrays.copyOfRange(body, 24, 28);
         for (long[] e : els) {
             w.u32(e[0]).u32(e[1]).zeros(9).u8(1).bytes(tick).vint((int) e[2]).zeros(5);
         }
-        w.bytes(java.util.Arrays.copyOfRange(body, 36, body.length));
+        w.bytes(Arrays.copyOfRange(body, 36, body.length));
         zoneBuffsInMoveZone = true;
         log("PdChaMoveZone +" + els.size() + " buff/ride entries (T3 132 B form)");
         return w.toBytes();

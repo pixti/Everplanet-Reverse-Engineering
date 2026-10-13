@@ -6,6 +6,7 @@ import dev.everplanet.server.data.Json;
 import dev.everplanet.server.data.Numbers;
 import dev.everplanet.server.fixture.ZoneSnapshots;
 import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -204,7 +205,7 @@ public final class Navigation {
             return null;
         }
         byte[] b = p.moveZone().clone();
-        byte[] id = new dev.everplanet.server.protocol.PacketWriter(4).u32(playerId).toBytes();
+        byte[] id = new PacketWriter(4).u32(playerId).toBytes();
         System.arraycopy(id, 0, b, 28, 4);
         return b;
     }

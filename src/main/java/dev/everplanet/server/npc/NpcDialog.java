@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * NPC dialog state machines from NpcTable b11 (Python reference npc_dialog.py; decoded from the 1,164 rows and the
@@ -161,7 +162,7 @@ public final class NpcDialog {
     // ---- rendering ---------------------------------------------------------------------------------------------------
 
     /** a rendered state: text, selections, pending query, unknown script functions. */
-    public record Rendered(String text, List<Choice> selections, NpcScript.Query query, java.util.Set<String> unknown) {
+    public record Rendered(String text, List<Choice> selections, NpcScript.Query query, Set<String> unknown) {
     }
 
     /** text and selections of a state after running its script. */

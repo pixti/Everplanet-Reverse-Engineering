@@ -2,6 +2,7 @@ package dev.everplanet.server.game;
 
 import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.combat.HitFormula;
+import dev.everplanet.server.data.Json;
 import dev.everplanet.server.item.ItemData;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.network.MessageDispatcher;
@@ -13,6 +14,7 @@ import dev.everplanet.server.skill.SkillData;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -292,7 +294,7 @@ public final class SkillHandlers {
                 }
             }
         }
-        cand.sort(java.util.Comparator.comparingDouble(Cand::d));
+        cand.sort(Comparator.comparingDouble(Cand::d));
         cand = cand.subList(0, Math.min(cand.size(), s.data().skills().maxTargets(sid)));
         if (cand.isEmpty()) {
             s.log(String.format("area skill %d tick %d: no target within %.1f world", sid, tick, ap.radius()));
@@ -312,7 +314,7 @@ public final class SkillHandlers {
                 var row = s.data().worldData().breakableRow(s.breakables().get(c.inst()).spawn.breakableId());
                 int dmg = (int) Math.max(1, base * k * var);
                 if (row != null && "hardBreakable".equals(row.path("b2").asText())) {
-                    if (dev.everplanet.server.data.Json.truthy(row.get("b3"))) {
+                    if (Json.truthy(row.get("b3"))) {
                         s.send("PdStatArchive", StatArchive.areaHit(c.inst(), (int) Reactors.SANDBAG_HP, dmg, pid, sid, lvl),
                                 String.format("gen(area skill %d sandbag 0x%08X -%d)", sid, c.inst(), dmg));
                     }

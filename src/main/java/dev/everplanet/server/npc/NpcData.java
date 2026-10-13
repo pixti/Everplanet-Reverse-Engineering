@@ -14,12 +14,15 @@ import dev.everplanet.server.world.World;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
@@ -60,7 +63,7 @@ public final class NpcData {
     private final Lazy<Map<Long, Strings>> strings;
     private final Lazy<Map<Long, Captured>> captured;
     private final Lazy<Map<Long, Long>> snapshotNpcs;
-    private final Map<Long, Long> extraInstances = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<Long, Long> extraInstances = new ConcurrentHashMap<>();
     private final World world;
 
     public NpcData(DataRoot root, World world, ZoneSnapshots snapshots) {
@@ -123,7 +126,7 @@ public final class NpcData {
             JsonNode kr = k.row(id);
             List<String> a = textValues(tr == null ? null : tr.get("b11"));
             List<String> b = textValues(kr == null ? null : kr.get("b11"));
-            Map<String, String> tl = new java.util.LinkedHashMap<>();     // b11 order, like the reference dict
+            Map<String, String> tl = new LinkedHashMap<>();     // b11 order, like the reference dict
             if (a.size() == b.size()) {
                 for (int i = 0; i < a.size(); i++) {
                     if (!a.get(i).equals(b.get(i))) {
@@ -246,7 +249,7 @@ public final class NpcData {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(data.length);
         int i = 0;
         while (i <= data.length - from.length) {
-            if (java.util.Arrays.equals(data, i, i + from.length, from, 0, from.length)) {
+            if (Arrays.equals(data, i, i + from.length, from, 0, from.length)) {
                 out.writeBytes(to);
                 i += from.length;
             } else {

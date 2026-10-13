@@ -3,6 +3,7 @@ package dev.everplanet.server.game;
 import dev.everplanet.server.character.ActiveBuff;
 import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.skill.BuffData;
 
@@ -173,7 +174,7 @@ public final class Buffs {
         if (body.length < 12) {
             return false;
         }
-        long skill64 = new dev.everplanet.server.protocol.PacketReader(body, 4).u64();
+        long skill64 = new PacketReader(body, 4).u64();
         PlayerCharacter c = pc();
         Long veh = null;
         List<Long> other = new ArrayList<>();

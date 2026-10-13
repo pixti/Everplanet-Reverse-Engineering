@@ -4,10 +4,13 @@ import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.item.ItemData;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -139,7 +142,7 @@ public final class PlayerCharacter {
         // job change quests reported before PrChangeJobClass existed are applied now
         for (int q : new TreeSet<>(s.completedQuests)) {
             Integer nj = progression.questJobChange(q);
-            if (nj != null && java.util.Objects.equals(Progression.jobClass(nj), Progression.jobClass(c.job))
+            if (nj != null && Objects.equals(Progression.jobClass(nj), Progression.jobClass(c.job))
                     && Progression.jobRank(nj) > Progression.jobRank(c.job)) {
                 LOG.info("STATE job " + c.job + " -> " + nj + " from completed job change quest " + q);
                 c.job = nj;
@@ -207,7 +210,7 @@ public final class PlayerCharacter {
         }
         s.vehicles = new ArrayList<>(vehicles);
         s.map = savedMap;
-        s.pos = savedPos == null ? null : java.util.Arrays.stream(savedPos).boxed().toList();
+        s.pos = savedPos == null ? null : Arrays.stream(savedPos).boxed().toList();
         s.hubOrigin = hubOrigin;
         s.maxHp = maxHp;
         s.maxMp = maxMp;
@@ -230,7 +233,7 @@ public final class PlayerCharacter {
         s.look = look;
         s.created = created;
         s.buffs = new ArrayList<>();
-        buffs.values().stream().sorted(java.util.Comparator.comparingLong(b -> b.group)).forEach(b -> {
+        buffs.values().stream().sorted(Comparator.comparingLong(b -> b.group)).forEach(b -> {
             if (b.durationMs > 0 && b.region == null) {
                 CharacterSave.SavedBuff x = new CharacterSave.SavedBuff();
                 x.group = b.group;

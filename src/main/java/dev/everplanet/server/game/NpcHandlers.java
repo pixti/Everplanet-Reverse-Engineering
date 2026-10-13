@@ -17,8 +17,10 @@ import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.quest.QuestData;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * NPC dialogs and services, quests, chat and the client notifications the T1 server never answered
@@ -209,7 +211,7 @@ public final class NpcHandlers {
             return;
         }
         long lo = new PacketReader(body, 4).u32();
-        byte[] code = java.util.Arrays.copyOfRange(body, 8, 12);
+        byte[] code = Arrays.copyOfRange(body, 8, 12);
         Long npc = s.dialogNpc();
         if (npc == null) {
             s.log("PuNpcInteractAction: no active dialog NPC - not echoed");
@@ -377,7 +379,7 @@ public final class NpcHandlers {
             s.vitals().levelUpRefill("quest report");
         }
         Integer nj = s.data().progression().questJobChange(q);
-        if (nj != null && java.util.Objects.equals(Progression.jobClass(nj), Progression.jobClass(pc.job())) && nj != pc.job()) {
+        if (nj != null && Objects.equals(Progression.jobClass(nj), Progression.jobClass(pc.job())) && nj != pc.job()) {
             int old = pc.job();
             pc.setJob(nj);
             byte[] msg = CHANGE_JOB_HEAD.clone();

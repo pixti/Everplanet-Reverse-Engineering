@@ -9,7 +9,11 @@ import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
 import java.util.regex.Matcher;
@@ -115,7 +119,7 @@ public final class Vitals {
         List<Inventory.DurabilityChange> changes = c.inventory().deathPenalty(pct);
         CharacterSave.Death d = new CharacterSave.Death();
         d.map = m == null ? null : m.intValue();
-        d.pos = pos == null ? null : java.util.Arrays.stream(pos).boxed().toList();
+        d.pos = pos == null ? null : Arrays.stream(pos).boxed().toList();
         d.cause = cause;
         d.t = GameSession.wallNow();
         c.setDeath(d);
@@ -249,7 +253,7 @@ public final class Vitals {
     public void onLevelInfo(byte[] body) {
         String text = new String(body, 4, body.length - 4, java.nio.charset.StandardCharsets.UTF_16LE);
         Matcher m = LNFO.matcher(text);
-        java.util.Map<String, String> d = new java.util.HashMap<>();
+        Map<String, String> d = new HashMap<>();
         if (m.find()) {
             Matcher a = ATTR.matcher(m.group(1));
             while (a.find()) {
@@ -272,7 +276,7 @@ public final class Vitals {
         } catch (NumberFormatException | NullPointerException e) {
             level = c.level();
         }
-        if (!java.util.Objects.equals(c.reportedMaxHp(), mhp) || !java.util.Objects.equals(c.reportedMaxMp(), mmp)) {
+        if (!Objects.equals(c.reportedMaxHp(), mhp) || !Objects.equals(c.reportedMaxMp(), mmp)) {
             s.log(String.format("[STATE] client LevelInfo L%s: max HP %s -> %d, max MP %s -> %d (current HP %d MP %d)",
                     d.get("l"), c.reportedMaxHp(), mhp, c.reportedMaxMp(), mmp, c.hp(), c.mp()));
         }

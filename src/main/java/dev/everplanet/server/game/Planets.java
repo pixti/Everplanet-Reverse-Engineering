@@ -12,6 +12,8 @@ import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.WorldMessages;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +68,7 @@ public final class Planets {
             Map<String, Object> origin = new LinkedHashMap<>();
             origin.put("map", cm);
             double[] sp = pc().savedPos();
-            origin.put("pos", sp == null ? null : java.util.Arrays.stream(sp).boxed().toList());
+            origin.put("pos", sp == null ? null : Arrays.stream(sp).boxed().toList());
             pc().setPlanetOrigin(origin);
         }
         byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0));
@@ -184,7 +186,7 @@ public final class Planets {
             post.put("time", System.currentTimeMillis() / 1000);
             post.put("secret", secret);
             board.add(post);
-            board.sort(java.util.Comparator.comparingLong(p -> ((Number) p.get("no")).longValue()));
+            board.sort(Comparator.comparingLong(p -> ((Number) p.get("no")).longValue()));
         }
         s.send("PrPlanetBoardPost", PacketWriter.message("PrPlanetBoardPost").u32(0).u32(owner).u32(no).toBytes(), "gen(board post " + no + " kind " + kind + ")");
     }

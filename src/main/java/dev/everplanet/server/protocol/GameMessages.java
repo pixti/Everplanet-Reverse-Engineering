@@ -1,5 +1,6 @@
 package dev.everplanet.server.protocol;
 
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -138,7 +139,7 @@ public final class GameMessages {
 
     /** PrChangeQuickSlot [u8 1] + the request payload (T1 2/2). */
     public static byte[] changeQuickSlot(byte[] request) {
-        return PacketWriter.message("PrChangeQuickSlot").u8(1).bytes(java.util.Arrays.copyOfRange(request, 4, request.length)).toBytes();
+        return PacketWriter.message("PrChangeQuickSlot").u8(1).bytes(Arrays.copyOfRange(request, 4, request.length)).toBytes();
     }
 
     // ---- items -----------------------------------------------------------------------------------------------------------

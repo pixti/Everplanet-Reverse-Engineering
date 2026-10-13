@@ -3,7 +3,9 @@ package dev.everplanet.server.config;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Game behaviour options - the same names and defaults as the Python reference's command line (ep_server.py), with the
@@ -126,7 +128,7 @@ public record GameOptions(
                 Map.entry("--import-saves", (b, v) -> b.importSaves = Path.of(v)));
 
         /** flag options without a value. */
-        private static final Map<String, java.util.function.Consumer<Builder>> FLAGS = Map.ofEntries(
+        private static final Map<String, Consumer<Builder>> FLAGS = Map.ofEntries(
                 Map.entry("--uncaptured-maps", b -> b.uncapturedMaps = true),
                 Map.entry("--captured-maps-only", b -> b.uncapturedMaps = false),
                 Map.entry("--no-save", b -> b.save = false),
@@ -141,7 +143,7 @@ public record GameOptions(
 
         /** the game options for the usage text: valued options with "V", flags alone, sorted. */
         public static String optionList() {
-            java.util.TreeSet<String> all = new java.util.TreeSet<>();
+            TreeSet<String> all = new TreeSet<>();
             VALUED.keySet().forEach(k -> all.add(k + " V"));
             all.addAll(FLAGS.keySet());
             return String.join(" ", all);

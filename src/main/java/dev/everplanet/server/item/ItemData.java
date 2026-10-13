@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -198,7 +199,7 @@ public final class ItemData {
     // ---- vehicles ---------------------------------------------------------------------------------------------------
 
     private Map<Long, Long> loadVehicles() {
-        Map<Long, Long> out = new java.util.LinkedHashMap<>();       // table order: the first owned match rides
+        Map<Long, Long> out = new LinkedHashMap<>();       // table order: the first owned match rides
         for (JsonNode r : root.t1Table("VehicleTable").rows()) {
             JsonNode b5 = r.get("b5");
             if (Json.size(b5) > 0 && Json.isInt(b5.get(0))) {

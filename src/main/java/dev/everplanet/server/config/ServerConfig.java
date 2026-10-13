@@ -4,6 +4,7 @@ import dev.everplanet.server.fixture.T1LoginProfile.Pin2;
 
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Command line options. Names and defaults follow the Python reference ep_server.py so both servers can be
@@ -35,7 +36,7 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
             game options (same names and defaults as the Python reference ep_server.py):
             """ + "  " + GameOptions.Builder.optionList().replaceAll("(.{1,110})(?: |$)", "$1\n  ").stripTrailing() + "\n";
 
-    private static final java.util.Set<String> SERVER_OPTIONS = java.util.Set.of("--host", "--port", "--public-host", "--world-port",
+    private static final Set<String> SERVER_OPTIONS = Set.of("--host", "--port", "--public-host", "--world-port",
             "--game-port", "--country", "--pin2", "--timeout", "--reference-root");
 
     public static Builder builder() {

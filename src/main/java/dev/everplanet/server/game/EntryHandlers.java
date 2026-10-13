@@ -12,7 +12,9 @@ import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.LoginMessages;
 import dev.everplanet.server.protocol.MoveZone;
+import dev.everplanet.server.protocol.PacketFormatException;
 import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.session.Milestone;
 import dev.everplanet.server.session.ServerContext;
@@ -151,7 +153,7 @@ public final class EntryHandlers {
         try {
             req = CharacterFactory.CreateRequest.parse(body);
             r = acc.create(req);
-        } catch (IllegalArgumentException | dev.everplanet.server.protocol.PacketFormatException e) {
+        } catch (IllegalArgumentException | PacketFormatException e) {
             r = new Account.CreateResult(1, null, e.getClass().getSimpleName() + " " + e.getMessage());
         }
         if (r.save() == null) {
@@ -280,7 +282,7 @@ public final class EntryHandlers {
     /** the captured default entry with this session's character id (+28). */
     private static byte[] withPlayer(byte[] mz, long playerId) {
         byte[] b = mz.clone();
-        byte[] id = new dev.everplanet.server.protocol.PacketWriter(4).u32(playerId).toBytes();
+        byte[] id = new PacketWriter(4).u32(playerId).toBytes();
         System.arraycopy(id, 0, b, 28, 4);
         return b;
     }

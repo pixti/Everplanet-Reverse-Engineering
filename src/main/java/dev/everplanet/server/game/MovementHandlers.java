@@ -3,6 +3,7 @@ package dev.everplanet.server.game;
 import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.collision.ServerCollision;
+import dev.everplanet.server.dungeon.DungeonData;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
@@ -19,6 +20,8 @@ import dev.everplanet.server.world.World;
 import dev.everplanet.server.world.WorldMessages;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -61,7 +64,7 @@ public final class MovementHandlers {
                 })
                 .register("PqQueryDungeonStatus", (c, b) -> {
                     long dun = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
-                    c.game().send("PrQueryDungeonStatus", dev.everplanet.server.dungeon.DungeonData.queryStatus(dun),
+                    c.game().send("PrQueryDungeonStatus", DungeonData.queryStatus(dun),
                             "gen(dungeon " + dun + " status [N][0][0], T1 first-visit form)");
                 })
                 .register("PuEnterDungeon", (c, b) -> {
@@ -356,7 +359,7 @@ public final class MovementHandlers {
         if (body.length < 29) {
             return;
         }
-        byte[] tail = java.util.Arrays.copyOfRange(body, 17, body.length);
+        byte[] tail = Arrays.copyOfRange(body, 17, body.length);
         long n = tail.length >= 8 ? new PacketReader(tail, 4).u32() : 0;
         List<Long> ids = new ArrayList<>();
         if (n > 0 && tail.length >= 8 + 4 * n) {
@@ -520,7 +523,7 @@ public final class MovementHandlers {
         }
         double nx = near != null && near.size() >= 2 ? near.get(0) : cands.get(0).pos()[0];
         double ny = near != null && near.size() >= 2 ? near.get(1) : cands.get(0).pos()[1];
-        MapFile.Region best = cands.stream().min(java.util.Comparator.comparingDouble(r -> Math.pow(r.pos()[0] - nx, 2) + Math.pow(r.pos()[1] - ny, 2))).get();
+        MapFile.Region best = cands.stream().min(Comparator.comparingDouble(r -> Math.pow(r.pos()[0] - nx, 2) + Math.pow(r.pos()[1] - ny, 2))).get();
         return new Object[] {best.pos(), "travel point region " + best.region() + " " + s.regions().regionName(best.region())};
     }
 }

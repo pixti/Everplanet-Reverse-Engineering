@@ -1,13 +1,15 @@
 package dev.everplanet.server.game;
 
-import dev.everplanet.server.combat.CombatData;
 import dev.everplanet.server.combat.ClientHitFunction;
+import dev.everplanet.server.combat.CombatData;
 import dev.everplanet.server.combat.HitFormula;
 import dev.everplanet.server.config.GameOptions;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.Collision;
+import dev.everplanet.server.world.SpawnRoller;
+import dev.everplanet.server.world.WorldMessages;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -563,7 +565,7 @@ public final class MonsterAi {
             return;
         }
         if (m.spawn != null && s.options().monsterRanks() && m.spawn.source.startsWith("world")) {
-            int rank = dev.everplanet.server.world.SpawnRoller.rank(m.spawn.point, m.monsterId, s.data().combat(), true, s.rng());
+            int rank = SpawnRoller.rank(m.spawn.point, m.monsterId, s.data().combat(), true, s.rng());
             m.spawn.reroll(rank, s.data().combat().monsterMaxHp(m.monsterId, m.level, rank));
             Integer mx = m.spawn.maxHp();
             if (mx != null) {
@@ -576,7 +578,7 @@ public final class MonsterAi {
         m.homing = null;
         m.state = LiveMonster.State.IDLE;
         m.sightAggro = false;
-        byte[] app = m.spawn != null ? m.spawn.appear() : dev.everplanet.server.world.WorldMessages.monsterAppear(m.inst, m.monsterId, m.level, m.maxHp,
+        byte[] app = m.spawn != null ? m.spawn.appear() : WorldMessages.monsterAppear(m.inst, m.monsterId, m.level, m.maxHp,
                 (int) m.appearPos[0], (int) m.appearPos[1], 0);
         s.send("PcMonsterAppear", app, String.format("world(RESPAWN after death 0x%08X after %d ms at its spawn position, full HP)", m.inst, m.regenMs));
         s.mark("MONSTER_RESPAWN");

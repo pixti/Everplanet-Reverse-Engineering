@@ -1,6 +1,7 @@
 package dev.everplanet.server.fixture;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.data.DataException;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Json;
 import dev.everplanet.server.world.MapState;
@@ -55,7 +56,7 @@ public final class ZoneSnapshots {
             Path f = root.resolve(DataRoot.FIXTURES + name);
             if (!Files.isRegularFile(f)) {
                 if (name.equals(FILES.get(0))) {
-                    throw new dev.everplanet.server.data.DataException("zone snapshots not found: " + f);
+                    throw new DataException("zone snapshots not found: " + f);
                 }
                 continue;
             }

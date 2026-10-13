@@ -7,6 +7,7 @@ import dev.everplanet.server.game.GameServices;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
@@ -40,7 +41,7 @@ public final class ServerContext {
     private final int worldPort;
     private final int gamePort;
     private volatile Object gameConnection;
-    private final java.util.concurrent.atomic.AtomicBoolean startMapTaken = new java.util.concurrent.atomic.AtomicBoolean();
+    private final AtomicBoolean startMapTaken = new AtomicBoolean();
 
     /**
      * @param listenPort the port actually bound (differs from the config when it asked for port 0)

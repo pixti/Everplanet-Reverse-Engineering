@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 /**
@@ -104,7 +105,7 @@ public final class CapturedPairs {
                 reasons.add("captured answer carries character " + p.playerId());
                 continue;
             }
-            if (p.npcContext() && !java.util.Objects.equals(p.dialogNpc(), dialogNpc)) {
+            if (p.npcContext() && !Objects.equals(p.dialogNpc(), dialogNpc)) {
                 reasons.add(String.format("dialog NPC %s != captured 0x%08X", dialogNpc == null ? "none" : String.format("0x%08X", dialogNpc),
                         p.dialogNpc() == null ? 0 : p.dialogNpc()));
                 continue;

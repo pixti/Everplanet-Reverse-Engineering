@@ -1,5 +1,6 @@
 package dev.everplanet.server.protocol;
 
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -150,10 +151,10 @@ public final class StatArchive {
 
     /** a client-computed Dd hit answered: the request's archive with HP set (mask byte 0 |= 0x02, vint new HP). */
     public static byte[] ddHit(byte[] requestArchive, int hp) {
-        byte[] m = java.util.Arrays.copyOf(requestArchive, 15);
+        byte[] m = Arrays.copyOf(requestArchive, 15);
         m[0] |= 0x02;
-        return PacketWriter.message("PdStatArchive").bytes(m).bytes(java.util.Arrays.copyOfRange(requestArchive, 15, 20)).vint(hp)
-                .bytes(java.util.Arrays.copyOfRange(requestArchive, 20, requestArchive.length)).toBytes();
+        return PacketWriter.message("PdStatArchive").bytes(m).bytes(Arrays.copyOfRange(requestArchive, 15, 20)).vint(hp)
+                .bytes(Arrays.copyOfRange(requestArchive, 20, requestArchive.length)).toBytes();
     }
 
     /**

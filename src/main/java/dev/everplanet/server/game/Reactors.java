@@ -5,7 +5,9 @@ import dev.everplanet.server.data.Json;
 import dev.everplanet.server.data.Numbers;
 import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.monster.LiveMonster;
+import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.reactor.ReactorMachine;
 import dev.everplanet.server.world.MapState;
@@ -116,7 +118,7 @@ public final class Reactors {
             return new double[] {r.spawn.pos()[0] * 4, r.spawn.pos()[1] * 4};
         }
         if (r.appear != null && r.appear.length >= 36) {
-            var rd = new dev.everplanet.server.protocol.PacketReader(r.appear, 24);
+            var rd = new PacketReader(r.appear, 24);
             return new double[] {rd.f32() * 4, rd.f32() * 4};
         }
         double[] pp = s.playerPos();
@@ -259,8 +261,8 @@ public final class Reactors {
                     return new Object[] {message(v)[0], "quest " + q + " mission " + mi + " already complete"};
                 }
             } else if ("PiPlanetDailyGift".equals(n)) {
-                if (dev.everplanet.server.planet.PlanetData.today().equals(pc.planetWellDay())) {
-                    return new Object[] {dev.everplanet.server.planet.PlanetData.DAILY_REFUSED, "planet spring already used today"};
+                if (PlanetData.today().equals(pc.planetWellDay())) {
+                    return new Object[] {PlanetData.DAILY_REFUSED, "planet spring already used today"};
                 }
             } else if ("PiItemCheck".equals(n) || "PiItemTake".equals(n)) {
                 long[] ic = itemCount(v);

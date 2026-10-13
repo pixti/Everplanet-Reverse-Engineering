@@ -1,5 +1,6 @@
 package dev.everplanet.server.item;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -26,7 +27,7 @@ public final class Equipment {
     }
 
     private static Map<Integer, int[]> buildClassSlots() {
-        java.util.HashMap<Integer, int[]> m = new java.util.HashMap<>();
+        HashMap<Integer, int[]> m = new HashMap<>();
         for (int c = 16; c <= 34; c++) {
             m.put(c, new int[] {16, 27});
         }
