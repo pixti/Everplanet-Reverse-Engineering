@@ -157,7 +157,37 @@ public final class SkillHandlers {
             PacketReader r = new PacketReader(body, 22);                 // Dd: the attacker position at the hit
             s.setPlayerPos(new double[] {r.u16(), r.u16()});
         }
+        if (m.hp > 0 && body.length >= 12) {
+            long sk64 = new PacketReader(body, 4).u64();
+            hitBuffs(s, m, sk64 & 0xffffffffL, (int) Math.max(1, sk64 >>> 32));
+        }
         s.monsters().afterHit(m);
+    }
+
+    /**
+     * the attack's SrBuff (SrDamage nested) lands on the hit monster: buff element ON on the monster, OFF after the
+     * BuffTable duration (T3: 2030004 '1021011' element on the monster after the hit record). The buff's effect on the
+     * monster AI (stun, slow) is not modelled.
+     */
+    static void hitBuffs(GameSession s, LiveMonster m, long skill, int level) {
+        for (SkillData.HitBuff hb : s.data().skills().hitBuffs(skill, level)) {
+            if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
+                continue;
+            }
+            long serial = s.player().nextBuffSerial();
+            s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), true, s.ctx().clock().tickMs()),
+                    String.format("gen(skill %d debuff %d ON on monster 0x%08X, chance %.2f, T3 form)", skill, hb.buff(), m.inst, hb.chance()));
+            long dur = s.data().buffs().durationMs(hb.buff());
+            int gen = s.zoneGen();
+            if (dur > 0) {
+                s.after(dur / 1000.0, () -> {
+                    if (s.atZone(gen) && m.hp > 0 && s.zoneMonsters().get(m.inst) == m) {
+                        s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), false, 0),
+                                String.format("gen(debuff %d OFF on monster 0x%08X: %d ms over)", hb.buff(), m.inst, dur));
+                    }
+                });
+            }
+        }
     }
 
     // ---- area skills (server-judged) -------------------------------------------------------------------------------------
@@ -335,6 +365,9 @@ public final class SkillHandlers {
             m.hp = Math.max(0, m.hp - dmg);
             s.send("PdStatArchive", StatArchive.areaHit(c.inst(), m.hp, dmg, pid, sid, lvl),
                     String.format("gen(area skill %d tick %d hit 0x%08X %d -%d -> HP %d/%d, calib %.3f)", sid, tick, c.inst(), m.monsterId, dmg, m.hp, m.maxHp, k));
+            if (m.hp > 0 && tick == 1) {
+                hitBuffs(s, m, sid, lvl);
+            }
             s.monsters().afterHit(m);
         }
     }

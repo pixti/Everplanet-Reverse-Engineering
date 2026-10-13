@@ -427,6 +427,50 @@ public final class SkillData {
         return out;
     }
 
+    /** a buff an attack puts on its target, with its chance (1 = always). */
+    public record HitBuff(long buff, double chance) {
+    }
+
+    /**
+     * SrBuff records inside the skill's SrDamage (b16 and the level entry): [1, 1, flags, buff, (chance /2^20)] - flags
+     * bit 2 = a chance follows (2030004: 25 % of 1021011, T3 put it on the hit monster), without it the buff always
+     * lands (LIKELY: 1 'always' 1,346 rows, 3 / 7 with a chance 1,211 rows).
+     */
+    public List<HitBuff> hitBuffs(long skill, int level) {
+        JsonNode r = row(skill);
+        List<HitBuff> out = new ArrayList<>();
+        if (r == null) {
+            return out;
+        }
+        List<JsonNode> scopes = new ArrayList<>();
+        JsonNode b16 = r.get("b16");
+        if (b16 != null && b16.isObject()) {
+            scopes.add(b16);
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        if (e != null) {
+            scopes.add(e);
+        }
+        for (JsonNode scope : scopes) {
+            for (JsonNode x : Json.values(scope)) {
+                if (!"SrDamage".equals(Json.action(x))) {
+                    continue;
+                }
+                for (JsonNode y : Json.values(x)) {
+                    if ("SrBuff".equals(Json.action(y))) {
+                        JsonNode v = Json.values(y);
+                        if (Json.size(v) >= 4 && Json.isInt(v.get(3))) {
+                            long flags = Json.isInt(v.get(2)) ? Json.asLong(v.get(2)) : 1;
+                            double chance = (flags & 2) != 0 && Json.size(v) >= 5 && Json.isInt(v.get(4)) ? Json.asLong(v.get(4)) / 1048576.0 : 1.0;
+                            out.add(new HitBuff(Json.asLong(v.get(3)), chance));
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     /** dmgDamage / dmgAttrBonusBase / dmgAttrBonusRatio of a skill level (level entry over the base record), or null. */
     public DamageCoef damageCoef(long skill, int level) {
         JsonNode r = row(skill);

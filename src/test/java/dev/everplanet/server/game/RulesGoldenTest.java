@@ -99,6 +99,14 @@ class RulesGoldenTest {
         });
     }
 
+    /** SrBuff inside SrDamage: 2030004 L1 puts 1021011 on the target 25 % of the time (T3: element on the hit monster). */
+    @Test
+    void attackDebuffs() {
+        SkillData sd = services.data().skills();
+        assertEquals(List.of(new SkillData.HitBuff(1021011, 0.25)), sd.hitBuffs(2030004, 1));
+        assertEquals(1.0, sd.hitBuffs(2160008, 1).get(0).chance());
+    }
+
     @Test
     void buffs() {
         BuffData bd = services.data().buffs();
