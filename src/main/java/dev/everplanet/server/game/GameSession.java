@@ -96,6 +96,20 @@ public final class GameSession {
                          dev.everplanet.server.npc.NpcScript.Query query) {
     }
 
+    /** a scene ride inside the map (monorail, boat, flume): lands at {@code end} when the client reports progress 1. */
+    record SceneRide(String path, double[] end) {
+    }
+
+    private SceneRide sceneRide;
+
+    SceneRide sceneRide() {
+        return sceneRide;
+    }
+
+    void setSceneRide(SceneRide r) {
+        sceneRide = r;
+    }
+
     /** a balloon / airship ride in progress. */
     public static final class Transport {
         final long from;

@@ -317,6 +317,15 @@ public final class MovementHandlers {
 
     /** PuChaMoveSceneProgress [f32 x, y, z][f32 progress]: at 1.0 the ride leaves, then lands in the destination map. */
     void sceneProgress(GameSession s, byte[] body) {
+        GameSession.SceneRide ride = s.sceneRide();
+        if (ride != null && body.length >= 20 && new PacketReader(body, 16).f32() >= 0.999) {
+            s.setSceneRide(null);
+            double[] e = ride.end();
+            s.send("PdChaMoveSceneEnd", PacketWriter.message("PdChaMoveSceneEnd").u32(s.playerId()).f32((float) e[0]).f32((float) e[1]).f32((float) e[2])
+                    .toBytes(), "gen(scene ride " + ride.path() + " ends, T3 form)");
+            s.player().setSavedPos(e.clone());
+            return;
+        }
         GameSession.Transport tr = s.transport();
         if (tr == null || body.length < 20) {
             return;

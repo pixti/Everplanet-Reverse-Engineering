@@ -47,6 +47,13 @@ class T3FormsTest {
     }
 
     @Test
+    void monorailScene() {
+        assertEquals("531c075c420000000026000000500072006f0070002f0043006f006d006d006f006e002f005400720061006e00730070006f00720074002f0052"
+                        + "0068006f0064006f006e005f004300610072007200690065007200300031000b0000004500610073007400650072006e004d006f006e006f00000000803f",
+                hex(GameMessages.sceneRide(66, "Prop/Common/Transport/Rhodon_Carrier01", "EasternMono", 0, 1.0f)));
+    }
+
+    @Test
     void chatChannelsEchoTheChannel() {
         String name = "사냥꾼";
         assertEquals("83f9454e420000000000000003000000acc0e5b0bcaf0300000003000000413134314731",

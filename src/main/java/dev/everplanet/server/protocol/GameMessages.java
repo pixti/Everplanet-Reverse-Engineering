@@ -40,6 +40,11 @@ public final class GameMessages {
         return w.u32(1).u32(tab).toBytes();
     }
 
+    /** PdChaMoveScene model form [player][u8 0][wstr model][wstr path][u8 direction][f32 speed] (T3 monorail 3/3). */
+    public static byte[] sceneRide(long player, String model, String path, int dir, float speed) {
+        return PacketWriter.message("PdChaMoveScene").u32(player).u8(0).wstr(model).wstr(path).u8(dir).f32(speed).toBytes();
+    }
+
     /** PrResetIndun [u32 request value echoed][u32 0] (T3 3/3). */
     public static byte[] resetIndun(long value) {
         return PacketWriter.message("PrResetIndun").u32(value).u32(0).toBytes();

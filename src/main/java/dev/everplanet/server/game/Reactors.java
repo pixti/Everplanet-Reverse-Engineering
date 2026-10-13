@@ -685,7 +685,13 @@ public final class Reactors {
         }
     }
 
-    /** PiWarpZone [.., map, '#dummy'] / PiWarpPos [.., '#dummy'] -> PdChaMoveZone to the map file dummy. */
+    /**
+     * PiWarpZone [.., map, '#dummy'] / PiWarpPos [.., '#dummy'] -> PdChaMoveZone to the map file dummy. PiWarpPos with a
+     * model [.., '#dummy', 0, model, path, direction, f32 speed] is a ride inside the map (Rhodon monorail, boats,
+     * flumes): PdChaMoveScene, the client follows the path and reports its progress, at 1.0 PdChaMoveSceneEnd at the
+     * dummy (T3 monorail: the end = the map file dummy EasternMonoSouth exactly). PiWarpZone rides with models (the
+     * unicorn quests) stay teleports: their scene + zone change order was never captured.
+     */
     private void warp(String n, JsonNode v) {
         Long dest;
         String dummy;
@@ -698,6 +704,15 @@ public final class Reactors {
         }
         MapState ms = dest == null ? null : s.services().world().map(dest);
         double[] pos = ms == null ? null : ms.dummyPos(dummy);
+        String model = n.equals("PiWarpPos") && v.size() > 8 && v.get(5).isTextual() ? v.get(5).asText() : "";
+        if (!model.isEmpty() && pos != null) {
+            String path = v.get(6).asText();
+            int dir = (int) Json.asLong(v.get(7));
+            float speed = Float.intBitsToFloat((int) Json.asLong(v.get(8)));
+            s.setSceneRide(new GameSession.SceneRide(path, pos));
+            s.send("PdChaMoveScene", GameMessages.sceneRide(s.playerId(), model, path, dir, speed), "gen(scene ride " + path + " dir " + dir + " -> " + dummy + ", T3 form)");
+            return;
+        }
         if (pos == null || !s.services().navigation().enterable(dest)) {
             s.log("reactor warp " + n + " " + dest + " " + dummy + ": no target / not enterable - not done");
             return;
