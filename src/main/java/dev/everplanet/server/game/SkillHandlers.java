@@ -52,6 +52,7 @@ public final class SkillHandlers {
                     }
                 })
                 .register("PuCharUseSkill_Heal", (c, b) -> heal(c.game(), b))
+                .register("PuCharUseSkill_CreateItem", (c, b) -> createItem(c.game(), b))
                 .register("PuCharDetachBuff", (c, b) -> {
                     if (b.length >= 8) {
                         c.game().buffs().detachRequest(new PacketReader(b, 4).u32());
@@ -370,6 +371,36 @@ public final class SkillHandlers {
             s.log(String.format("teleport skill %d: end (%.2f, %.2f, %.2f)", sk, x, y, z));
         }
         skillMp(s, body, "teleport");
+    }
+
+    /**
+     * 화살 소환 (T3 2/2): PuCharUseSkill_CreateItem [u64 skill][u32][i32 -1][u32 0] -> PdChangeLevel inventory block with
+     * the created stack (count = SrCreateItem) + PdSkillCast [seq][player position] + MP. T3 sent the MP as a PdChangeLevel
+     * field; localhost keeps the T1 PdStatArchive MP form of every other skill. The cast seq is a server counter (T3 1, 6).
+     */
+    void createItem(GameSession s, byte[] body) {
+        if (body.length < 12 || s.player().isDead()) {
+            return;
+        }
+        s.buffs().autoDismount("item creating skill");
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        int lvl = (int) Math.max(1, skill64 >>> 32);
+        SkillData.CreateItem ci = s.data().skills().createItem(sk, lvl);
+        if (ci == null) {
+            s.log("PuCharUseSkill_CreateItem skill " + sk + " L" + lvl + ": no SrCreateItem - not answered");
+            return;
+        }
+        var added = s.player().inventory().add(ci.item(), ci.count());
+        if (added.added() == 0) {
+            s.log("PuCharUseSkill_CreateItem skill " + sk + ": no room for " + ci.item() + " - not answered (T3 failure form UNKNOWN)");
+            return;
+        }
+        int seq = s.nextHealSeq();
+        s.send("PdChangeLevel", StatArchive.changeLevelInventory(added.entries()),
+                "gen(created " + added.added() + " x " + ci.item() + " by skill " + sk + " L" + lvl + ", T3 form)");
+        s.send("PdSkillCast", GameMessages.skillCast(s.playerId(), skill64, seq, s.buffs().castPos()), "gen(item skill cast " + sk + " seq " + seq + ")");
+        skillMp(s, body, "item creating");
     }
 
     // ---- buff skills / consumables -------------------------------------------------------------------------------------

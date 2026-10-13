@@ -53,6 +53,11 @@ public final class MovementHandlers {
                 .register("PqPlanetBoardLoad", (c, b) -> c.game().planets().boardLoad(b.length >= 8 ? new PacketReader(b, 4).u32() : 0))
                 .register("PqPlanetBoardPost", (c, b) -> c.game().planets().boardPost(b))
                 .register("PqPlanetGetRanking", (c, b) -> c.game().planets().ranking(b.length >= 8 ? (int) new PacketReader(b, 4).u32() : 0))
+                .register("PqResetIndun", (c, b) -> {
+                    // T3 3/3: echo + 0. localhost keeps no per-dungeon entry limit, so there is nothing to reset
+                    long v = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
+                    c.game().send("PrResetIndun", GameMessages.resetIndun(v), String.format("gen(dungeon reset 0x%08X, T3 form)", v));
+                })
                 .register("PqQueryDungeonStatus", (c, b) -> {
                     long dun = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
                     c.game().send("PrQueryDungeonStatus", dev.everplanet.server.dungeon.DungeonData.queryStatus(dun),

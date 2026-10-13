@@ -336,6 +336,27 @@ public final class SkillData {
         return Json.isInt(id) ? Json.asLong(id) : null;
     }
 
+    /** item and count of an item creating skill (화살 소환), or null. */
+    public record CreateItem(long item, int count) {
+    }
+
+    /**
+     * SrCreateItem: the level entry's [1, item] names the item, the skill row b16 [2, n] the count - T3 2/2: 2030110 L1 ->
+     * 600 x 203040050, 2030003 L2 -> 600 x 203040002 (b16 [2, 600]). The meaning of the leading 1 / 2 is UNKNOWN.
+     */
+    public CreateItem createItem(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode lv = e == null ? null : sub(e.get("v"), "SrCreateItem");
+        JsonNode r = row(skill);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        JsonNode n = b16 == null ? null : sub(Json.values(b16), "SrCreateItem");
+        if (lv == null || Json.size(Json.values(lv)) < 2 || !Json.isInt(Json.values(lv).get(1))) {
+            return null;
+        }
+        int count = n != null && Json.size(Json.values(n)) >= 2 && Json.isInt(Json.values(n).get(1)) ? (int) Json.asLong(Json.values(n).get(1)) : 1;
+        return new CreateItem(Json.asLong(Json.values(lv).get(1)), Math.max(1, count));
+    }
+
     private JsonNode levelEntry(long skill, int level) {
         JsonNode r = row(skill);
         if (r == null || !r.has("b17") || !r.get("b17").isArray()) {

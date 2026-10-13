@@ -19,7 +19,23 @@ public final class GameMessages {
 
     /** PdChaSay [u32 speaker id][u32 0][wstr name][u32 0][wstr text] (T1 6/6). */
     public static byte[] chaSay(long speaker, String name, String text) {
-        return PacketWriter.message("PdChaSay").u32(speaker).u32(0).wstr(name).u32(0).wstr(text).toBytes();
+        return chaSay(speaker, name, 0, text);
+    }
+
+    /** PdChaSay [speaker id][0][name][u32 channel][text] (T3: the channel of the request echoed, 0..3 and 5). */
+    public static byte[] chaSay(long speaker, String name, long channel, String text) {
+        return PacketWriter.message("PdChaSay").u32(speaker).u32(0).wstr(name).u32(channel).wstr(text).toBytes();
+    }
+
+    /** PrQuestCancel [u32 quest][u8 1][inventory block: 15 B mask + u8 0 (+ entries)] (T3 2/2, without entries). */
+    public static byte[] questCancel(long quest, List<byte[]> entries) {
+        PacketWriter w = PacketWriter.message("PrQuestCancel").u32(quest).u8(1);
+        return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    /** PrResetIndun [u32 request value echoed][u32 0] (T3 3/3). */
+    public static byte[] resetIndun(long value) {
+        return PacketWriter.message("PrResetIndun").u32(value).u32(0).toBytes();
     }
 
     /** PdChaEmotion [u64 (emotion << 32) | character id] (T1-2 1/1). */

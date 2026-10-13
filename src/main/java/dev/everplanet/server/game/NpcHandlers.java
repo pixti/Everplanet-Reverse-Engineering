@@ -37,6 +37,7 @@ public final class NpcHandlers {
                 .register("PuNpcInteractService", (c, b) -> service(c.game(), b))
                 .register("PqQuestAccept", (c, b) -> questAccept(c.game(), b))
                 .register("PqQuestReport", (c, b) -> questReport(c.game(), b))
+                .register("PqQuestCancel", (c, b) -> questCancel(c.game(), b))
                 .register("PuChaSay", (c, b) -> say(c.game(), b))
                 .register("PuChaEmotion", (c, b) -> {
                     if (b.length >= 8) {
@@ -265,6 +266,31 @@ public final class NpcHandlers {
     }
 
     /**
+     * PqQuestCancel [quest] -> PrQuestCancel [quest][1][empty inventory block] (T3 2/2, quests 21 / 35). GUESS: the
+     * QuestTable b26 items handed out on accept are taken back (entries in the block, PrQuestAccept layout) - T3 never
+     * cancelled a quest with accept items; verify with such a quest on T3.
+     */
+    void questCancel(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        long q = new PacketReader(body, 4).u32();
+        PlayerCharacter pc = s.player();
+        if (!pc.quests().cancel(q)) {
+            s.log("PqQuestCancel quest " + q + ": not active - not answered");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>();
+        QuestData.Rule rule = s.services().quests().rule(q);
+        if (rule != null) {
+            for (QuestData.ItemCount ic : rule.acceptItems()) {
+                ents.addAll(pc.inventory().removeItem(ic.item(), ic.count()));
+            }
+        }
+        s.send("PrQuestCancel", GameMessages.questCancel(q, ents), "gen(quest " + q + " cancelled, T3 form" + (ents.isEmpty() ? "" : ", accept items taken back (GUESS)") + ")");
+    }
+
+    /**
      * PqQuestReport [npc][quest][i32 reward choice] -> PrQuestReport: money b35, b37 items (one of them when b36 = 1),
      * b38 items, removal of item-mission items, EXP = 2 x b34 x mobs(level, level), level-up fields; a job change quest
      * sends PrChangeJobClass (T1 3557).
@@ -360,9 +386,10 @@ public final class NpcHandlers {
     // ---- chat -------------------------------------------------------------------------------------------------------------
 
     /**
-     * PuChaSay [u32 channel][wstr whisper target][wstr text] -> PdChaSay [speaker id][0][name][0][text] (T1 6/6, channel 0).
-     * T3 2nd capture: channels 0 normal 1 room 2 party 3 guild 4 whisper 5 world - the echo form of the other channels
-     * is UNKNOWN; localhost echoes only the normal channel like the reference.
+     * PuChaSay [u32 channel][wstr whisper target][wstr text] -> PdChaSay [speaker id][0][name][channel][text] (T1 6/6,
+     * channel 0). T3 2nd capture: channels 0 normal 1 room 2 party 3 guild 4 whisper 5 world, each echoed with the
+     * request's channel (T3 0/1/2/3/5). Whisper: T3 only answered whispers to its GM bot; localhost has no other player -
+     * GUESS: a whisper to the own name is echoed on channel 4, any other target is not answered.
      */
     void say(GameSession s, byte[] body) {
         PacketReader r = PacketReader.afterHash(body);
@@ -377,13 +404,14 @@ public final class NpcHandlers {
             s.log("PuChaSay unparsable: " + e.getMessage());
             return;
         }
-        if (channel != 0 || !target.isEmpty()) {
-            s.log("PuChaSay channel " + channel + " (target length " + target.length() + "): form not observed on T1 - not answered");
+        PlayerCharacter pc = s.player();
+        boolean whisper = channel == 4;
+        if (channel > 5 || (whisper && !target.equals(pc.name())) || (!whisper && !target.isEmpty())) {
+            s.log("PuChaSay channel " + channel + " (target length " + target.length() + "): no receiver on localhost - not answered");
             return;
         }
-        s.log("PuChaSay text '" + text + "'");
-        PlayerCharacter pc = s.player();
-        s.send("PdChaSay", GameMessages.chaSay(pc.charId(), pc.name(), text), "gen(chat echo, " + text.length() + " chars)");
+        s.log("PuChaSay channel " + channel + " text '" + text + "'");
+        s.send("PdChaSay", GameMessages.chaSay(pc.charId(), pc.name(), channel, text), "gen(chat echo channel " + channel + ", " + text.length() + " chars)");
         s.mark("CHAT");
     }
 }
