@@ -6,6 +6,7 @@ import dev.everplanet.server.character.Progression;
 import dev.everplanet.server.combat.CombatData;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
+import dev.everplanet.server.profession.ProfessionData;
 import dev.everplanet.server.fixture.ZoneSnapshots;
 import dev.everplanet.server.item.ItemData;
 import dev.everplanet.server.item.RepairCost;
@@ -36,6 +37,7 @@ public final class GameData {
     private final WorldData worldData;
     private final MonsterCatalog monsters;
     private final Lazy<ZoneSnapshots> snapshots;
+    private final ProfessionData professions;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -56,6 +58,11 @@ public final class GameData {
         this.worldData = new WorldData(root, combat, spawnRanks);
         this.monsters = new MonsterCatalog(root);
         this.snapshots = Lazy.of(() -> ZoneSnapshots.load(root));
+        this.professions = new ProfessionData(root);
+    }
+
+    public ProfessionData professions() {
+        return professions;
     }
 
     public DataRoot root() {

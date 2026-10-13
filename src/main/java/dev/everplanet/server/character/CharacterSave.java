@@ -65,6 +65,11 @@ public class CharacterSave {
     public Map<String, Integer> look;
     public String created;
     public List<SavedBuff> buffs = new ArrayList<>();
+    /** Java only (T3 professions): profession id -> grade, learned recipes. Left out while empty (Python save form). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, Integer> professions = new TreeMap<>();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<Long> recipes = new ArrayList<>();
 
     private final Map<String, Object> extra = new TreeMap<>();
 

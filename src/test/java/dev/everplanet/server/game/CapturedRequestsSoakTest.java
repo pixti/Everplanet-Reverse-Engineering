@@ -78,6 +78,7 @@ class CapturedRequestsSoakTest {
         root.addHandler(h);
         ServerConfig.Builder b = TestServers.config(saves);
         b.game.importSaves = ReferenceData.require("tools/local_server/saves");
+        b.game.save = true;                // reads the copied saves (writes go to the temp folder)
         b.game.bagSize = 48;
         b.game.monsterMove = true;
         int sent = 0;

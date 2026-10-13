@@ -9,6 +9,7 @@ import dev.everplanet.server.game.GameServices;
 import dev.everplanet.server.game.ItemHandlers;
 import dev.everplanet.server.game.MovementHandlers;
 import dev.everplanet.server.game.NpcHandlers;
+import dev.everplanet.server.game.ProfessionHandlers;
 import dev.everplanet.server.game.SkillHandlers;
 import dev.everplanet.server.protocol.MessageNames;
 import dev.everplanet.server.session.ServerClock;
@@ -89,6 +90,7 @@ public final class GameServer implements AutoCloseable {
             new NpcHandlers().register(dispatcher);
             new ItemHandlers().register(dispatcher);
             new SkillHandlers().register(dispatcher);
+            new ProfessionHandlers().register(dispatcher);
             dispatcher.freeze();
             MessageNames names = Files.isRegularFile(config.protoCatalog())
                     ? MessageNames.load(config.protoCatalog(), dispatcher.handledNames())

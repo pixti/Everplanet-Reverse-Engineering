@@ -58,6 +58,7 @@ public final class PlayerCharacter {
     // items / quests
     private Inventory inventory;
     private final QuestLog quests = new QuestLog();
+    private final Professions professions = new Professions();
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -173,6 +174,7 @@ public final class PlayerCharacter {
         c.waypointUses = s.waypointUses;
         c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
         c.rebirthDay = s.rebirthDay;
+        c.professions.load(s.professions, s.recipes);
         c.extra.putAll(s.extra());
         return c;
     }
@@ -233,6 +235,8 @@ public final class PlayerCharacter {
                 s.buffs.add(x);
             }
         });
+        s.professions = professions.savedGrades();
+        s.recipes = professions.savedRecipes();
         extra.forEach(s::putExtra);
         return s;
     }
@@ -409,6 +413,10 @@ public final class PlayerCharacter {
 
     public QuestLog quests() {
         return quests;
+    }
+
+    public Professions professions() {
+        return professions;
     }
 
     public synchronized List<long[]> quickSlots() {
