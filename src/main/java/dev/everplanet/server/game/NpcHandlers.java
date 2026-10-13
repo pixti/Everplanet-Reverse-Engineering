@@ -71,6 +71,11 @@ public final class NpcHandlers {
                 "PuCharActivity_UseItem", "PuChangeAutoTargetFix")) {
             d.register(n, (c, b) -> { });
         }
+        // client options the T3 server never answered either (auto sort 3/3, key map 5/5, character option 1/1). Not
+        // stored: where the client reads them back at login is UNKNOWN
+        for (String n : List.of("PuChangeAutoSortInBag", "PuSaveKeyActionMap", "PuChangeChaOption")) {
+            d.register(n, (c, b) -> c.game().log(n + " " + HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(b.length, 24)) + " (client option, not answered)"));
+        }
         // requests without a generator: the captured T1 answer of the same request (fixtures/T1-pairs.json)
         String[][] replays = {{"PqMonsterCardBookOpen", "cardbook", "PrMonsterCardBookOpen", "CARDBOOK"},
                 {"PqChannelInfo", "channel_info", "PrChannelInfo", "CHANNEL_INFO"}, {"PuTransferChannel", "channel_move", "PdTransferChannelError", "CHANNEL_MOVE"},
