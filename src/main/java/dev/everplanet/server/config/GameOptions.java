@@ -133,6 +133,14 @@ public record GameOptions(
                 Map.entry("--no-reactor-engine", b -> b.reactorEngine = false),
                 Map.entry("--no-portal-general", b -> b.portalGeneral = false));
 
+        /** the game options for the usage text: valued options with "V", flags alone, sorted. */
+        public static String optionList() {
+            java.util.TreeSet<String> all = new java.util.TreeSet<>();
+            VALUED.keySet().forEach(k -> all.add(k + " V"));
+            all.addAll(FLAGS.keySet());
+            return String.join(" ", all);
+        }
+
         /** applies one option; returns how many arguments it used (0 = not a game option). */
         public int apply(String[] args, int i) {
             String key = args[i];

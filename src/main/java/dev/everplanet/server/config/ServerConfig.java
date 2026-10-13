@@ -31,8 +31,12 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
             usage: everplanet-server [--host 127.0.0.1] [--port 3392] [--public-host 127.0.0.1]
                                      [--world-port N] [--game-port N] [--country 209|118]
                                      [--pin2 registered|unregistered] [--timeout 300]
-                                     [--reference-root ../EverPlanet] [game options, see GameOptions]
-            """;
+                                     [--reference-root ../EverPlanet] [game options]
+            game options (same names and defaults as the Python reference ep_server.py):
+            """ + "  " + GameOptions.Builder.optionList().replaceAll("(.{1,110})(?: |$)", "$1\n  ").stripTrailing() + "\n";
+
+    private static final java.util.Set<String> SERVER_OPTIONS = java.util.Set.of("--host", "--port", "--public-host", "--world-port",
+            "--game-port", "--country", "--pin2", "--timeout", "--reference-root");
 
     public static Builder builder() {
         return new Builder();
@@ -48,6 +52,9 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
                 continue;
             }
             String key = args[i];
+            if (!SERVER_OPTIONS.contains(key)) {
+                throw new IllegalArgumentException("unknown option " + key);
+            }
             if (i + 1 >= args.length) {
                 throw new IllegalArgumentException("missing value for " + key);
             }
