@@ -1,0 +1,242 @@
+package dev.everplanet.server.game;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import dev.everplanet.server.ReferenceData;
+import dev.everplanet.server.TestServers;
+import dev.everplanet.server.combat.CombatData;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.item.ItemData;
+import dev.everplanet.server.monster.MonsterCatalog;
+import dev.everplanet.server.npc.NpcData;
+import dev.everplanet.server.npc.NpcDialog;
+import dev.everplanet.server.quest.QuestData;
+import dev.everplanet.server.reactor.ReactorMachine;
+import dev.everplanet.server.skill.BuffData;
+import dev.everplanet.server.skill.SkillData;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+/**
+ * Data rules against the Python reference over (samples of) the whole tables: skills, buffs, reactor state machines,
+ * NPC dialog machines, quest rules, monster data, NPC dialog answers, random item lists (golden/python-rules.json).
+ */
+class RulesGoldenTest {
+
+    private static final ObjectMapper M = new ObjectMapper();
+    private static JsonNode golden;
+    private static GameServices services;
+
+    @TempDir
+    static Path saves;
+
+    @BeforeAll
+    static void load() throws Exception {
+        golden = ReferenceData.goldenFile("python-rules.json");
+        services = new GameServices(TestServers.config(saves).build(), new Random(1));
+    }
+
+    private static JsonNode tree(Object o) {
+        return M.valueToTree(o);
+    }
+
+    /** numbers compared as doubles (Python floats / ints vs Java longs). */
+    private static void same(JsonNode want, JsonNode got, String what) {
+        if (want == null || want.isNull()) {
+            assertEquals(true, got == null || got.isNull(), what + ": expected null, got " + got);
+            return;
+        }
+        if (want.isNumber()) {
+            assertNotNull(got, what);
+            assertEquals(want.asDouble(), got.asDouble(), Math.abs(want.asDouble()) * 1e-9 + 1e-9, what);
+            return;
+        }
+        if (want.isArray()) {
+            assertEquals(want.size(), got.size(), what + " size: " + want + " vs " + got);
+            for (int i = 0; i < want.size(); i++) {
+                same(want.get(i), got.get(i), what + "[" + i + "]");
+            }
+            return;
+        }
+        assertEquals(want.asText(), got.asText(), what);
+    }
+
+    @Test
+    void skills() {
+        SkillData sd = services.data().skills();
+        golden.path("skills").properties().forEach(e -> {
+            long sid = Long.parseLong(e.getKey());
+            JsonNode w = e.getValue();
+            String k = "skill " + sid;
+            assertEquals(w.path("mp1").asLong(), sd.mpCost(sid, 1), k + " mp1");
+            assertEquals(w.path("mp3").asLong(), sd.mpCost(sid, 3), k + " mp3");
+            assertEquals(w.path("fp").asLong(), sd.fpCost(sid, 1), k + " fp");
+            same(w.path("gain"), tree(sd.fpGain(sid, 1)), k + " gain");
+            assertEquals(w.path("cd").asLong(), sd.cooldownMs(sid), k + " cd");
+            assertEquals(w.path("lcd").asLong(), sd.levelCooldownMs(sid, 2), k + " lcd");
+            same(w.path("warp"), tree(sd.srWarp(sid, 1)), k + " warp");
+            same(w.path("buff"), tree(sd.srBuff(sid, 1)), k + " buff");
+            SkillData.Heal h = sd.heal(sid, 1);
+            same(w.path("heal"), h == null ? null : tree(List.of(h.flags(), h.a(), h.b())), k + " heal");
+            SkillData.MonsterSkill ms = sd.monsterSkill(sid);
+            same(w.path("hit"), ms == null ? null : tree(java.util.Arrays.asList(ms.hitMs(), ms.mult())), k + " hit");
+            SkillData.DamageCoef dc = sd.damageCoef(sid, 1);
+            same(w.path("coef"), dc == null ? null : tree(List.of(dc.d(), dc.base(), dc.r())), k + " coef");
+            SkillData.Area ar = sd.area(sid);
+            same(w.path("area"), ar == null ? null : tree(List.of(ar.intervalMs(), ar.ticks(), ar.radius(), ar.range())), k + " area");
+            assertEquals(w.path("targets").asInt(), sd.maxTargets(sid), k + " targets");
+        });
+    }
+
+    @Test
+    void buffs() {
+        BuffData bd = services.data().buffs();
+        golden.path("buffs").properties().forEach(e -> {
+            long id = Long.parseLong(e.getKey());
+            BuffData.Next n = bd.next(id);
+            same(e.getValue().path("next"), n == null ? null : tree(List.of(n.buff(), n.afterMs())), "buff " + id + " next");
+            BuffData.Tick t = bd.tick(id);
+            same(e.getValue().path("tick"), t == null ? null : tree(List.of(t.stat(), t.perTick(), t.tickMs(), t.durationMs())), "buff " + id + " tick");
+        });
+    }
+
+    @Test
+    void reactorMachines() {
+        golden.path("reactors").properties().forEach(e -> {
+            long rid = Long.parseLong(e.getKey());
+            List<ReactorMachine.State> st = services.reactorMachine(rid);
+            if (e.getValue().isNull()) {
+                assertNull(st, "reactor " + rid + " does not parse in the reference");
+                return;
+            }
+            assertNotNull(st, "reactor " + rid);
+            ArrayNode got = M.createArrayNode();
+            for (ReactorMachine.State s : st) {
+                ArrayNode trs = M.createArrayNode();
+                for (ReactorMachine.Trigger t : s.triggers()) {
+                    ArrayNode tt = M.createArrayNode();
+                    for (ReactorMachine.Transition x : t.transitions()) {
+                        tt.add(tree(java.util.Arrays.asList(x.kind(), x.next(), x.probability(), x.actions().stream().map(Json::action).toList())));
+                    }
+                    trs.add(tree(java.util.Arrays.asList(t.type().name().toLowerCase(), t.ms(), t.signal(), tt)));
+                }
+                got.add(tree(java.util.Arrays.asList(s.name(), s.model(), s.spaceId(), s.radiusBits(), trs)));
+            }
+            same(e.getValue(), got, "reactor " + rid);
+        });
+    }
+
+    @Test
+    void npcDialogs() {
+        NpcData nd = services.npcs();
+        golden.path("npcs").properties().forEach(e -> {
+            long id = Long.parseLong(e.getKey());
+            NpcData.Dialog d = nd.dialog(id);
+            if (e.getValue().isNull()) {
+                assertNull(d == null ? null : d.states(), "npc " + id + " does not parse in the reference");
+                return;
+            }
+            ArrayNode got = M.createArrayNode();
+            for (NpcDialog.State s : d.states()) {
+                got.add(tree(java.util.Arrays.asList(s.name(), s.text().length(), s.choices().stream().map(c -> java.util.Arrays.asList(c.next(), c.label())).toList(),
+                        s.actions().stream().map(Json::action).toList(), s.script() != null && !s.script().isEmpty())));
+            }
+            same(e.getValue(), got, "npc " + id);
+        });
+    }
+
+    @Test
+    void quests() {
+        QuestData qd = services.quests();
+        golden.path("quests").properties().forEach(e -> {
+            long q = Long.parseLong(e.getKey());
+            QuestData.Rule r = qd.rule(q);
+            JsonNode w = e.getValue();
+            String k = "quest " + q;
+            assertEquals(w.path("level").asInt(), r.level(), k);
+            assertEquals(w.path("exp").asLong(), r.expUnits(), k);
+            assertEquals(w.path("money").asLong(), r.money(), k);
+            assertEquals(w.path("one").asBoolean(), r.chooseOne(), k);
+            assertEquals(w.path("giver").asLong(), r.giver(), k);
+            assertEquals(w.path("reporter").asLong(), r.reporter(), k);
+            same(w.path("reward"), tree(r.reward().stream().map(x -> List.of(x.item(), x.count())).toList()), k + " reward");
+            same(w.path("fixed"), tree(r.fixed().stream().map(x -> List.of(x.item(), x.count())).toList()), k + " fixed");
+            same(w.path("accept"), tree(r.acceptItems().stream().map(x -> List.of(x.item(), x.count())).toList()), k + " accept");
+            List<QuestData.Mission> ms = qd.missions(q);
+            assertEquals(w.path("missions").size(), ms.size(), k + " missions");
+            for (int i = 0; i < ms.size(); i++) {
+                JsonNode wm = w.path("missions").get(i);
+                assertEquals(wm.get(0).isNull() ? -1 : wm.get(0).asInt(), ms.get(i).kind(), k + " mission kind");
+                assertEquals(wm.get(1).isNull() ? 0 : wm.get(1).asLong(), ms.get(i).target(), k + " mission target");
+                assertEquals(wm.get(2).isNull() ? 0 : wm.get(2).asInt(), ms.get(i).count(), k + " mission count");
+            }
+        });
+    }
+
+    @Test
+    void monsters() {
+        MonsterCatalog mc = services.data().monsters();
+        CombatData cd = services.data().combat();
+        golden.path("monsters").properties().forEach(e -> {
+            long mid = Long.parseLong(e.getKey());
+            JsonNode w = e.getValue();
+            String k = "monster " + mid;
+            same(w.path("speed"), tree(java.util.Arrays.asList(mc.walk(mid), mc.run(mid))), k + " speed");
+            assertEquals(w.path("aggressive").asBoolean(), mc.aggressive(mid), k);
+            same(w.path("drops"), tree(mc.drops(mid).stream().map(d -> List.of(d.item(), d.quantity(), d.rate())).toList()), k + " drops");
+            same(w.path("quest"), tree(mc.questDrops(mid).stream().map(d -> List.of(d.quest(), d.item(), d.rate())).toList()), k + " quest drops");
+            JsonNode wa = w.path("attack");
+            if (wa.isTextual()) {
+                return;            // the reference raises (b31 layout) - Java skips that skill record instead (WORK.md)
+            }
+            CombatData.AttackProfile ap = cd.attackProfile(mid, 10, 0);
+            same(wa, ap == null ? null : tree(java.util.Arrays.asList(ap.attack(), ap.dps(), ap.melee(), ap.skills().stream()
+                    .map(s -> java.util.Arrays.asList(s.skill(), s.skill64(), s.cooldownMs(), s.hitMs(), s.mult())).toList())), k + " attack");
+        });
+    }
+
+    @Test
+    void npcAnswers() {
+        NpcData nd = services.npcs();
+        golden.path("npcResponses").properties().forEach(e -> {
+            long inst = Long.parseLong(e.getKey());
+            NpcData.Response r = nd.response(inst);
+            JsonNode w = e.getValue();
+            if (w.isNull()) {
+                assertNull(r, "npc instance " + inst);
+                return;
+            }
+            assertEquals(w.path("body").asText(), HexFormat.of().formatHex(r.body()), String.format("npc 0x%08X answer", inst));
+            assertEquals(w.path("npc").asLong(), r.npcId());
+            same(w.path("services"), tree(nd.services(inst)), String.format("npc 0x%08X services", inst));
+        });
+    }
+
+    @Test
+    void randomItemLists() {
+        ItemData items = services.data().items();
+        golden.path("randomGives").properties().forEach(e -> {
+            long item = Long.parseLong(e.getKey());
+            JsonNode v = null;
+            for (JsonNode a : items.use(item).actions()) {
+                if ("PiRandomItemGive".equals(Json.action(a))) {
+                    v = Json.values(a);           // the exporter keeps the last list of an item
+                }
+            }
+            RandomItems.Parsed p = RandomItems.parse(v);
+            same(e.getValue().path("ents"), tree(p.entries()), "item " + item + " entries");
+            same(e.getValue().path("dist"), tree(p.draws()), "item " + item + " draws");
+        });
+    }
+}

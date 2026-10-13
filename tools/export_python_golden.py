@@ -22,9 +22,12 @@ import wire, messages as M                     # noqa: E402  (reference implemen
 import char_store as CS, account_store as ACC, inventory as INV, progression as PG   # noqa: E402
 
 
-def write(name, data):
+def write(name, data, compact=False):
     with open(os.path.join(OUT, name), 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(data, f, indent=1, ensure_ascii=True, sort_keys=True)
+        if compact:
+            json.dump(data, f, separators=(',', ':'), ensure_ascii=True, sort_keys=True)
+        else:
+            json.dump(data, f, indent=1, ensure_ascii=True, sort_keys=True)
         f.write('\n')
     print('wrote', name)
 
@@ -179,3 +182,146 @@ write('python-world.json', {
     'zoneKey': {str(m): W.zone_key(m).hex() for m in (257, 259, 2049, W.dungeon_map_id(1), W.dungeon_map_id(5, 2, 3))},
     'objInst': {'%d,%d' % (m, s): W.obj_inst(m, s) for m in (257, 2049, W.dungeon_map_id(1), W.dungeon_map_id(5, 2, 3)) for s in (0, 7, 300)},
 })
+
+# ---- game message builders -----------------------------------------------------------------------------------------
+import npc_dialog as ND, dungeon as D, planet as PL     # noqa: E402
+ARC = bytes.fromhex('020000000000000000000200000000' '00' 'b9a40170' '0a000000' '00000000' '01' '5f' 'aabbcc')
+ENTS = [M.inv_money(-200), M.inv_set(406, 203010001, 5), M.inv_set(200, 201526001, 1), M.inv_remove(406, 1), M.inv_bank(50),
+        M.inv_move(200, 16, -1, 201526001, 0), M.inv_update(16, bytes.fromhex('05f10a030c04001e00'))]
+builders = {
+    'chaSay': M.pd_cha_say(899, 'HINAnyan', '안녕 hello').hex(),
+    'npcInteractAction': M.pd_npc_interact_action(0x70101000, 899, b'\x02\0\0\0').hex(),
+    'intelChangeState': M.pd_intel_change_state(0x70101003, 5, 899).hex(),
+    'intelDead': M.pd_intel_change_state_dead(0x70101003).hex(),
+    'zoRemove': M.pc_zo_remove(0x70101003).hex(),
+    'idlePathMove': M.pd_intel_idle_path_move(0x70101003, 300, 1200, 330, 1180, 9.6).hex(),
+    'moveApproach': M.pc_intel_move_approach(0x70101003, 300, 1200, 899, 320, 1190, 12.4, 3.0).hex(),
+    'moveTo': M.pc_intel_move_to(0x70101003, 300, 1200, 330, 1180, 9.6).hex(),
+    'combatCondition': M.pd_combat_condition(899, True).hex(),
+    'skillCast': M.pd_skill_cast(899, 2160003 | 1 << 32, 7).hex(),
+    'skillCastPos': M.pd_skill_cast(899, 2111103 | 1 << 32, 0xff, (65.1, 285.9, -3.3)).hex(),
+    'areaEventCreate': M.pd_area_event_create(0x7fff0001, 899, 2160003 | 1 << 32, 300, 1200).hex(),
+    'areaEventMove': M.pd_area_event_move(0x7fff0001, 3, 300, 1200).hex(),
+    'itemSpawn': M.pd_item_spawn(0x60100001, 203010001, 0, 899, 300, 1200).hex(),
+    'itemSpawnMoney': M.pd_item_spawn(0x60100002, 0, 7, 899, 300, 1200, 0).hex(),
+    'prItemGet': M.pr_item_get(899, item=203010001).hex(),
+    'prItemGetMoney': M.pr_item_get(899, money=7).hex(),
+    'pdItemGet': M.pd_item_get(231002100).hex(),
+    'ownership': M.pd_item_ownership_change(0x60100001).hex(),
+    'questUpdateMission': M.pd_quest_update_mission(18, 0, 2, 3).hex(),
+    'shopBuy': M.pr_shop_buy(203010001, 5, ENTS[:2]).hex(),
+    'shopSell': M.pr_shop_sell(ENTS[3:4] + ENTS[:1], 203010001, 1, 15).hex(),
+    'shopRebuy': M.pr_shop_rebuy(203010001, 1, ENTS[:2]).hex(),
+    'invenUse': M.pr_inven_use(406, ENTS[3:4]).hex(),
+    'invenMove': M.pr_inven_move(ENTS[5:6]).hex(),
+    'repair': M.pr_repair(ENTS[6:7] + [M.inv_money(-9)]).hex(),
+    'schoolSkillLearn': M.pr_school_skill_learn(2160003, 3, 3).hex(),
+    'vehicleAcquired': M.pd_vehicle_acquired(24000710).hex(),
+    'questAccept': M.pr_quest_accept(20, ENTS[1:2]).hex(),
+    'questAcceptEmpty': M.pr_quest_accept(19).hex(),
+    'questReport': M.pr_quest_report(0x70102001, 18, 1200, 4000000, 440, 220, ENTS[:2]).hex(),
+    'questReportLevel': M.pr_quest_report(0x70102001, 18, 50, 4000000, 440, 220, ENTS[:1], level=3, used_sp=2).hex(),
+    'changeLevel': M.pd_change_level(765, 4000000, 160, 80).hex(),
+    'changeLevelUp': M.pd_change_level(12, 4000000, 214, 107, level=4, skill_points=1).hex(),
+    'openRebirth': M.pd_open_rebirth_dlg(0).hex(),
+    'reactorOk': M.pr_reactor_trigger_t1(0x7010101F, 15010002, 2).hex(),
+    'reactorFail': M.pr_reactor_trigger_fail(0x701FE006, 15000007, 437).hex(),
+    'reactorT2': M.pr_reactor_trigger(899, 0x7010101F).hex(),
+    'reactorState': M.pd_reactor_change_state(0x7010101F, 1, 12345).hex(),
+    'reactorRemoved': M.pd_reactor_removed(0x7010101F).hex(),
+    'zoneEffect': M.pd_zone_effect(899, '', '@smoke').hex(),
+    'zoneEffectText': M.pd_zone_effect(0, '불꽃이 타오른다', '').hex(),
+    'zoSay': M.pd_zo_say(0x500B0001, '누구냐!').hex(),
+    'hpMp': M.pd_stat_archive_hp_mp(899, hp=527, mp=200).hex(),
+    'hpOnly': M.pd_stat_archive_hp_mp(899, hp=0).hex(),
+    'mpOnly': M.pd_stat_archive_hp_mp(899, mp=12).hex(),
+    'fp': M.pd_stat_archive_hp_mp(899, fp=300).hex(),
+    'hpMpInv': M.pd_stat_archive_hp_mp_inv(899, ENTS[3:4], hp=600, mp=None).hex(),
+    'durability': M.pd_stat_archive_durability_event(899, 3, -20).hex(),
+    'hitTaken': M.pd_stat_archive_hit_taken(899, 500, 420, -31, 0x22, 0x70101003, 2061022, b=31, level=1).hex(),
+    'hitDodge': M.pd_stat_archive_hit_taken(899, 500, 420, 0, 0x21, 0x70101003, 2061022, a=4, level=1).hex(),
+    'areaHit': M.pd_stat_archive_area_hit(0x70101003, 12, 17, 899, 2160003, 1).hex(),
+    'dotTick': M.pd_stat_archive_dot_tick(899, 470, 30).hex(),
+    'ddHit': M.pd_stat_archive_hit(ARC, 64).hex(),
+    'healRecord': M.pd_stat_archive_heal_record(899, 126, 'hp', 40, 899, 4, 2111103 | 1 << 32).hex(),
+    'castRecord': M.pd_stat_archive_cast_record(1509, 6, 2119009 | 1 << 32).hex(),
+    'buffOn': M.pd_stat_archive_buff(899, 0x0D1F2A, 1013001, True, 777).hex(),
+    'buffOff': M.pd_stat_archive_buff(899, 0x3001, 1111000, False).hex(),
+    'buffs': M.pd_stat_archive_buffs(899, [(0x3001, 1118006, False, 0), (0x3001, 1118006, True, 555)]).hex(),
+    'ride': M.pd_stat_archive_ride(899, 24000710, 1011103, True).hex(),
+    'inventory': M.pd_stat_archive_inv(899, ENTS).hex(),
+    'inventoryBlock': M.inv_block(ENTS).hex(),
+    'changeQuickSlot': M.pr_change_quick_slot(bytes.fromhex('00000000' '0100000002' '01d1af190c')).hex(),
+    'npcResponse': ND.response(0x70104000, '안녕', ['예', '아니오'], 'start', '$PlanetCreate').hex(),
+    'dungeonStatus': D.pr_query_dungeon_status(1).hex(),
+    'missionEnter': D.mission_enter([(0, 11), (0, 1)]).hex(),
+    'missionUpdate': D.mission_update(0, 1, 1).hex(),
+    'dungeonClear': D.dungeon_clear(1, 1, 1, 0).hex(),
+    'dunResult': D.dun_normal_result().hex(),
+    'dunRank': D.dungeon_rank_update().hex(),
+    'exitPortal': D.exit_portal_appear(D.EXIT_INST, 123.83, 57.21).hex(),
+    'planetEnter': PL.enter_move_zone(899, 'HINAnyan', 'HINAnyan플래닛', 899, 4321).hex(),
+    'boardRecord': PL.board_record(dict(kind=0, body='반가워', author=900, author_name='친구', time=1760000000, secret=1)).hex(),
+    'entries': [e.hex() for e in ENTS],
+}
+write('python-builders.json', {'source': 'python reference: messages.py, npc_dialog.py, dungeon.py, planet.py', 'builders': builders})
+
+# ---- data rules ------------------------------------------------------------------------------------------------------
+import reactor_machine as RM                    # noqa: E402
+skill_ids = sorted(W._attack_tables()[3])
+skills = {}
+for sid in skill_ids[::5] + [2160003, 2160007, 2160010, 2111103, 2111104, 2119009, 2110100, 2110102, 2150004, 2030012, 2061022, 2061570]:
+    h = W.heal_skill(sid, 1)
+    ms = W.monster_skill(sid)
+    dc = W.skill_damage_coef(sid, 1)
+    ar = W.skill_area(sid)
+    skills[str(sid)] = dict(mp1=W.skill_mp_cost(sid, 1), mp3=W.skill_mp_cost(sid, 3), fp=W.skill_fp_cost(sid, 1), gain=list(W.skill_fp_gain(sid, 1)),
+                            cd=W.skill_cooldown_ms(sid), lcd=W.skill_level_cooldown_ms(sid, 2), warp=W.skill_srwarp(sid, 1), buff=W.skill_srbuff(sid, 1),
+                            heal=[h['flags'], h['a'], h['b']] if h else None, hit=[ms['hit_ms'], ms['mult']] if ms else None,
+                            coef=[dc['d'], dc['base'], dc['r']] if dc else None,
+                            area=[ar['interval_ms'], ar['ticks'], ar['radius'], ar['range']] if ar else None, targets=W.skill_max_targets(sid))
+buffs = {}
+for bid in sorted(W._buffs or W.buff_row(0) or W._buffs)[::3]:
+    nb = W.next_buff(bid)
+    bt = W.buff_tick(bid)
+    buffs[str(bid)] = dict(next=list(nb) if nb[0] else None, tick=[bt['stat'], bt['per_tick'], bt['tick_ms'], bt['duration_ms']] if bt else None)
+reactors = {}
+for rid, t in sorted(RM.table().items())[::4]:
+    st = t['states']
+    reactors[str(rid)] = None if st is None else [[s['name'], s.get('model'), s.get('v80'), s.get('v100'),
+                                                    [[tr['type'], tr['ms'], tr['signal'], [[x['kind'], x['next'], x['prob'], [a.get('@') for a in x['actions']]]
+                                                                                             for x in tr['transitions']]] for tr in s['triggers']]] for s in st]
+npcs = {}
+for nid, t in sorted(ND.table().items())[::3]:
+    st = t['states']
+    npcs[str(nid)] = None if st is None else [[s['name'], len(s['text']), [[c['next'], c['label']] for c in s['choices']], [a.get('@') for a in s['actions']],
+                                                bool(s['script'])] for s in st]
+quests = {str(q): dict(level=r['level'], exp=r['exp_units'], money=r['money'], reward=[list(x) for x in r['reward']], one=r['choose_one'],
+                       fixed=[list(x) for x in r['fixed']], accept=[list(x) for x in r['accept_items']], giver=r['giver'], reporter=r['reporter'],
+                       missions=[list(m) for m in prof.missions.get(q, [])])
+          for q, r in sorted(prof.quest_rules.items())[::3]}
+mons = {}
+for mid in sorted(prof.monster_speed)[::4]:
+    try:
+        ap = W.monster_attack_profile(mid, 10, 0)
+    except TypeError:
+        ap = 'error'               # b31 holds a record where a skill id is expected: the reference raises here
+    mons[str(mid)] = dict(speed=list(prof.monster_speed[mid]), aggressive=mid in prof.monster_aggressive,
+                          drops=[list(d) for d in prof.normal_drops.get(mid, [])], quest=[list(d) for d in prof.quest_drops.get(mid, [])],
+                          attack=ap if ap in (None, 'error') else [ap['attack'], ap['dps'], ap['melee'], [[s['skill'], s['skill64'], s['cooldown_ms'], s['hit_ms'], s['mult']] for s in ap['skills']]])
+npcinst = {}
+for m in (257, 258, 259, 263, 513, 2049):
+    ms = world.map(m)
+    for inst in list(ms.npcs)[:40]:
+        r = prof.npc_response(inst)
+        npcinst['%d' % inst] = None if r is None else dict(body=r[0].hex(), npc=r[2], services=prof.npc_services(inst))
+randoms = {}
+INV.item_use(0)
+for it, u in sorted(INV._use.items())[::7]:
+    for name, v in u['actions']:
+        if name == 'PiRandomItemGive':
+            ents, dist = INV._random_entries(v)
+            randoms[str(it)] = dict(ents=[[e[1], e[2], e[8]] for e in ents], dist=[list(d) for d in dist])
+write('python-rules.json', {'source': 'python reference: world_state / reactor_machine / npc_dialog / profile_t1 / inventory',
+                            'skills': skills, 'buffs': buffs, 'reactors': reactors, 'npcs': npcs, 'quests': quests, 'monsters': mons,
+                            'npcResponses': npcinst, 'randomGives': randoms}, compact=True)

@@ -19,13 +19,15 @@ import java.util.random.RandomGenerator;
  */
 final class RandomItems {
 
+    /** the parsed list: entries {item, count, weight}, draw-count distribution {draws, weight}. */
+    record Parsed(List<long[]> entries, List<long[]> draws) {
+    }
+
     private RandomItems() {
     }
 
-    /** {item, count} pairs of one use: the number of draws by the K distribution (default 1), each by weight. */
-    static List<long[]> gives(JsonNode v, RandomGenerator rng) {
-        List<long[]> out = new ArrayList<>();
-        List<JsonNode> ents = new ArrayList<>();
+    static Parsed parse(JsonNode v) {
+        List<long[]> ents = new ArrayList<>();
         List<long[]> dist = new ArrayList<>();
         int size = v.size();
         for (int i = 10; i < Math.min(size, 60); i++) {
@@ -39,9 +41,7 @@ final class RandomItems {
                 for (int k = 0; k < n; k++) {
                     int st = i + 1 + 9 * k;
                     if (st + 9 <= size && Json.truthy(v.get(st + 1)) && Json.isInt(v.get(st + 8))) {
-                        ents.add(v.get(st + 1));             // item
-                        ents.add(v.get(st + 2));             // count
-                        ents.add(v.get(st + 8));             // weight
+                        ents.add(new long[] {Json.asLong(v.get(st + 1)), Json.intOr(v.get(st + 2), 0), Json.asLong(v.get(st + 8))});
                     }
                 }
                 long kk = Json.isInt(v.get(10)) ? Json.asLong(v.get(10)) : 0;
@@ -53,18 +53,22 @@ final class RandomItems {
                 break;
             }
         }
-        long total = 0;
-        for (int i = 2; i < ents.size(); i += 3) {
-            total += Json.asLong(ents.get(i));
-        }
+        return new Parsed(ents, dist);
+    }
+
+    /** {item, count} pairs of one use: the number of draws by the K distribution (default 1), each by weight. */
+    static List<long[]> gives(JsonNode v, RandomGenerator rng) {
+        Parsed p = parse(v);
+        List<long[]> out = new ArrayList<>();
+        long total = p.entries().stream().mapToLong(e -> e[2]).sum();
         if (total == 0) {
             return out;
         }
         long draws = 1;
-        if (!dist.isEmpty()) {
-            long sum = dist.stream().mapToLong(d -> d[1]).sum();
+        if (!p.draws().isEmpty()) {
+            long sum = p.draws().stream().mapToLong(d -> d[1]).sum();
             double r = rng.nextDouble() * sum;
-            for (long[] d : dist) {
+            for (long[] d : p.draws()) {
                 r -= d[1];
                 if (r < 0) {
                     draws = d[0];
@@ -74,16 +78,15 @@ final class RandomItems {
         }
         for (int k = 0; k < Math.max(1, draws); k++) {
             double r = rng.nextDouble() * total;
-            int pick = ents.size() - 3;
-            for (int i = 0; i < ents.size(); i += 3) {
-                r -= Json.asLong(ents.get(i + 2));
+            long[] pick = p.entries().get(p.entries().size() - 1);
+            for (long[] e : p.entries()) {
+                r -= e[2];
                 if (r < 0) {
-                    pick = i;
+                    pick = e;
                     break;
                 }
             }
-            long count = Json.asLong(ents.get(pick + 1));
-            out.add(new long[] {Json.asLong(ents.get(pick)), count == 0 ? 1 : count});
+            out.add(new long[] {pick[0], pick[1] == 0 ? 1 : pick[1]});
         }
         return out;
     }
