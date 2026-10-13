@@ -636,6 +636,12 @@ public final class SkillData {
                 }
             }
         }
+        if (v == null) {
+            // 2010217 / 2020213 carry it in the level entries: the first level's record
+            JsonNode e = levelEntry(skill, 1);
+            JsonNode a = e == null ? null : sub(e.get("v"), "SrAreaEvent");
+            v = a == null ? null : Json.values(a);
+        }
         if (v == null || v.size() < 3 || !Json.isInt(v.get(2))) {
             return null;
         }
