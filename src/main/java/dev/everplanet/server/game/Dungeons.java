@@ -1,0 +1,322 @@
+package dev.everplanet.server.game;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.dungeon.DungeonData;
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.world.MapIds;
+import dev.everplanet.server.world.MapState;
+import dev.everplanet.server.world.Navigation;
+import dev.everplanet.server.world.Spawns;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Instance dungeon runs (Python reference ep_server.Conn dungeon part + dungeon.py; analysis/world/features/dungeon.md).
+ * Every entry creates a fresh instance of the dungeon map. Object instances 0x70N00000 | slot, exit portal 0x70000E38.
+ */
+public final class Dungeons {
+
+    /** the current run: dungeon id, map, layer, mission counts, cleared, the field map it was entered from. */
+    static final class Run {
+        long map;
+        final long id;
+        int layer;
+        final Map<Integer, Integer> counts = new HashMap<>();
+        boolean cleared;
+        final Long origin;
+
+        Run(long map, long id, int layer, Long origin) {
+            this.map = map;
+            this.id = id;
+            this.layer = layer;
+            this.origin = origin;
+        }
+    }
+
+    private final GameSession s;
+    private Run run;
+    private Long exitInst;
+    private boolean reviveDebuff;
+
+    Dungeons(GameSession s) {
+        this.s = s;
+    }
+
+    Run run() {
+        return run;
+    }
+
+    void markRevive() {
+        reviveDebuff = true;
+    }
+
+    void leaveRun() {
+        run = null;
+        exitInst = null;
+    }
+
+    private DungeonData data() {
+        return s.services().dungeons();
+    }
+
+    /** PuEnterDungeon [portal][dungeon][flag]: the portal's 'iN' target, else the dungeon id = MapDb group iN. */
+    public void enter(long portal, long dungeon, long flag) {
+        if (s.player().isDead()) {
+            return;
+        }
+        Spawns.Portal wp = s.services().world().portal(portal);
+        Integer n = wp == null ? null : MapIds.targetDungeon(wp.targetRaw());
+        if (n == null) {
+            n = (int) dungeon;
+        }
+        Long mid = s.services().world().dungeonByGroup(n);
+        if (mid == null) {
+            s.log(String.format("PuEnterDungeon portal 0x%08X dungeon %d: no map for group i%d - not answered", portal, dungeon, n));
+            return;
+        }
+        Long origin = s.curMap() != null ? s.curMap() : (s.player().savedMap() == null ? 0L : s.player().savedMap().longValue());
+        enterMap(mid, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag %d", portal, dungeon, flag), origin, true, null);
+    }
+
+    void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos) {
+        MapState ms = fresh ? s.services().world().newDungeon(mid) : s.services().world().map(mid);
+        if (ms == null) {
+            return;
+        }
+        if (fresh) {
+            s.ctx().clock().resetZone(mid);
+            run = new Run(mid, dungeon, MapIds.dungeonParts(mid)[1], origin != null ? origin : (run == null ? null : run.origin));
+        }
+        String how = "given";
+        if (pos == null) {
+            MapState.Placement p = ms.startPos();
+            if (p.pos() == null) {
+                p = ms.entryPos();
+            }
+            pos = p.pos();
+            how = p.how();
+        }
+        Navigation.Move mv = s.services().navigation().buildMoveZone(mid, null, false, pos, s.playerId(), 0);
+        if (mv.moveZone() == null) {
+            s.log(String.format("%s -> map 0x%X: %s - not answered", why, mid, mv.how()));
+            return;
+        }
+        s.sendMoveZone(mv.moveZone(), true, String.format("gen(%s -> dungeon map 0x%X %s %s)", why, mid, ms.key(), how));
+        s.mark("DUNGEON_ENTER");
+    }
+
+    /** zone ack in a dungeon map: map buff (MapDb mapBuffId), revive debuff, mission state. */
+    void zoneAck(long m) {
+        if (!MapIds.isDungeon(m)) {
+            run = null;
+            return;
+        }
+        long pid = s.playerId();
+        MapState ms = s.services().world().map(m);
+        String buff = ms == null ? null : ms.mapBuffId();
+        if (buff != null && !buff.isEmpty() && buff.chars().allMatch(Character::isDigit)) {
+            s.send("PdStatArchive", StatArchive.buff(pid, 0x0E18AC, Long.parseLong(buff), true, s.ctx().clock().tickMs()), "gen(map buff " + buff + ", MapDb mapBuffId)");
+        }
+        if (reviveDebuff) {
+            reviveDebuff = false;
+            s.send("PdStatArchive", StatArchive.buff(pid, 0x0E1EA5, DungeonData.REVIVE_BUFF, true, s.ctx().clock().tickMs()), "gen(dungeon revive debuff 1023003, 60 s)");
+            int gen = s.zoneGen();
+            s.after(60.0, () -> {
+                if (s.atZone(gen)) {
+                    s.send("PdStatArchive", StatArchive.buff(pid, 0x0E1EA5, DungeonData.REVIVE_BUFF, false, 0), "gen(debuff 1023003 ends)");
+                }
+            });
+        }
+        if (run == null) {              // entered by relog / test warp: a fresh run
+            int[] p = MapIds.dungeonParts(m);
+            run = new Run(m, p[0], p[1], null);
+        }
+        List<DungeonData.Mission> ms2 = data().missions(run.id, run.layer);
+        if (!ms2.isEmpty() && !run.cleared) {
+            List<int[]> pairs = new ArrayList<>();
+            for (int i = 0; i < ms2.size(); i++) {
+                pairs.add(new int[] {run.counts.getOrDefault(i, 0), ms2.get(i).goal()});
+            }
+            s.send("PdDunNormalMissionProgressOnEnter", DungeonData.missionEnter(pairs), "gen(dungeon " + run.id + " layer " + run.layer + " missions)");
+        }
+    }
+
+    /** a kill in the dungeon: kill missions; all done -> clear. */
+    void onKill(long monster) {
+        if (run == null || run.cleared || s.curMap() == null || !MapIds.isDungeon(s.curMap())) {
+            return;
+        }
+        List<DungeonData.Mission> ms = data().missions(run.id, run.layer);
+        List<int[]> upd = new ArrayList<>();
+        for (int i = 0; i < ms.size(); i++) {
+            DungeonData.Mission m = ms.get(i);
+            int c = run.counts.getOrDefault(i, 0);
+            if (m.type().equals("killMonster") && m.target() == monster && c < m.goal()) {
+                run.counts.put(i, c + 1);
+                upd.add(new int[] {i, c + 1, m.goal()});
+            }
+        }
+        if (upd.isEmpty()) {
+            return;
+        }
+        boolean allKill = ms.stream().allMatch(m -> m.type().equals("killMonster"));
+        boolean done = !ms.isEmpty() && allKill;
+        for (int i = 0; i < ms.size() && done; i++) {
+            done = run.counts.getOrDefault(i, 0) >= ms.get(i).goal();
+        }
+        if (done) {
+            List<int[]> pairs = new ArrayList<>();
+            for (int i = 0; i < ms.size(); i++) {
+                int idx = i;
+                boolean updated = upd.stream().anyMatch(u -> u[0] == idx);
+                pairs.add(new int[] {run.counts.getOrDefault(i, 0) - (updated ? 1 : 0), ms.get(i).goal()});
+            }
+            s.send("PdDunNormalMissionProgressOnEnter", DungeonData.missionEnter(pairs), "gen(dungeon mission state before the update, T1 order)");
+        }
+        for (int[] u : upd) {
+            s.send("PdDunNormalMissionProgressOnUpdate", DungeonData.missionUpdate(u[0], u[1], u[2]),
+                    String.format("gen(dungeon mission %d %d/%d)", u[0], u[1], u[2]));
+        }
+        if (done) {
+            clear();
+        }
+    }
+
+    private void clear() {
+        run.cleared = true;
+        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 1), "gen(dungeon " + run.id + " clear)");
+        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 0), "gen(dungeon " + run.id + " clear, second form)");
+        s.send("PdDunNormalResult", DungeonData.result(), "gen(dungeon result, T1 values - meaning UNKNOWN)");
+        s.send("PdDungeonRankUpdate", DungeonData.rankUpdate(), "gen(dungeon rank, T1 value - meaning UNKNOWN)");
+        // 'clear' goes to the reactors with a 'clear' trigger, except those another reactor calls by PiReactorCall
+        // (i1: the guide arrows wait for the reward chest) - T1 9/9 at the clear, arrows 5/5 after the chest (LIKELY)
+        Set<Long> called = new HashSet<>();
+        for (Reactors.Live r : s.reactors().all().values()) {
+            JsonNode row = s.data().worldData().reactorTable().row(r.reactorId);
+            for (JsonNode x : Json.list(row == null ? null : row.get("b7"))) {
+                if ("PiReactorCall".equals(Json.action(x)) && Json.values(x).size() > 4) {
+                    called.add(Json.asLong(Json.values(x).get(3)));
+                }
+            }
+        }
+        s.reactors().zoneSignal("clear", called);
+        MapState ms = s.services().world().map(run.map);
+        // exit position: the reactor whose 'clear' state shows the exit-gate model (i1 5010037 = T1 1/1); other dungeons:
+        // next to the player (position UNKNOWN, localhost choice)
+        Spawns.Reactor gate = ms.reactors().values().stream().filter(r -> gateModel(r.reactorId())).findFirst().orElse(null);
+        double x;
+        double y;
+        String where;
+        if (gate != null) {
+            x = gate.pos()[0];
+            y = gate.pos()[1];
+            where = "exit gate reactor " + gate.reactorId();
+        } else {
+            double[] pp = s.playerPos() == null ? new double[2] : s.playerPos();
+            x = pp[0] / 4 + 1.5;
+            y = pp[1] / 4;
+            where = "player position + 1.5 (exit position UNKNOWN)";
+        }
+        exitInst = DungeonData.EXIT_INST;
+        s.send("PdPortalAppear", DungeonData.exitPortal(exitInst, x, y), String.format("gen(dungeon exit portal at %.2f,%.2f, %s)", x, y, where));
+        s.mark("DUNGEON_CLEAR");
+    }
+
+    private boolean gateModel(long rid) {
+        JsonNode row = s.data().worldData().reactorTable().row(rid);
+        List<JsonNode> b7 = Json.list(row == null ? null : row.get("b7"));
+        boolean clear = b7.stream().anyMatch(v -> v.isTextual() && v.asText().equals("clear"));
+        boolean model = b7.stream().anyMatch(v -> v.isTextual() && v.asText().toLowerCase().contains("outpotal"));
+        return clear && model;
+    }
+
+    /** exit portal of a cleared dungeon / a map file portal to another layer ('iN:L'). true = handled. */
+    boolean portal(long inst) {
+        Long cm = s.curMap();
+        if (run != null && exitInst != null && inst == exitInst) {
+            MapState ms = s.services().world().map(run.map);
+            Long dest = ms != null && ms.rebirthKey() != null ? s.services().world().mapByKey(ms.rebirthKey()) : null;
+            if (dest == null || !s.services().navigation().enterable(dest)) {
+                s.log("dungeon exit: rebirthMapId " + (ms == null ? null : ms.rebirthKey()) + " not enterable - not answered");
+                return true;
+            }
+            MapState dm = s.services().world().map(dest);
+            int n = MapIds.dungeonParts(run.map)[0];
+            Spawns.Portal back = dm.portals().values().stream().filter(p -> Integer.valueOf(n).equals(MapIds.targetDungeon(p.targetRaw()))).findFirst().orElse(null);
+            double[] pos = back != null ? dm.near(back.pos()) : dm.entryPos().pos();
+            Navigation.Move mv = s.services().navigation().buildMoveZone(dest, null, false, pos, s.playerId(), 0);
+            leaveRun();
+            s.sendMoveZone(mv.moveZone(), true, "gen(dungeon exit -> map " + dest + " " + ms.rebirthKey() + ")");
+            s.mark("DUNGEON_EXIT");
+            return true;
+        }
+        Spawns.Portal wp = s.services().world().portal(inst);
+        if (wp != null && MapIds.targetDungeon(wp.targetRaw()) != null && cm != null && MapIds.isDungeon(cm)) {
+            String t = wp.targetRaw();
+            int n = MapIds.targetDungeon(t);
+            String[] parts = t.split(":");
+            int layer = parts.length > 1 && parts[1].chars().allMatch(Character::isDigit) && !parts[1].isEmpty() ? Integer.parseInt(parts[1]) : 1;
+            List<Long> cands = s.services().world().dungeonMaps(n, layer);
+            if (cands.isEmpty()) {
+                return false;
+            }
+            long mid = cands.get(s.rng().nextInt(cands.size()));          // variant: random among MapDb variants (UNKNOWN rule)
+            MapState dm = s.services().world().newDungeon(mid);
+            s.ctx().clock().resetZone(mid);
+            int prev = MapIds.dungeonParts(cm)[1];
+            Spawns.Portal back = dm.portals().values().stream().filter(p -> p.targetRaw().equals("i" + n + ":" + prev)).findFirst().orElse(null);
+            double[] pos = back != null ? dm.near(back.pos()) : null;
+            long id = run != null ? run.id : n;
+            Long origin = run != null ? run.origin : null;
+            run = new Run(mid, id, layer, origin);
+            enterMap(mid, id, String.format("portal 0x%08X -> %s", inst, t), null, false, pos);
+            return true;
+        }
+        return false;
+    }
+
+    /** PiGiveDungeonReward (T1 i1 chest 1/1): ONE archive = money + an equipment item by pb + 1 star seed. */
+    void giveReward() {
+        Long id = run == null ? null : run.id;
+        DungeonData.Reward t = id == null ? null : data().reward(id);
+        if (t == null) {
+            s.log("dungeon reward: no DungeonRewardTable for dungeon " + id);
+            return;
+        }
+        Inventory inv = s.player().inventory();
+        List<byte[]> ents = new ArrayList<>();
+        List<String> got = new ArrayList<>();
+        if (t.moneyMax() > 0) {
+            long money = t.moneyMin() + s.rng().nextLong(Math.max(1, t.moneyMax() - t.moneyMin() + 1));
+            ents.add(inv.moneyDelta(money));
+            got.add("money " + money);
+        }
+        for (double[] it : t.items()) {
+            if (s.rng().nextDouble() < it[0]) {
+                Inventory.AddResult r = inv.add((long) it[1], 1);
+                if (r.added() > 0) {
+                    ents.addAll(r.entries());
+                    got.add("item " + (long) it[1]);
+                }
+                break;                                          // one equipment item at most (T1 1/1)
+            }
+        }
+        if (t.seed() != null) {
+            Inventory.AddResult r = inv.add(t.seed(), 1);
+            if (r.added() > 0) {
+                ents.addAll(r.entries());
+                got.add("star seed " + t.seed());
+            }
+        }
+        if (!ents.isEmpty()) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(dungeon reward " + String.join(", ", got) + ")");
+        }
+    }
+}

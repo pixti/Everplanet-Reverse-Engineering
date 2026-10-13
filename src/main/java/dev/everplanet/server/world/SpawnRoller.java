@@ -14,7 +14,7 @@ import java.util.random.RandomGenerator;
  * Monster rolls of a map file spawn point (Python reference world_state.roll_point / roll_rank). Probabilities are
  * "P" values out of 2^20.
  */
-final class SpawnRoller {
+public final class SpawnRoller {
 
     /** one rolled monster: id, level, the candidate's attributes. */
     record Roll(long monster, int level, Map<String, String> candidate) {
@@ -91,7 +91,7 @@ final class SpawnRoller {
      * rank: spawnChiefPb then spawnVeteranPb (independent roll per monster, chief first = localhost rule; the server's
      * order is UNKNOWN). 3 chief, 2 veteran, 0 normal.
      */
-    static int rollRank(JsonNode point, RandomGenerator rng) {
+    public static int rollRank(JsonNode point, RandomGenerator rng) {
         JsonNode a = point == null ? null : point.path("raw_attrs");
         double r = rng.nextDouble() * 1048576;
         long ch = a == null ? 0 : Numbers.pb(a.path("spawnChiefPb").asText(null));

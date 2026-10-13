@@ -22,15 +22,16 @@ import java.util.Locale;
  * @param pin2           PIN2 path of the T1-1 capture
  * @param timeoutSeconds a connection without client traffic for this long is closed
  * @param referenceRoot  root of the Python reference project (capture fixtures, catalogs)
+ * @param game           game behaviour options ({@link GameOptions})
  */
 public record ServerConfig(String host, int port, String publicHost, int worldPort, int gamePort, int country,
-                           Pin2 pin2, int timeoutSeconds, Path referenceRoot) {
+                           Pin2 pin2, int timeoutSeconds, Path referenceRoot, GameOptions game) {
 
     public static final String USAGE = """
             usage: everplanet-server [--host 127.0.0.1] [--port 3392] [--public-host 127.0.0.1]
                                      [--world-port N] [--game-port N] [--country 209|118]
                                      [--pin2 registered|unregistered] [--timeout 300]
-                                     [--reference-root ../EverPlanet]
+                                     [--reference-root ../EverPlanet] [game options, see GameOptions]
             """;
 
     public static Builder builder() {
@@ -40,7 +41,12 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
     /** parses {@code --name value} pairs on top of the defaults. */
     public static ServerConfig parse(String[] args) {
         Builder b = builder();
-        for (int i = 0; i < args.length; i += 2) {
+        for (int i = 0; i < args.length; ) {
+            int used = b.game.apply(args, i);
+            if (used > 0) {
+                i += used;
+                continue;
+            }
             String key = args[i];
             if (i + 1 >= args.length) {
                 throw new IllegalArgumentException("missing value for " + key);
@@ -58,6 +64,7 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
                 case "--reference-root" -> b.referenceRoot = Path.of(v);
                 default -> throw new IllegalArgumentException("unknown option " + key);
             }
+            i += 2;
         }
         return b.build();
     }
@@ -91,12 +98,13 @@ public record ServerConfig(String host, int port, String publicHost, int worldPo
         public Pin2 pin2 = Pin2.REGISTERED;
         public int timeoutSeconds = 300;
         public Path referenceRoot = Path.of("..", "EverPlanet");
+        public final GameOptions.Builder game = new GameOptions.Builder();
 
         private Builder() {
         }
 
         public ServerConfig build() {
-            return new ServerConfig(host, port, publicHost, worldPort, gamePort, country, pin2, timeoutSeconds, referenceRoot);
+            return new ServerConfig(host, port, publicHost, worldPort, gamePort, country, pin2, timeoutSeconds, referenceRoot, game.build());
         }
     }
 }

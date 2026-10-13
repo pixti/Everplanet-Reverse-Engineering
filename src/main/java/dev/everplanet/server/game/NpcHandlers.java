@@ -1,0 +1,389 @@
+package dev.everplanet.server.game;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.character.Progression;
+import dev.everplanet.server.fixture.CapturedPairs;
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.network.ClientConnection;
+import dev.everplanet.server.network.MessageDispatcher;
+import dev.everplanet.server.npc.NpcData;
+import dev.everplanet.server.npc.NpcDialog;
+import dev.everplanet.server.npc.NpcScript;
+import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.quest.QuestData;
+
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+
+/**
+ * NPC dialogs and services, quests, chat and the client notifications the T1 server never answered
+ * (Python reference ep_server.Conn: on_PuNpcInteract*, on_PqQuestAccept / Report, on_PuChaSay, on_PuChaEmotion,
+ * on_PuChangeTitle, _replay of captured pairs).
+ */
+public final class NpcHandlers {
+
+    /** PrChangeJobClass 22 B (T1 3557 1/1): [u8 1][mask byte 11 0x08][u8 0][u8 0][u8 new job]. */
+    private static final byte[] CHANGE_JOB_HEAD = HexFormat.of().parseHex("4df4fa0f010000000000000000000008000000000012");
+
+    public void register(MessageDispatcher d) {
+        d.register("PuNpcInteractHello", (c, b) -> hello(c.game(), b))
+                .register("PuNpcInteractSelect", (c, b) -> select(c.game(), b))
+                .register("PuNpcInteractAction", (c, b) -> action(c.game(), b))
+                .register("PuNpcInteractService", (c, b) -> service(c.game(), b))
+                .register("PqQuestAccept", (c, b) -> questAccept(c.game(), b))
+                .register("PqQuestReport", (c, b) -> questReport(c.game(), b))
+                .register("PuChaSay", (c, b) -> say(c.game(), b))
+                .register("PuChaEmotion", (c, b) -> {
+                    if (b.length >= 8) {
+                        long e = new PacketReader(b, 4).u32();
+                        c.game().send("PdChaEmotion", GameMessages.emotion(e, c.game().playerId()), "gen(emotion " + e + ", T1-2 form)");
+                        c.game().mark("EMOTION");
+                    }
+                })
+                .register("PuChangeTitle", (c, b) -> {
+                    if (b.length >= 8) {
+                        long t = new PacketReader(b, 4).u32();
+                        c.game().send("PdChangeLevel", StatArchive.changeLevelField(11, 0x08, new PacketWriter(4).u32(t).toBytes()), "gen(title " + t + ", T1 form)");
+                        c.game().player().setTitle(t);
+                    }
+                })
+                .register("PuDevLog", (c, b) -> {
+                    String text;
+                    try {
+                        text = PacketReader.afterHash(b).wstr();
+                    } catch (RuntimeException e) {
+                        text = HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(80, b.length));
+                    }
+                    c.game().log("CLIENT DEVLOG: " + text);
+                })
+                .register("PuRoomRecordScore", (c, b) -> c.game().send("PdRoomRecordScore", PacketWriter.message("PdRoomRecordScore").zeros(36).toBytes(),
+                        "fixture form(T1 10/10 all zero)"))
+                .register("PuLeaveLog_LevelInfo", (c, b) -> c.game().vitals().onLevelInfo(b));
+        // client logs / notifications the T1 server never answered (no S2C class follows them in any T1 capture)
+        for (String n : List.of("PuLeaveLog_Position", "PuLeaveLog_Stat", "PuLeaveLog_Login", "PuLeaveLog_SkillStat", "PuLeaveLog_UserCustom",
+                "PuNpcMapPosNotify", "PuMapOpen", "PuCharActivity_Directing", "PuCharActivity_Cancel", "PuCharActivity_SkillPrecast",
+                "PuCharActivity_UseItem", "PuChangeAutoTargetFix")) {
+            d.register(n, (c, b) -> { });
+        }
+        // requests without a generator: the captured T1 answer of the same request (fixtures/T1-pairs.json)
+        String[][] replays = {{"PqMonsterCardBookOpen", "cardbook", "PrMonsterCardBookOpen", "CARDBOOK"},
+                {"PqChannelInfo", "channel_info", "PrChannelInfo", "CHANNEL_INFO"}, {"PuTransferChannel", "channel_move", "PdTransferChannelError", "CHANNEL_MOVE"},
+                {"PqQueryRoomList", "room_list", "PrQueryRoomList", "ROOM_LIST"}, {"PqPartyWantedGetItems", "party_wanted", "PrPartyWantedGetItems", "PARTY_WANTED"},
+                {"PqWhoIs", "whois", "PrWhoIs", "WHOIS"}, {"PqCsCheckProducts", "cs_products", "PrCsCheckProducts", "CASH_SHOP"},
+                {"PqCsGetBalance", "cs_balance", "PrCsGetBalance", "CASH_SHOP"}, {"PqCsGetInventory", "cs_inventory", "PrCsGetInventory", "CASH_SHOP"}};
+        for (String[] r : replays) {
+            d.register(r[0], (c, b) -> replay(c, r[1], b, r[2], r[3]));
+        }
+    }
+
+    /** the captured answer of a request without a generator; not answered when the request was never captured. */
+    static boolean replay(ClientConnection c, String kind, byte[] body, String cls, String milestone) {
+        GameSession s = c.game();
+        String[] why = new String[1];
+        CapturedPairs.Match m = s.services().pairs().answer(kind, body, s.dialogNpc(), s.playerId(), why);
+        if (m == null) {
+            s.log(cls.replaceFirst("Pr", "Pq") + " " + HexFormat.ofDelimiter(" ").formatHex(body, 4, Math.min(24, body.length)) + ": " + why[0] + " - not answered");
+            return false;
+        }
+        s.send(cls, m.response().body(), "fixture(" + m.session() + " " + kind + ", capture " + m.occurrence() + "/" + m.occurrences() + ")");
+        s.mark(milestone);
+        return true;
+    }
+
+    /** all captured answer packets of a request (skill buffs, function items). */
+    static boolean replayAll(GameSession s, String kind, byte[] body, String milestone) {
+        String[] why = new String[1];
+        CapturedPairs.Match m = s.services().pairs().answer(kind, body, s.dialogNpc(), s.playerId(), why);
+        if (m == null) {
+            s.log(kind + " " + HexFormat.ofDelimiter(" ").formatHex(body, 4, Math.min(24, body.length)) + ": " + why[0] + " - not answered");
+            return false;
+        }
+        for (CapturedPairs.Answer a : m.answers()) {
+            s.send(a.cls(), a.body(), "fixture(" + m.session() + " " + kind + ", T1 +" + a.dtMs() + " ms)");
+        }
+        s.mark(milestone);
+        return true;
+    }
+
+    // ---- dialog --------------------------------------------------------------------------------------------------------
+
+    /**
+     * PuNpcInteractHello [npc]: the NpcTable b11 state machine (Korean text, real choices, script selections), else the
+     * captured answer / the 'start' text. Every later PuNpcInteractAction is echoed (T1 71/71).
+     */
+    void hello(GameSession s, byte[] body) {
+        long inst = body.length >= 8 ? new PacketReader(body, 4).u32() : 0;
+        NpcData npcs = s.services().npcs();
+        NpcData.Response r = npcs.response(inst);
+        if (r == null) {
+            s.log(String.format("PuNpcInteractHello 0x%08X: not an NPC of the world - not answered", inst));
+            return;
+        }
+        s.setDialogNpc(inst);
+        s.setDialog(null);
+        NpcData.Dialog dl = npcs.dialog(r.npcId());
+        NpcDialog.State st = dl == null || dl.states() == null ? null : dl.state("start");
+        if (st != null && (!st.choices().isEmpty() || st.script() != null) && s.options().npcDialog()) {
+            dialogSend(s, inst, r.npcId(), st, "Hello");
+            return;
+        }
+        s.send("PdNpcInteractResponse", r.body(), String.format("%s npc 0x%08X = %d services %s", r.source(), inst, r.npcId(), npcs.services(inst)));
+        s.mark("NPC_DIALOG");
+    }
+
+    private NpcScript.Context context(GameSession s) {
+        PlayerCharacter pc = s.player();
+        return new NpcScript.Context(pc.planet() != null, q -> pc.quests().isActive(q), pc.level(), item -> pc.inventory().countOf(item), pc.job(), s.rng());
+    }
+
+    private void dialogSend(GameSession s, long inst, long npcId, NpcDialog.State st, String why) {
+        NpcDialog.Rendered r = NpcDialog.render(st, context(s));
+        NpcData.Dialog dl = s.services().npcs().dialog(npcId);
+        List<String> labels = new ArrayList<>();
+        r.selections().forEach(c -> labels.add(NpcDialog.stringBag(dl.stringBag(), c.label())));
+        s.setDialog(new GameSession.Dialog(inst, npcId, st.name(), r.selections(), r.query()));
+        s.send("PdNpcInteractResponse", NpcDialog.response(inst, r.text(), labels, st.name(), r.query() == null ? "" : r.query().cmd()),
+                String.format("gen(npc %d dialog %s state '%s': %d choices%s%s)", npcId, why, st.name(), r.selections().size(),
+                        r.query() == null ? "" : ", query " + r.query().cmd(), r.unknown().isEmpty() ? "" : ", script functions UNKNOWN " + r.unknown()));
+        s.mark("NPC_DIALOG");
+    }
+
+    /**
+     * PuNpcInteractSelect [npc][index] -> the next state of the index-th selection, or the pending query's ok / fail
+     * branch ($PlanetCreate ok = a planet now exists). The new state's actions run first.
+     */
+    void select(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long npc = r.u32();
+        int idx = (int) r.u32();
+        GameSession.Dialog d = s.dialog();
+        if (d == null || d.inst() != npc) {
+            s.log(String.format("PuNpcInteractSelect 0x%08X [%d]: no generated dialog open - not answered", npc, idx));
+            return;
+        }
+        String next;
+        if (d.query() != null) {
+            boolean ok = !d.query().cmd().equals("$PlanetCreate") || s.player().planet() != null;
+            next = ok ? d.query().ok() : d.query().fail();
+        } else if (idx < d.selections().size()) {
+            next = d.selections().get(idx).next();
+        } else {
+            s.log(String.format("PuNpcInteractSelect 0x%08X [%d]: only %d selections - not answered", npc, idx, d.selections().size()));
+            return;
+        }
+        NpcData.Dialog dl = s.services().npcs().dialog(d.npcId());
+        NpcDialog.State st = dl == null || next == null ? null : dl.state(next);
+        if (st == null) {
+            s.log("npc " + d.npcId() + " dialog: state '" + next + "' not in NpcTable (end / client-side) - not answered");
+            s.setDialog(null);
+            return;
+        }
+        for (JsonNode a : st.actions()) {
+            try {
+                s.reactors().action(null, a);
+            } catch (RuntimeException e) {
+                s.log("npc dialog action " + a.path("@").asText() + " failed: " + e);
+            }
+        }
+        dialogSend(s, npc, d.npcId(), st, "select " + idx);
+    }
+
+    /** PuNpcInteractAction [npc][4 code bytes] -> PdNpcInteractAction echo while a dialog NPC is active. */
+    void action(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            s.log("PuNpcInteractAction short (" + body.length + " B)");
+            return;
+        }
+        long lo = new PacketReader(body, 4).u32();
+        byte[] code = java.util.Arrays.copyOfRange(body, 8, 12);
+        Long npc = s.dialogNpc();
+        if (npc == null) {
+            s.log("PuNpcInteractAction: no active dialog NPC - not echoed");
+            return;
+        }
+        if (lo != 0 && lo != npc) {
+            s.log(String.format("action names another NPC (0x%08X) than the dialog NPC - echoed with the dialog NPC", lo));
+        }
+        s.send("PdNpcInteractAction", GameMessages.npcInteractAction(npc, s.playerId(), code), "gen(echo)");
+    }
+
+    /**
+     * PuNpcInteractService [npc][service] -> PdInvokeGameService [service][npc][16 B 0] (T1 26/26) for a service in the
+     * NPC's NpcTable b8; mailbox (14) also PdOnOpenPostBox [8 B 0] (3/3).
+     */
+    void service(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long npc = r.u32();
+        long svc = r.u32();
+        List<Long> allowed = s.services().npcs().services(npc);
+        if (!allowed.contains(svc)) {
+            s.log(String.format("PuNpcInteractService npc 0x%08X service %d: not in NpcTable b8 %s - not answered", npc, svc, allowed));
+            return;
+        }
+        s.send("PdInvokeGameService", GameMessages.invokeGameService(svc, npc), String.format("gen(service %d npc 0x%08X)", svc, npc));
+        if (svc == 14) {
+            s.send("PdOnOpenPostBox", PacketWriter.message("PdOnOpenPostBox").zeros(8).toBytes(), "gen(service 14)");
+        }
+        s.mark("NPC_SERVICE");
+    }
+
+    // ---- quests ---------------------------------------------------------------------------------------------------------
+
+    /** PqQuestAccept [quest] -> PrQuestAccept (+ QuestTable b26 items); the dialog NPC must be the giver (b15). */
+    void questAccept(GameSession s, byte[] body) {
+        Long q = body.length >= 8 ? new PacketReader(body, 4).u32() : null;
+        QuestData.Rule rule = q == null ? null : s.services().quests().rule(q);
+        if (rule == null) {
+            s.log("PqQuestAccept quest " + q + ": not in QuestTable - not answered");
+            return;
+        }
+        Long talk = s.dialogNpc() == null ? null : s.services().npcs().tableId(s.dialogNpc());
+        if (rule.giver() != 0 && (talk == null || talk != rule.giver())) {
+            s.log("PqQuestAccept quest " + q + ": dialog NPC " + talk + " is not the giver " + rule.giver() + " (QuestTable b15) - not answered");
+            return;
+        }
+        PlayerCharacter pc = s.player();
+        List<byte[]> ents = new ArrayList<>();
+        for (QuestData.ItemCount ic : rule.acceptItems()) {
+            ents.addAll(pc.inventory().add(ic.item(), ic.count()).entries());
+        }
+        pc.quests().accept(q);
+        s.send("PrQuestAccept", GameMessages.questAccept(q, ents), "gen(quest " + q + " accepted, items " + rule.acceptItems() + ")");
+        rule.acceptItems().forEach(ic -> s.loot().itemMissions(ic.item()));
+        s.mark("QUEST_ACCEPT");
+    }
+
+    /**
+     * PqQuestReport [npc][quest][i32 reward choice] -> PrQuestReport: money b35, b37 items (one of them when b36 = 1),
+     * b38 items, removal of item-mission items, EXP = 2 x b34 x mobs(level, level), level-up fields; a job change quest
+     * sends PrChangeJobClass (T1 3557).
+     */
+    void questReport(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long npc = r.u32();
+        long q = r.u32();
+        PlayerCharacter pc = s.player();
+        QuestData.Rule rule = s.services().quests().rule(q);
+        if (rule == null || !pc.quests().isActive(q)) {
+            s.log("PqQuestReport quest " + q + ": not active / unknown - not answered");
+            return;
+        }
+        Long talk = s.services().npcs().tableId(npc);
+        if (rule.reporter() != 0 && (talk == null || talk != rule.reporter())) {
+            s.log("PqQuestReport quest " + q + ": NPC " + talk + " is not the reporter " + rule.reporter() + " (QuestTable b32) - not answered");
+            return;
+        }
+        List<QuestData.Mission> ms = s.services().quests().missions(q);
+        List<String> missing = new ArrayList<>();
+        for (int i = 0; i < ms.size(); i++) {
+            QuestData.Mission m = ms.get(i);
+            int have = m.kind() == 2 ? pc.inventory().countOf(m.target()) : Math.max(0, pc.quests().count(q, i));
+            if (have < m.count()) {
+                missing.add(i + ":" + m.kind() + "/" + m.target() + " " + have + "/" + m.count());
+            }
+        }
+        if (!missing.isEmpty()) {
+            s.log("PqQuestReport quest " + q + ": missions not complete " + missing + " - not answered");
+            return;
+        }
+        int choice = body.length >= 16 ? new PacketReader(body, 12).i32() : -1;
+        List<QuestData.ItemCount> reward = new ArrayList<>(rule.reward());
+        if (rule.chooseOne()) {
+            reward = choice >= 0 && choice < rule.reward().size() ? new ArrayList<>(List.of(rule.reward().get(choice))) : new ArrayList<>();
+            if (reward.isEmpty()) {
+                s.log("PqQuestReport quest " + q + ": reward choice " + choice + " outside " + rule.reward().size() + " records - no item given");
+            }
+        }
+        reward.addAll(rule.fixed());
+        List<QuestData.ItemCount> unknown = reward.stream().filter(ic -> !s.data().items().known(ic.item())).toList();
+        if (!unknown.isEmpty()) {     // an id outside the Item Catalog would reach the client as a bag slot
+            s.log("PqQuestReport quest " + q + ": reward items not in the Item Catalog " + unknown + " - skipped");
+            reward.removeAll(unknown);
+        }
+        Inventory inv = pc.inventory();
+        List<byte[]> ents = new ArrayList<>();
+        if (rule.money() != 0) {
+            ents.add(inv.moneyDelta(rule.money()));
+        }
+        for (QuestData.ItemCount ic : reward) {
+            ents.addAll(inv.add(ic.item(), ic.count()).entries());
+        }
+        for (QuestData.Mission m : ms) {
+            if (m.kind() == 2) {
+                ents.addAll(inv.removeItem(m.target(), m.count()));
+            }
+        }
+        long base = rule.expUnits() * Progression.mobs(rule.level(), rule.level());
+        long gained = Progression.XP_RATE * base;
+        Progression.XpResult xr;
+        int used;
+        synchronized (pc) {
+            xr = s.data().progression().addXp(pc.level(), pc.exp(), gained);
+            pc.setProgress(xr.level(), xr.exp());
+            used = pc.usedSkillPoints();
+        }
+        pc.quests().complete(q);
+        boolean up = xr.levelsGained() > 0;
+        s.send("PrQuestReport", StatArchive.questReport(npc, q, xr.exp(), pc.vitality(), gained, base, ents, up ? xr.level() : null, up ? used : null),
+                String.format("gen(quest %d reported: +%d EXP (base %d), money %d, items %s (choice %d)%s)", q, gained, base, rule.money(), reward, choice,
+                        up ? ", LEVEL UP L" + xr.level() : ""));
+        s.mark("QUEST_REPORT");
+        if (up) {
+            s.vitals().levelUpRefill("quest report");
+        }
+        Integer nj = s.data().progression().questJobChange(q);
+        if (nj != null && java.util.Objects.equals(Progression.jobClass(nj), Progression.jobClass(pc.job())) && nj != pc.job()) {
+            int old = pc.job();
+            pc.setJob(nj);
+            byte[] msg = CHANGE_JOB_HEAD.clone();
+            msg[msg.length - 1] = (byte) (int) nj;
+            s.send("PrChangeJobClass", msg, "gen(job change " + old + " -> " + nj + " (quest " + q + "), T1 form)");
+            s.log("[JOB] " + old + " -> " + nj + " (" + Progression.jobClass(nj) + " quest " + q + ")");
+            s.save("job change");
+        }
+    }
+
+    // ---- chat -------------------------------------------------------------------------------------------------------------
+
+    /**
+     * PuChaSay [u32 channel][wstr whisper target][wstr text] -> PdChaSay [speaker id][0][name][0][text] (T1 6/6, channel 0).
+     * T3 2nd capture: channels 0 normal 1 room 2 party 3 guild 4 whisper 5 world - the echo form of the other channels
+     * is UNKNOWN; localhost echoes only the normal channel like the reference.
+     */
+    void say(GameSession s, byte[] body) {
+        PacketReader r = PacketReader.afterHash(body);
+        long channel;
+        String target;
+        String text;
+        try {
+            channel = r.u32();
+            target = r.wstr();
+            text = r.wstr();
+        } catch (RuntimeException e) {
+            s.log("PuChaSay unparsable: " + e.getMessage());
+            return;
+        }
+        if (channel != 0 || !target.isEmpty()) {
+            s.log("PuChaSay channel " + channel + " (target length " + target.length() + "): form not observed on T1 - not answered");
+            return;
+        }
+        s.log("PuChaSay text '" + text + "'");
+        PlayerCharacter pc = s.player();
+        s.send("PdChaSay", GameMessages.chaSay(pc.charId(), pc.name(), text), "gen(chat echo, " + text.length() + " chars)");
+        s.mark("CHAT");
+    }
+}

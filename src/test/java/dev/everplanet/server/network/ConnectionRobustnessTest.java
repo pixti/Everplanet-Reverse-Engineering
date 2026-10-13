@@ -1,8 +1,7 @@
 package dev.everplanet.server.network;
 
-import dev.everplanet.server.ReferenceData;
 import dev.everplanet.server.TestClient;
-import dev.everplanet.server.config.ServerConfig;
+import dev.everplanet.server.TestServers;
 import dev.everplanet.server.protocol.ClassHash;
 import dev.everplanet.server.protocol.Frames;
 import dev.everplanet.server.protocol.PacketReader;
@@ -10,9 +9,11 @@ import dev.everplanet.server.protocol.PacketWriter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.net.SocketException;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -21,16 +22,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** malformed input must never stop the server, and a bad request must not drop an otherwise healthy connection. */
 class ConnectionRobustnessTest {
 
+    @TempDir
+    Path saves;
     private GameServer server;
 
     @BeforeEach
     void start() throws IOException {
-        ReferenceData.require("tools/local_server/fixtures/T1-1.json");
-        ServerConfig.Builder b = ServerConfig.builder();
-        b.port = 0;
-        b.timeoutSeconds = 20;
-        b.referenceRoot = ReferenceData.root();
-        server = GameServer.start(b.build());
+        server = TestServers.start(saves);
     }
 
     @AfterEach
@@ -52,8 +50,11 @@ class ConnectionRobustnessTest {
             assertEquals(0, c.exchange(new byte[0]).size(), "empty body");
             assertEquals(0, c.exchange(new byte[] {1, 2}).size(), "body shorter than a class hash");
             assertEquals(0, c.exchange(new PacketWriter().u32(0x12345678).u32(1).toBytes()).size(), "unknown class");
-            // truncated PuChaMoveZoneAck: the handler fails on the short read, the connection survives
-            assertEquals(0, c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(3).toBytes()).size());
+            // truncated PuChaMoveZoneAck: answered like the reference (zoneKey DIFFERENT, map content sent), connection kept
+            c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(3).toBytes());
+            // requests whose fields are cut short: logged, connection kept
+            assertEquals(0, c.exchange(PacketWriter.message("PuCharUseSkill_Dd").u32(1).toBytes()).size());
+            assertEquals(0, c.exchange(PacketWriter.message("PqShopBuy").u32(1).toBytes()).size());
             // truncated PqWorldMoveIn: token treated as absent, still answered
             assertEquals(1, c.exchange(PacketWriter.message("PqWorldMoveIn").u32(1).toBytes()).size());
         }

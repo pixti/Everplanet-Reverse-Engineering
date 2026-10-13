@@ -1,0 +1,573 @@
+package dev.everplanet.server.game;
+
+import dev.everplanet.server.combat.CombatData;
+import dev.everplanet.server.combat.HitFormula;
+import dev.everplanet.server.config.GameOptions;
+import dev.everplanet.server.monster.LiveMonster;
+import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.world.Collision;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Monster behaviour of the player's zone (Python reference ep_server.Conn monster AI; analysis/world/aggro/README.md).
+ *
+ * <pre>
+ * idle   wait (measured T1 waits) -> PdIntelIdlePathMove to home + a measured T1 offset at walk speed (b21 x 4)
+ * alert  hit or sight -> PdIntelChangeState 4 + PdCombatCondition 1; 1.0 s later (T1 5/5) state 5 + PcIntelMoveApproach
+ * chase  the client homes on the player's LIVE position every frame (K 0x6ffb90 setMoveTo); the server keeps the same
+ *        homing model and re-sends the approach every 1.0 s (T1 2,424 approaches: p50 1.01 s)
+ * attack only after arriving (+0.4 s): PdSkillCast(monster, skill, 0xff) + the player's HP archive with the hit record;
+ *        skills / cooldowns = MonsterTable b31 (basic 2000 ms = T1 gaps 1.9-2.0 s)
+ * leash  player farther than 20 world units -> state 6 + PcIntelMoveTo home at walk speed (T1 3/3)
+ * combat no engaged monster for 3 s -> PdCombatCondition 0
+ * </pre>
+ * Localhost rules (no original data, A/B options): detection 5 world units, only the nearest idle aggressive monster turns
+ * per check and at most 2 sight-aggroed monsters chase at once; monsters 10+ levels below notice only within 1 unit; a
+ * pack (same spawn point) turns together; a closed reactor gate blocks sight.
+ */
+public final class MonsterAi {
+
+    // packet units (world x 4) and seconds
+    private static final double DEFAULT_AGGRO_RANGE = 20.0;
+    private static final double DEFAULT_LEASH = 80.0;
+    private static final double APPROACH_DELAY = 1.0;
+    private static final double COMBAT_OFF_S = 3.0;
+    private static final double CHASE_RANGE = 3.0;
+    private static final double CHASE_RESEND_SEGMENT_S = 1.8;
+    private static final double CHASE_RESEND_HOMING_S = 1.0;
+    private static final double ATTACK_RANGE = 16.0;
+    private static final double ATTACK_FIRST_DELAY = 0.5;
+    private static final double ATTACK_SETTLE = 0.4;
+    private static final double ATTACK_POLL_S = 0.1;
+    private static final double HP_SYNC_S = 0.3;
+    private static final double SIGHT_CHECK_S = 1.0;
+    private static final int DEFAULT_SIGHT_MAX = 2;
+    private static final int DEFAULT_LEVEL_GAP = 10;
+    private static final double DEFAULT_LOW_RANGE = 4.0;
+    private static final double PACK_RANGE = 24.0;
+    private static final double HIT_DIVERGENCE = 24.0;
+    public static final double REMOVE_AFTER_DEATH_S = 2.0;
+    private static final Map<Integer, String> STATE_NAMES = Map.of(2, "idle", 4, "alert", 5, "combat", 6, "return", 8, "dead");
+
+    private final GameSession s;
+    private final double aggroRange;
+    private final double leash;
+    private final int sightMax;
+    private final int levelGap;
+    private final double lowRange;
+    private boolean combatOn;
+    private boolean sightLoopStarted;
+    private Collision collision = Collision.NONE;
+
+    MonsterAi(GameSession s) {
+        this.s = s;
+        GameOptions o = s.options();
+        this.aggroRange = o.aggroRange() != null ? 4 * o.aggroRange() : DEFAULT_AGGRO_RANGE;
+        this.leash = o.leashRange() != null ? 4 * o.leashRange() : DEFAULT_LEASH;
+        this.sightMax = o.aggroMax() != null ? o.aggroMax() : DEFAULT_SIGHT_MAX;
+        this.levelGap = o.aggroLevelGap() != null ? o.aggroLevelGap() : DEFAULT_LEVEL_GAP;
+        this.lowRange = o.aggroLowRange() != null ? 4 * o.aggroLowRange() : DEFAULT_LOW_RANGE;
+    }
+
+    void setCollision(Collision c) {
+        collision = c == null ? Collision.NONE : c;
+    }
+
+    public Collision collision() {
+        return collision;
+    }
+
+    public boolean combatOn() {
+        return combatOn;
+    }
+
+    private boolean enabled() {
+        return s.options().monsterMove();
+    }
+
+    private double now() {
+        return GameSession.now();
+    }
+
+    private static int r(double v) {
+        return (int) Math.rint(v);
+    }
+
+    // ---- idle wander ------------------------------------------------------------------------------------------------
+
+    /** starts wandering for the zone's monsters (measured T1 offsets / waits). */
+    void start(int gen) {
+        WanderModel w = s.services().wander();
+        if (!w.usable()) {
+            s.log("monster AI: no wander model (fixtures/T1-monster-wander.json) - monsters stand");
+            return;
+        }
+        int movers = 0;
+        for (LiveMonster m : s.zoneMonsters().values()) {
+            m.state = LiveMonster.State.IDLE;
+            m.seg = null;
+            if (m.walk != null && !"stand".equals(m.idleType)) {
+                movers++;
+                LiveMonster mon = m;
+                s.after(pick(w.firstMoves()), () -> wanderStep(mon, gen, w));
+            }
+        }
+        s.log(String.format("monster AI: %d/%d monsters wander (walk speed b21 x 4, measured offsets/waits)", movers, s.zoneMonsters().size()));
+    }
+
+    private <T> T pick(List<T> list) {
+        return list.get(s.rng().nextInt(list.size()));
+    }
+
+    private void wanderStep(LiveMonster m, int gen, WanderModel w) {
+        if (!s.atZone(gen)) {
+            return;
+        }
+        if (m.state != LiveMonster.State.IDLE || m.hp <= 0) {
+            s.after(0.5, () -> wanderStep(m, gen, w));
+            return;
+        }
+        double[] p0 = m.settle(now());
+        double[] off = pick(w.offsets());
+        int x1 = r(m.home[0] + off[0]);
+        int y1 = r(m.home[1] + off[1]);
+        List<int[]> legs = collision.monsterLegs(s.curMap(), (int) p0[0], (int) p0[1], x1, y1);
+        walkLegs(m, gen, w, legs, 0);
+    }
+
+    private void walkLegs(LiveMonster m, int gen, WanderModel w, List<int[]> legs, int i) {
+        if (!s.atZone(gen)) {
+            return;
+        }
+        if (i >= legs.size() || m.state != LiveMonster.State.IDLE) {
+            double wait = m.state == LiveMonster.State.IDLE ? pick(w.waits()) : 0.5;
+            s.after(wait, () -> wanderStep(m, gen, w));
+            return;
+        }
+        int[] l = legs.get(i);
+        m.seg = new LiveMonster.Segment(l[0], l[1], l[2], l[3], now(), m.walk);
+        s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], m.walk));
+        double dur = Math.hypot(l[2] - l[0], l[3] - l[1]) / m.walk;
+        s.after(dur, () -> walkLegs(m, gen, w, legs, i + 1));
+    }
+
+    // ---- alert / chase --------------------------------------------------------------------------------------------------
+
+    /** hit or sight: state 4 now, chase after the approach delay. */
+    public void alert(LiveMonster m) {
+        if (m.hp <= 0 || m.engaged()) {
+            return;
+        }
+        m.settle(now());
+        m.state = LiveMonster.State.ALERT;
+        m.alertTime = now();
+        s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 4, s.playerId()), String.format("gen(monster 0x%08X alert state 4)", m.inst));
+        stateLog(m, 4, "alert (hit / sight)");
+        combat(true);
+        int gen = s.zoneGen();
+        s.after(APPROACH_DELAY, () -> {
+            if (s.atZone(gen) && m.state == LiveMonster.State.ALERT && m.hp > 0) {
+                aggro(m, s.playerPos(), true);
+            }
+        });
+    }
+
+    private double chaseResend() {
+        return s.options().homingChase() ? CHASE_RESEND_HOMING_S : CHASE_RESEND_SEGMENT_S;
+    }
+
+    private void aggro(LiveMonster m, double[] ppos, boolean first) {
+        if (m.run == null || ppos == null || m.hp <= 0) {
+            return;
+        }
+        double[] p0 = m.settle(now());
+        int x0 = (int) p0[0];
+        int y0 = (int) p0[1];
+        int x1 = r(ppos[0]);
+        int y1 = r(ppos[1]);
+        if (s.options().chaseCollision()) {
+            List<int[]> legs = collision.monsterLegs(s.curMap(), x0, y0, x1, y1);
+            if (legs.size() != 1 || legs.get(0)[2] != x1 || legs.get(0)[3] != y1) {
+                x1 = legs.isEmpty() ? x0 : legs.get(0)[2];
+                y1 = legs.isEmpty() ? y0 : legs.get(0)[3];
+            }
+        }
+        m.state = LiveMonster.State.CHASE;
+        m.chaseTime = now();
+        if (s.options().homingChase()) {
+            LiveMonster.Homing.Blocker block = s.options().chaseCollision() ? (ax, ay, bx, by) -> {
+                List<int[]> legs = collision.monsterLegs(s.curMap(), r(ax), r(ay), r(bx), r(by));
+                boolean hit = legs.size() != 1 || legs.get(0)[2] != r(bx) || legs.get(0)[3] != r(by);
+                return hit ? (legs.isEmpty() ? new double[] {ax, ay} : new double[] {legs.get(0)[2], legs.get(0)[3]}) : new double[] {bx, by};
+            } : null;
+            m.homing = new LiveMonster.Homing(x0, y0, now(), m.run, CHASE_RANGE, s::playerPos, block);
+        } else {
+            m.seg = new LiveMonster.Segment(x0, y0, x1, y1, now(), m.run);
+        }
+        long pid = s.playerId();
+        if (first) {
+            s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 5, pid), String.format("gen(monster 0x%08X combat state 5)", m.inst));
+            stateLog(m, 5, "chase start");
+            startAttacks(m);
+        }
+        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, m.run, CHASE_RANGE);
+        if (first) {
+            s.send("PcIntelMoveApproach", ap, String.format("gen(chase 0x%08X %d,%d -> %d,%d run %.1f)", m.inst, x0, y0, x1, y1, m.run));
+        } else {
+            s.quiet("PcIntelMoveApproach", ap);
+        }
+    }
+
+    // ---- attacks ------------------------------------------------------------------------------------------------------
+
+    private void startAttacks(LiveMonster m) {
+        if (m.attacking || !s.options().monsterAttack()) {
+            return;
+        }
+        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank());
+        if (prof == null) {
+            s.log(String.format("AI 0x%08X monster %d L%d: no attack profile (MonsterTable b31 / level) - does not attack", m.inst, m.monsterId, m.level));
+            return;
+        }
+        m.attacking = true;
+        CombatData.AttackSkill basic = prof.skills().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).orElseThrow();
+        Map<Long, Double> ready = new HashMap<>();
+        double t0 = now() + ATTACK_FIRST_DELAY;
+        prof.skills().forEach(k -> ready.put(k.skill(), t0));
+        attackLoop(m, prof, basic, ready, new double[] {t0}, s.zoneGen());
+    }
+
+    private void attackLoop(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill basic, Map<Long, Double> ready,
+                            double[] nextAny, int gen) {
+        if (!s.atZone(gen) || m.hp <= 0 || !m.engaged() || s.player().isDead()) {
+            m.attacking = false;
+            return;
+        }
+        s.after(ATTACK_POLL_S, () -> {
+            if (!s.atZone(gen) || m.hp <= 0 || !m.engaged() || s.player().isDead()) {
+                m.attacking = false;
+                return;
+            }
+            double[] pp = s.playerPos();
+            double now = now();
+            if (pp != null) {
+                double[] p = m.position(now);
+                double arrive;
+                if (m.homing != null) {
+                    arrive = m.homing.arriveTime != null ? m.homing.arriveTime : now + 1e9;
+                } else if (m.seg != null) {
+                    arrive = m.seg.arrival();
+                } else {
+                    arrive = 0;
+                }
+                double dist = Math.hypot(pp[0] - p[0], pp[1] - p[1]);
+                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && dist <= ATTACK_RANGE) {
+                    hit(m, prof, basic, ready, nextAny, now, dist);
+                }
+            }
+            attackLoop(m, prof, basic, ready, nextAny, gen);
+        });
+    }
+
+    private void hit(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill basic, Map<Long, Double> ready, double[] nextAny,
+                     double now, double dist) {
+        // special skills (longer cooldown) first when ready, else the basic attack
+        CombatData.AttackSkill sk = prof.skills().stream().sorted(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs).reversed())
+                .filter(k -> k != basic && ready.get(k.skill()) <= now).findFirst().orElse(basic);
+        ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
+        nextAny[0] = now + basic.cooldownMs() / 1000.0;
+        var pc = s.player();
+        HitFormula.Hit h = HitFormula.monsterHit(prof.attack(), sk.mult(), m.level, pc.pdef(), s.rng(), pc.level(), prof.dps(),
+                s.options().originalDamageModel());
+        long pid = s.playerId();
+        s.quiet("PdSkillCast", GameMessages.skillCast(m.inst, sk.skill64(), 0xff, null));
+        int lvl = (int) (sk.skill64() >>> 32);
+        if (h.kind() == StatArchive.HIT_DODGE) {
+            int hp = pc.hp();
+            s.send("PdStatArchive", StatArchive.hitTaken(pid, hp, sk.hitMs(), 0, h.kind(), m.inst, sk.skill(), HitFormula.DODGE_A, null, lvl, -1),
+                    String.format("gen(monster 0x%08X %d dodged, HP %d)", m.inst, sk.skill(), hp));
+            return;
+        }
+        int dmg = h.damage();
+        s.vitals().damage(dmg, String.format("monster 0x%08X %d L%d skill %d dmg %d, server dist %.1f", m.inst, m.monsterId, m.level, sk.skill(), dmg, dist),
+                hp -> StatArchive.hitTaken(pid, hp, sk.hitMs(), -dmg, h.kind(), m.inst, sk.skill(), null, dmg, lvl, -1));
+        // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
+        // sent again after the record's hit time (localhost addition)
+        s.after(sk.hitMs() / 1000.0 + HP_SYNC_S, () -> s.vitals().hpSync("after monster hit"));
+    }
+
+    // ---- leash / return ---------------------------------------------------------------------------------------------------
+
+    /** aggro release: state 6 + PcIntelMoveTo home along the collide-and-slide legs (NOT a respawn). */
+    public void leash(LiveMonster m) {
+        double[] p0 = m.settle(now());
+        int hx = r(m.home[0]);
+        int hy = r(m.home[1]);
+        List<int[]> legs = collision.monsterLegs(s.curMap(), (int) p0[0], (int) p0[1], hx, hy);
+        if (legs.isEmpty()) {
+            legs = List.of(new int[] {(int) p0[0], (int) p0[1], hx, hy});
+        }
+        m.state = LiveMonster.State.RETURN;
+        int[] a = legs.get(0);
+        m.seg = new LiveMonster.Segment(a[0], a[1], a[2], a[3], now(), m.walk == null ? 1 : m.walk);
+        double[] pp = s.playerPos() == null ? new double[2] : s.playerPos();
+        s.log(String.format("AI LEASH 0x%08X (aggro release): server pos (%d,%d) player (%d,%d) dist %.1f > leash %.0f -> return to spawn (%d,%d)",
+                m.inst, (int) p0[0], (int) p0[1], (int) pp[0], (int) pp[1], Math.hypot(pp[0] - p0[0], pp[1] - p0[1]), leash, hx, hy));
+        s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 6, 0), String.format("gen(monster 0x%08X leash state 6)", m.inst));
+        stateLog(m, 6, "aggro release -> return to spawn");
+        double walk = m.walk == null ? 1 : m.walk;
+        s.send("PcIntelMoveTo", GameMessages.moveTo(m.inst, a[0], a[1], a[2], a[3], walk), "gen(return home " + hx + "," + hy + ")");
+        returnLegs(m, legs, 0, s.zoneGen(), walk);
+    }
+
+    private void returnLegs(LiveMonster m, List<int[]> legs, int i, int gen, double walk) {
+        int[] l = legs.get(i);
+        double dur = Math.hypot(l[2] - l[0], l[3] - l[1]) / walk;
+        s.after(dur, () -> {
+            if (!s.atZone(gen) || m.state != LiveMonster.State.RETURN) {
+                return;
+            }
+            if (i + 1 < legs.size()) {
+                int[] n = legs.get(i + 1);
+                m.seg = new LiveMonster.Segment(n[0], n[1], n[2], n[3], now(), walk);
+                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, n[0], n[1], n[2], n[3], walk));
+                returnLegs(m, legs, i + 1, gen, walk);
+            } else {
+                m.settle(now());
+                m.state = LiveMonster.State.IDLE;
+                s.log(String.format("AI 0x%08X return finished at spawn: no state packet sent (client keeps state 6)", m.inst));
+            }
+        });
+    }
+
+    // ---- combat condition ---------------------------------------------------------------------------------------------
+
+    private void combat(boolean on) {
+        if (on && !combatOn) {
+            combatOn = true;
+            s.send("PdCombatCondition", GameMessages.combatCondition(s.playerId(), true), "gen(combat on)");
+            watchCombat(s.zoneGen(), new double[] {-1});
+        }
+    }
+
+    private void watchCombat(int gen, double[] quietSince) {
+        s.after(0.5, () -> {
+            if (!s.atZone(gen) || !combatOn) {
+                combatOn = false;
+                return;
+            }
+            boolean busy = s.zoneMonsters().values().stream().anyMatch(LiveMonster::engaged);
+            double now = now();
+            if (busy) {
+                quietSince[0] = -1;
+            } else if (quietSince[0] < 0) {
+                quietSince[0] = now;
+            } else if (now - quietSince[0] >= COMBAT_OFF_S) {
+                combatOn = false;
+                s.send("PdCombatCondition", GameMessages.combatCondition(s.playerId(), false), "gen(combat off)");
+                return;
+            }
+            watchCombat(gen, quietSince);
+        });
+    }
+
+    /** a new zone ends the combat state without a packet (the reference's watcher just stops). */
+    void zoneChanged() {
+        combatOn = false;
+    }
+
+    // ---- player position --------------------------------------------------------------------------------------------
+
+    /** advance every homing chase to now (before taking a new player position). */
+    void homingTick() {
+        double now = now();
+        s.zoneMonsters().values().stream().filter(m -> m.homing != null).forEach(m -> m.position(now));
+    }
+
+    /** after a position report: leash far chasers, re-send approaches, unprovoked sight. */
+    void positionReport() {
+        if (!enabled()) {
+            return;
+        }
+        double[] pp = s.playerPos();
+        double now = now();
+        for (LiveMonster m : new ArrayList<>(s.zoneMonsters().values())) {
+            if (m.state == LiveMonster.State.CHASE) {
+                double[] p = m.position(now);
+                if (Math.hypot(p[0] - pp[0], p[1] - pp[1]) > leash) {
+                    leash(m);
+                } else if (now - m.chaseTime >= chaseResend()) {
+                    aggro(m, pp, false);
+                }
+            }
+        }
+        sightScan("position report");
+    }
+
+    /** periodic sight check: a standing player sends no positions, monsters must still notice him (K 2026-10-05). */
+    void startSightLoop() {
+        if (sightLoopStarted) {
+            return;
+        }
+        sightLoopStarted = true;
+        s.every(SIGHT_CHECK_S, () -> {
+            if (enabled() && s.playerPos() != null && !s.player().isDead()) {
+                sightScan("periodic check " + SIGHT_CHECK_S + " s");
+            }
+        });
+    }
+
+    private void sightScan(String how) {
+        double[] pp = s.playerPos();
+        if (pp == null || s.player().isDead()) {
+            return;
+        }
+        long busy = s.zoneMonsters().values().stream().filter(m -> m.sightAggro && m.engaged() && m.hp > 0).count();
+        if (busy >= sightMax) {
+            return;
+        }
+        LiveMonster best = null;
+        double bestD = 0;
+        double now = now();
+        int plevel = s.player().level();
+        for (LiveMonster m : s.zoneMonsters().values()) {
+            double range = levelGap != 0 && plevel - m.level >= levelGap ? lowRange : aggroRange;
+            if (m.state == LiveMonster.State.IDLE && m.aggressive && m.hp > 0) {
+                double[] p = m.position(now);
+                double d = Math.hypot(p[0] - pp[0], p[1] - pp[1]);
+                if (d <= range && (best == null || d < bestD) && !collision.sightBlocked(s.curMap(), p[0], p[1], pp[0], pp[1])) {
+                    best = m;
+                    bestD = d;
+                }
+            }
+        }
+        if (best != null) {
+            double[] p = best.position(now);
+            s.log(String.format("AGGRO DETECT monster 0x%08X %d L%d | player L%d (%.2f, %.2f) | monster (%.2f, %.2f) | distance %.2f world "
+                            + "(detection radius %.2f, leash %.2f) | via %s, %d already chasing", best.inst, best.monsterId, best.level, plevel,
+                    pp[0] / 4, pp[1] / 4, p[0] / 4, p[1] / 4, bestD / 4, aggroRange / 4, leash / 4, how, busy));
+            best.sightAggro = true;
+            alert(best);
+            packAlert(best, "pack member noticed the player");
+        }
+    }
+
+    /**
+     * pack aggro: the monsters one map file point spawned are one pack - when one is hit or notices the player, the idle
+     * others within 6 world units turn too (T3 2/2, T1 'group?' 5 cases). Captured-snapshot monsters without a point:
+     * the same monster id. --pack-aggro off disables it.
+     */
+    public void packAlert(LiveMonster m, String why) {
+        if (!s.options().packAggro() || !enabled()) {
+            return;
+        }
+        Object pt = m.spawn != null ? m.spawn.point : null;
+        double[] p0 = m.position(now());
+        for (LiveMonster o : new ArrayList<>(s.zoneMonsters().values())) {
+            if (o == m || o.state != LiveMonster.State.IDLE || o.hp <= 0) {
+                continue;
+            }
+            Object op = o.spawn != null ? o.spawn.point : null;
+            boolean same = pt != null ? op == pt : o.monsterId == m.monsterId;
+            if (!same) {
+                continue;
+            }
+            double[] p = o.position(now());
+            if (Math.hypot(p[0] - p0[0], p[1] - p0[1]) <= PACK_RANGE) {
+                s.log(String.format("AGGRO PACK 0x%08X joins 0x%08X (%s)", o.inst, m.inst, why));
+                alert(o);
+            }
+        }
+    }
+
+    /** the client attacked the monster from far away from where the server has it: log the divergence. */
+    public void hitCheck(LiveMonster m) {
+        double[] pp = s.playerPos();
+        if (pp == null) {
+            return;
+        }
+        double[] p = m.position(now());
+        double d = Math.hypot(pp[0] - p[0], pp[1] - p[1]);
+        if (d > HIT_DIVERGENCE) {
+            s.log(String.format("AI DIVERGENCE 0x%08X hit by the player at (%d,%d) but server pos (%d,%d) dist %.1f",
+                    m.inst, (int) pp[0], (int) pp[1], (int) p[0], (int) p[1], d));
+        }
+    }
+
+    void stateLog(LiveMonster m, int state, String why) {
+        double[] p = m.position(now());
+        double[] pp = s.playerPos() == null ? new double[2] : s.playerPos();
+        s.log(String.format("AI STATE 0x%08X -> %d %s (%s): server pos (%d,%d) player (%d,%d) dist %.1f home dist %.1f leash %.0f hp %d/%d",
+                m.inst, state, STATE_NAMES.getOrDefault(state, "?"), why, (int) p[0], (int) p[1], (int) pp[0], (int) pp[1],
+                Math.hypot(pp[0] - p[0], pp[1] - p[1]), Math.hypot(m.home[0] - p[0], m.home[1] - p[1]), leash, m.hp, m.maxHp));
+    }
+
+    /** a monster's HP went down (client Dd hit or server area hit): reaction, death, respawn. */
+    public void afterHit(LiveMonster m) {
+        s.mark("COMBAT");
+        s.loot().durabilityLoss("durabilityLossChanceAtk", new int[] {16}, "hit dealt");
+        if (m.hp > 0 && enabled()) {
+            hitCheck(m);
+            alert(m);
+            packAlert(m, "pack member hit");
+        }
+        if (m.hp == 0) {
+            m.settle(now());
+            m.state = LiveMonster.State.DEAD;
+            s.send("PdIntelChangeState", GameMessages.intelDead(m.inst), String.format("gen(combat death 0x%08X)", m.inst));
+            stateLog(m, 8, "death");
+            s.mark("MONSTER_DEATH");
+            s.loot().onKill(m);
+            int gen = s.zoneGen();
+            s.after(REMOVE_AFTER_DEATH_S, () -> {
+                if (s.atZone(gen)) {
+                    s.send("PcZoRemove", GameMessages.zoRemove(m.inst), String.format("gen(combat remove 0x%08X)", m.inst));
+                }
+            });
+            if (m.regenMs != null) {
+                s.after(m.regenMs / 1000.0, () -> respawn(m, gen));
+            } else {
+                s.log(String.format("monster 0x%08X: regen time UNKNOWN (no instance rule for this map) - no respawn", m.inst));
+            }
+        }
+    }
+
+    private void respawn(LiveMonster m, int gen) {
+        if (!s.atZone(gen) || s.zoneMonsters().get(m.inst) != m) {
+            return;
+        }
+        if (m.spawn != null && s.options().monsterRanks() && m.spawn.source.startsWith("world")) {
+            int rank = dev.everplanet.server.world.SpawnRoller.rollRank(m.spawn.point, s.rng());
+            m.spawn.reroll(rank, s.data().combat().monsterMaxHp(m.monsterId, m.level, rank));
+            Integer mx = m.spawn.maxHp();
+            if (mx != null) {
+                m.maxHp = mx;
+            }
+        }
+        m.hp = m.maxHp;
+        m.pos = m.appearPos.clone();
+        m.seg = null;
+        m.homing = null;
+        m.state = LiveMonster.State.IDLE;
+        m.sightAggro = false;
+        byte[] app = m.spawn != null ? m.spawn.appear() : dev.everplanet.server.world.WorldMessages.monsterAppear(m.inst, m.monsterId, m.level, m.maxHp,
+                (int) m.appearPos[0], (int) m.appearPos[1], 0);
+        s.send("PcMonsterAppear", app, String.format("world(RESPAWN after death 0x%08X after %d ms at its spawn position, full HP)", m.inst, m.regenMs));
+        s.mark("MONSTER_RESPAWN");
+    }
+
+    /** reactor PiMonsterAwake: monsters of an id within a radius around a point turn on the player. */
+    public void awake(long monsterId, double x, double y, double radius) {
+        for (LiveMonster m : new ArrayList<>(s.zoneMonsters().values())) {
+            if (m.monsterId == monsterId && m.hp > 0 && Math.hypot(m.pos[0] - x, m.pos[1] - y) <= radius) {
+                alert(m);
+            }
+        }
+    }
+}

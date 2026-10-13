@@ -1,5 +1,6 @@
 package dev.everplanet.server.network;
 
+import dev.everplanet.server.game.GameSession;
 import dev.everplanet.server.protocol.ClassHash;
 import dev.everplanet.server.protocol.Frames;
 import dev.everplanet.server.protocol.LoginMessages;
@@ -13,26 +14,29 @@ import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.HexFormat;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * One client TCP connection: reads frames, dispatches requests, sends answers.
+ * One client TCP connection.
  *
- * <p>Threading: {@link #run()} is the connection's own (virtual) thread and the only reader. Sending is
- * guarded by a lock because later features (monster AI, timers) send from other threads too, and two
- * interleaved {@code write} calls would corrupt the frame stream. {@link ReentrantLock} rather than
- * {@code synchronized}: on Java 21 a virtual thread blocked inside {@code synchronized} pins its carrier thread.
+ * <p>Threading - an actor per connection: the reader thread only reads frames and queues them; every request and every
+ * timer of the connection (monster AI, buffs, respawns) runs on ONE single-threaded scheduler. Game state of the
+ * connection is therefore only touched by one thread at a time and needs no locks. Sending is still guarded by a lock
+ * because the reader thread sends PcFirstMessage before the scheduler takes over.
  *
- * <p>Error policy (same as the Python reference):
- * <ul>
- *   <li>a malformed or unexpected request is logged and the connection is kept;</li>
- *   <li>socket errors, a timeout or an impossible frame length end the connection.</li>
- * </ul>
+ * <p>Error policy (same as the Python reference): a malformed or unexpected request is logged and the connection is
+ * kept; socket errors, a timeout or an impossible frame length end the connection.
  */
 public final class ClientConnection implements Runnable {
 
@@ -44,12 +48,14 @@ public final class ClientConnection implements Runnable {
     private final MessageNames names;
     private final int id;
     private final ReentrantLock sendLock = new ReentrantLock();
+    private final ScheduledExecutorService executor;
+    private final GameSession game;
     private OutputStream out;
+    private volatile boolean closed;
 
-    // read and written only by the connection thread
+    // read and written only on the connection's scheduler thread
     private ConnectionRole role;
     private int syncTicks;
-    private byte[] lastMoveZone;
 
     public ClientConnection(Socket socket, ServerContext context, MessageDispatcher dispatcher, MessageNames names) {
         this.socket = socket;
@@ -57,42 +63,73 @@ public final class ClientConnection implements Runnable {
         this.dispatcher = dispatcher;
         this.names = names;
         this.id = context.newConnectionId();
+        this.executor = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("conn-" + id + "-game").factory());
+        this.game = new GameSession(this, context);
     }
 
     @Override
     public void run() {
         LOG.info(() -> String.format("c%d CONNECT from %s", id, socket.getRemoteSocketAddress()));
-        // try-with-resources closes the socket on every exit path (normal end, exception, server shutdown)
         try (Socket s = socket) {
             s.setSoTimeout(context.config().timeoutSeconds() * 1000);
             s.setTcpNoDelay(true);
             InputStream in = new BufferedInputStream(s.getInputStream());
             out = new BufferedOutputStream(s.getOutputStream());
             send("PcFirstMessage", LoginMessages.pcFirstMessage(context.config().country()), "gen");
-            while (true) {
+            while (!closed) {
                 byte[] body = Frames.read(in);
                 if (body == null) {
                     LOG.info(() -> String.format("c%d CLIENT closed connection (role=%s)", id, role));
                     return;
                 }
-                handle(body);
+                execute(() -> handle(body));
             }
         } catch (SocketTimeoutException e) {
-            LOG.info(() -> String.format("c%d TIMEOUT (%d s without client traffic) role=%s", id,
-                    context.config().timeoutSeconds(), role));
+            LOG.info(() -> String.format("c%d TIMEOUT (%d s without client traffic) role=%s", id, context.config().timeoutSeconds(), role));
         } catch (IOException e) {
-            LOG.info(() -> String.format("c%d socket %s: %s (role=%s)", id, e.getClass().getSimpleName(), e.getMessage(), role));
+            if (!closed) {
+                LOG.info(() -> String.format("c%d socket %s: %s (role=%s)", id, e.getClass().getSimpleName(), e.getMessage(), role));
+            }
+        } finally {
+            shutdown();
         }
     }
 
-    private void handle(byte[] body) throws IOException {
+    /** ends the connection: the queued work still runs, then the session is closed (saved) on the scheduler. */
+    private void shutdown() {
+        boolean wasOpen = !closed;
+        closed = true;
+        if (wasOpen) {
+            try {
+                executor.execute(() -> {
+                    try {
+                        game.closed(role);
+                    } catch (RuntimeException e) {
+                        LOG.log(Level.WARNING, "c" + id + " close", e);
+                    }
+                });
+            } catch (RejectedExecutionException ignored) {
+                // already shut down
+            }
+        }
+        executor.shutdown();
+        try {
+            socket.close();
+        } catch (IOException e) {
+            LOG.log(Level.FINE, "close", e);
+        }
+    }
+
+    private void handle(byte[] body) {
         if (body.length < 4) {
             LOG.info(() -> String.format("c%d C->S <short %d B> %s", id, body.length, HexFormat.ofDelimiter(" ").formatHex(body)));
             return;
         }
         int hash = ClassHash.ofBody(body);
         String name = names.nameOf(hash);
-        LOG.info(() -> String.format("c%d C->S %-20s %5d B           role=%s", id, name, body.length, role));
+        if (!name.equals("PuChaPosNotify") && !name.equals("PuLeaveLog_Position")) {
+            LOG.info(() -> String.format("c%d C->S %-20s %5d B           role=%s", id, name, body.length, role));
+        }
         if (name.equals("PqSyncTick")) {
             syncTicks++;
         } else if (!name.equals("PqSyncDateTime") && role == null) {
@@ -112,14 +149,68 @@ public final class ClientConnection implements Runnable {
         }
         try {
             h.handle(this, body);
-        } catch (PacketFormatException | IllegalArgumentException | IllegalStateException e) {
+        } catch (IOException | UncheckedIOException e) {
+            LOG.info(() -> String.format("c%d send failed in %s: %s", id, name, e.getMessage()));
+            close();
+        } catch (PacketFormatException | IllegalArgumentException | IllegalStateException | IndexOutOfBoundsException
+                 | NullPointerException | ClassCastException e) {
             // one bad request must not drop the client's connection
             LOG.log(Level.WARNING, String.format("c%d ERROR in %s handler (connection kept)", id, name), e);
         }
     }
 
+    /** runs a task on the connection's scheduler (requests and timers are never concurrent). */
+    public void execute(Runnable task) {
+        try {
+            executor.execute(task);
+        } catch (RejectedExecutionException e) {
+            LOG.log(Level.FINE, "c" + id + " task after close", e);
+        }
+    }
+
+    /** runs a task later on the connection's scheduler; errors are logged, a failed send closes the connection. */
+    public ScheduledFuture<?> schedule(double seconds, Runnable task) {
+        try {
+            return executor.schedule(() -> guard(task), Math.max(0, (long) (seconds * 1000)), TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            return null;
+        }
+    }
+
+    /** a periodic task (first run after {@code seconds}). */
+    public ScheduledFuture<?> every(double seconds, Runnable task) {
+        try {
+            long ms = Math.max(1, (long) (seconds * 1000));
+            return executor.scheduleWithFixedDelay(() -> guard(task), ms, ms, TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException e) {
+            return null;
+        }
+    }
+
+    private void guard(Runnable task) {
+        if (closed) {
+            return;
+        }
+        try {
+            task.run();
+        } catch (UncheckedIOException e) {
+            close();
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "c" + id + " timer task failed", e);
+        }
+    }
+
     /** frames and sends one message body; safe to call from any thread. */
     public void send(String className, byte[] body, String source) throws IOException {
+        sendQuiet(className, body);
+        LOG.info(() -> String.format("c%d S->C %-20s %5d B  %-8s role=%s", id, className, body.length, source, role));
+    }
+
+    /** send without a log line (high-volume monster moves). */
+    public void sendQuiet(String className, byte[] body) throws IOException {
+        if (closed && out == null) {
+            throw new IOException("connection closed");
+        }
         sendLock.lock();
         try {
             out.write(Frames.encode(body));
@@ -127,16 +218,20 @@ public final class ClientConnection implements Runnable {
         } finally {
             sendLock.unlock();
         }
-        LOG.info(() -> String.format("c%d S->C %-20s %5d B  %-8s role=%s", id, className, body.length, source, role));
     }
 
-    /** closes the socket; the connection thread then ends with a socket error. */
+    /** closes the socket; the reader then ends and the session is closed. */
     public void close() {
+        closed = true;
         try {
             socket.close();
         } catch (IOException e) {
             LOG.log(Level.FINE, "close", e);
         }
+    }
+
+    public boolean isClosed() {
+        return closed;
     }
 
     public int id() {
@@ -151,11 +246,7 @@ public final class ClientConnection implements Runnable {
         return context;
     }
 
-    public byte[] lastMoveZone() {
-        return lastMoveZone;
-    }
-
-    public void setLastMoveZone(byte[] moveZone) {
-        this.lastMoveZone = moveZone;
+    public GameSession game() {
+        return game;
     }
 }

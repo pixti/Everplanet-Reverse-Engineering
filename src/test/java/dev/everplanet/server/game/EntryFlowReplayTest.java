@@ -1,8 +1,9 @@
-package dev.everplanet.server.flow;
+package dev.everplanet.server.game;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.ReferenceData;
 import dev.everplanet.server.TestClient;
-import dev.everplanet.server.config.ServerConfig;
+import dev.everplanet.server.TestServers;
 import dev.everplanet.server.fixture.CaptureFixture;
 import dev.everplanet.server.network.GameServer;
 import dev.everplanet.server.protocol.ClassHash;
@@ -13,23 +14,27 @@ import dev.everplanet.server.session.Milestone;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Loopback replay of the real T1 client (Java port of the Python ep_selftest part 3, entry part): the
- * captured T1-1 client requests are sent to this server in capture order, replacing only the hand-over
- * tokens with the ones this server issued, and every answer is compared with what the Python reference
- * sends - the original T1-1 bytes for replayed answers, the Python builders for generated ones.
- *
- * <p>Limits: this shows the server answers the captured client consistently; it does not run the real
- * client (that is the manual Korean-client test, see WORK.md).
+ * Loopback replay of the real T1 client (Java port of the Python ep_selftest part 3): the captured T1-1 client
+ * requests are sent in capture order, replacing only the hand-over tokens, and every answer is compared with the Python
+ * reference - original T1-1 bytes for replayed answers, golden values of the Python builders for generated ones
+ * (character list / select of the template character, the map 257 entry batch).
  */
 class EntryFlowReplayTest {
 
@@ -39,17 +44,20 @@ class EntryFlowReplayTest {
     private static final int GAME = 4;
     private static final int GAME_RETURN = 5;
 
+    @TempDir
+    Path saves;
     private CaptureFixture fx;
     private GameServer server;
+    private JsonNode character;
+    private JsonNode world;
+    private final Map<TestClient, List<byte[]>> received = new HashMap<>();
 
     @BeforeEach
     void start() throws IOException {
         fx = CaptureFixture.load(ReferenceData.require("tools/local_server/fixtures/T1-1.json"));
-        ServerConfig.Builder b = ServerConfig.builder();
-        b.port = 0;
-        b.timeoutSeconds = 20;
-        b.referenceRoot = ReferenceData.root();
-        server = GameServer.start(b.build());
+        character = ReferenceData.goldenFile("python-character.json");
+        world = ReferenceData.goldenFile("python-world.json");
+        server = TestServers.start(saves);
     }
 
     @AfterEach
@@ -67,16 +75,15 @@ class EntryFlowReplayTest {
             tokenA = Arrays.copyOfRange(ws, 8 + 8 + 5, 8 + 8 + 5 + 32);
         }
         byte[] moveServer;
-        try (TestClient world = connect()) {
-            replay(world, WORLD_SELECT, List.of(), packet -> substitute(packet, "PqWorldMoveIn", 13, tokenA));
-            moveServer = last(world, "PdChaMoveServer");
+        try (TestClient w = connect()) {
+            replay(w, WORLD_SELECT, List.of(), p -> substitute(p, "PqWorldMoveIn", 13, tokenA));
+            moveServer = last(w, "PdChaMoveServer");
             assertWorldAddress(moveServer, 4);
         }
         byte[] tokenB = Arrays.copyOfRange(moveServer, 4 + 8 + 5, 4 + 8 + 5 + 32);
         byte[] reselectToken;
         try (TestClient game = connect()) {
-            // first game-server entry, up to the two requests the client sends after PuChaMoveZoneAck
-            replay(game, GAME, List.of("PqEsaleQueryMySales"), packet -> substitute(packet, "PuChaEnterServer", 9, tokenB));
+            replay(game, GAME, List.of("PqEsaleQueryMySales"), p -> substitute(p, "PuChaEnterServer", 9, tokenB));
             byte[] mz = last(game, "PdChaMoveZone");
             byte[] captured = fx.s2c(GAME, "PdChaMoveZone", 0);
             assertEquals(257, MoveZone.mapId(mz));
@@ -86,10 +93,10 @@ class EntryFlowReplayTest {
 
             // return to character select on the game connection (T1-1 c5 request), then select again
             expect(game.exchange(fx.c2s(GAME_RETURN, "PqChaOut", 0)), fx.s2c(GAME, "PrChaOut", 0));
-            expect(game.exchange(fx.c2s(GAME_RETURN, "PqChaList", 0)), fx.s2c(WORLD_SELECT, "PrChaList", 0));
+            expect(game.exchange(fx.c2s(GAME_RETURN, "PqChaList", 0)), hex(character.path("prChaList_template").asText()));
             List<byte[]> sel = game.exchange(fx.c2s(WORLD_SELECT, "PqChaSelect", 0));
             assertEquals(2, sel.size());
-            assertArrayEquals(fx.s2c(WORLD_SELECT, "PrChaSelect", 0), sel.get(0));
+            assertArrayEquals(hex(character.path("prChaSelect_template_bag24").asText()), sel.get(0));
             reselectToken = Arrays.copyOfRange(sel.get(1), 4 + 8 + 5, 4 + 8 + 5 + 32);
         }
         try (TestClient again = connect()) {
@@ -98,12 +105,47 @@ class EntryFlowReplayTest {
             List<byte[]> mz = again.exchange(enter);
             assertEquals(1, mz.size());
             assertEquals(MoveZone.field2(mz.get(0)), server.context().clock().zoneTick(257), "same zone, same tick");
-            assertEquals(0, again.exchange(fx.c2s(GAME, "PuChaMoveZoneAck", 0)).size());
+            assertEntryBatch(again.exchange(fx.c2s(GAME, "PuChaMoveZoneAck", 0)), true);     // revive uses: once per game connection
         }
-        assertEquals(List.of(Milestone.values()), server.context().reached());
+        List<String> flow = new ArrayList<>();
+        for (Milestone m : Milestone.values()) {
+            flow.add(m.name());
+        }
+        assertEquals(flow, server.context().reached().stream().filter(flow::contains).toList());
     }
 
-    // ---- helpers -------------------------------------------------------------------------------------
+    /**
+     * the map 257 entry batch: the Python reference's packets in order (reactor clock field excluded, monsters rolled
+     * for empty slots compared by class), then the login-only revive-uses PdChangeLevel.
+     */
+    private void assertEntryBatch(List<byte[]> got, boolean firstEntry) {
+        JsonNode want = world.path("maps").path("257").path("entryBatch");
+        int extra = firstEntry ? 1 : 0;
+        assertEquals(want.size() + extra, got.size(), "entry batch of map 257");
+        for (int i = 0; i < want.size(); i++) {
+            JsonNode w = want.get(i);
+            assertEquals(ClassHash.of(w.get(0).asText()), ClassHash.ofBody(got.get(i)), "entry #" + i + " class");
+            if (!w.get(1).isNull()) {
+                byte[] exp = hex(w.get(1).asText());
+                byte[] act = got.get(i).clone();
+                if (w.get(0).asText().equals("PdReactorAppear")) {
+                    System.arraycopy(exp, 56, act, 56, 4);                  // clock = the sending server's tick
+                }
+                assertArrayEquals(exp, act, "entry #" + i + " " + w.get(0).asText());
+            }
+        }
+        if (firstEntry) {
+            byte[] uses = got.get(got.size() - 1);
+            assertEquals(ClassHash.of("PdChangeLevel"), ClassHash.ofBody(uses));
+            assertEquals(5, uses[uses.length - 1], "revive-nearby uses 5");
+        }
+    }
+
+    // ---- helpers -------------------------------------------------------------------------------------------------------
+
+    private static byte[] hex(String h) {
+        return HexFormat.of().parseHex(h);
+    }
 
     private TestClient connect() throws IOException {
         TestClient c = new TestClient(server.port());
@@ -111,16 +153,8 @@ class EntryFlowReplayTest {
         return c;
     }
 
-    /** answers received for the current connection, kept by {@link #replay} for {@link #last}. */
-    private final java.util.Map<TestClient, List<byte[]>> received = new java.util.HashMap<>();
-
-    /**
-     * replays the C2S packets of a captured connection (all of them, or up to the class in {@code stopAfter})
-     * and checks each answer against the expected T1-1 / Python reference bytes.
-     */
-    private void replay(TestClient c, int conn, List<String> stopAfter, java.util.function.UnaryOperator<CaptureFixture.Packet> edit)
-            throws IOException {
-        List<byte[]> all = new java.util.ArrayList<>();
+    private void replay(TestClient c, int conn, List<String> stopAfter, UnaryOperator<CaptureFixture.Packet> edit) throws IOException {
+        List<byte[]> all = new ArrayList<>();
         int pin2Checks = 0;
         for (CaptureFixture.Packet p : fx.c2sSequence(conn)) {
             CaptureFixture.Packet req = edit == null ? p : edit.apply(p);
@@ -138,7 +172,7 @@ class EntryFlowReplayTest {
                 case "PqWorldSelect" -> assertEquals(53, single(got, "PrWorldSelect").length);
                 case "PqWorldMoveIn" -> expect(got, fx.s2c(WORLD_SELECT, "PrWorldMoveIn", 0));
                 case "PqAuthLogin" -> expect(got, fx.s2c(WORLD_SELECT, "PrAuthLogin", 0), fx.s2c(WORLD_SELECT, "PrUserPin2Check", 0));
-                case "PqChaList" -> expect(got, fx.s2c(WORLD_SELECT, "PrChaList", 0));
+                case "PqChaList" -> expect(got, hex(character.path("prChaList_template").asText()));
                 case "PqUserPin2Check" -> {
                     expect(got, fx.s2c(WORLD_SELECT, "PrUserPin2Check", 1));
                     pin2Checks++;
@@ -146,13 +180,14 @@ class EntryFlowReplayTest {
                 case "PqUserPin2Register" -> expect(got, fx.s2c(WORLD_FIRST, "PrUserPin2Register", 0));
                 case "PqChaSelect" -> {
                     assertEquals(2, got.size());
-                    assertArrayEquals(fx.s2c(WORLD_SELECT, "PrChaSelect", 0), got.get(0));
+                    assertArrayEquals(hex(character.path("prChaSelect_template_bag24").asText()), got.get(0));
                     assertEquals(49, got.get(1).length);
                 }
                 case "PuChaEnterServer" -> assertEquals(62, single(got, "PdChaMoveZone").length);
+                case "PuChaMoveZoneAck" -> assertEntryBatch(got, true);
                 case "PqAchvInit" -> expect(got, fx.s2c(GAME, "PrAchvInit", 0));
                 case "PqEsaleQueryMySales" -> expect(got, fx.s2c(GAME, "PrEsaleQueryMySales", 0));
-                // PqEsaleSearch, PuNpcMapPosNotify, PuChaMoveZoneAck: no answer (T1-1 / Python reference)
+                // PqEsaleSearch, PuNpcMapPosNotify: no answer (T1-1 / Python reference)
                 default -> assertEquals(0, got.size(), req.className() + " must not be answered");
             }
             if (stopAfter.contains(req.className())) {
@@ -188,7 +223,6 @@ class EntryFlowReplayTest {
         }
     }
 
-    /** the advertised address must be this server: 127.0.0.1 and the bound port. */
     private void assertWorldAddress(byte[] msg, int at) {
         PacketReader r = new PacketReader(msg, at);
         assertArrayEquals(new byte[] {127, 0, 0, 1}, r.bytes(4));
@@ -206,7 +240,7 @@ class EntryFlowReplayTest {
 
     private static List<Integer> differingOffsets(byte[] a, byte[] b) {
         assertEquals(a.length, b.length);
-        List<Integer> out = new java.util.ArrayList<>();
+        List<Integer> out = new ArrayList<>();
         for (int i = 0; i < a.length; i++) {
             if (a[i] != b[i]) {
                 out.add(i);

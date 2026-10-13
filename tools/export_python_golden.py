@@ -70,6 +70,7 @@ for cls in range(1, 10):
 CS.set_bag_size(24)
 INV.BAG_SIZE = CS.BAG
 template24 = CS.serialize_chaselect(CS.template()['segments'], CS.chaselect_state(CS.default_state())).hex()
+template_list = ACC.pr_cha_list([ACC.list_entry(CS.default_state(), 0)]).hex()
 
 items = sorted({int(h[2:10][6:8] + h[2:10][4:6] + h[2:10][2:4] + h[2:10][0:2], 16)
                 for s in saves.values() for h in s['records'].values() if h[:2] in ('01', '03', '05', '07', '0f')})
@@ -88,6 +89,7 @@ write('python-character.json', {
     'source': 'python reference: char_store.py, account_store.py, inventory.py, progression.py',
     'prChaSelect_bag48': chaselect,
     'prChaSelect_template_bag24': template24,
+    'prChaList_template': template_list,
     'prChaList': ACC.pr_cha_list(entries).hex(),
     'encodedIds': {str(i): ACC.enc_u32(i).hex() for i in (0, 1, 899, 900, 901, 0x12345678, 0xffffffff)},
     'created': created,

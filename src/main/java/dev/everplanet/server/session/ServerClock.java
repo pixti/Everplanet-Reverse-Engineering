@@ -39,4 +39,9 @@ public final class ServerClock {
     public long zoneTick(long mapId) {
         return zoneTicks.computeIfAbsent(mapId, m -> tickMs());
     }
+
+    /** a fresh instance of a map (instance dungeon re-entry) gets a new creation tick. */
+    public void resetZone(long mapId) {
+        zoneTicks.remove(mapId);
+    }
 }

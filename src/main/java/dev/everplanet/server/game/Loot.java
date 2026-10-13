@@ -1,0 +1,235 @@
+package dev.everplanet.server.game;
+
+import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.character.Progression;
+import dev.everplanet.server.character.QuestLog;
+import dev.everplanet.server.combat.CombatData;
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.monster.LiveMonster;
+import dev.everplanet.server.monster.MonsterCatalog;
+import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.quest.QuestData;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Kill rewards, ground items and item missions (Python reference ep_server.Conn: _on_kill, _ground_timers, on_PqItemGet,
+ * _item_missions, _mission_full, _durability_loss).
+ *
+ * <pre>
+ * kill order (as captured): PdIntelChangeState(dead), PdItemSpawn(s), PdQuestUpdateMission, PdChangeLevel
+ * drops    Monster Catalog normal drops (rate /2^20) + quest drops while the quest needs the item
+ * money    LevelDb ev x 0.4 with chance 0.7; veteran / chief always drop, x moneyModRate (2 / 4)
+ * EXP      2 x mobs(monster L, player L) x xpModRate of the rank
+ * ground   owner -> anyone after 120 s (T1 111-156 s, 13/13), removed after 180 s (T1 180.1-180.9 s, 17/17)
+ * pickup   PqItemGet [inst] -> PcZoRemove, PdStatArchive (entry), PrItemGet (T1-1 x13)
+ * </pre>
+ */
+public final class Loot {
+
+    public static final int[] DUR_ARMOR_SLOTS = {7, 8, 9, 10, 11, 12, 17};
+    private static final double GROUND_OWNER_S = 120.0;
+    private static final double GROUND_LIFE_S = 180.0;
+
+    private final GameSession s;
+
+    Loot(GameSession s) {
+        this.s = s;
+    }
+
+    private PlayerCharacter pc() {
+        return s.player();
+    }
+
+    public void onKill(LiveMonster m) {
+        PlayerCharacter c = pc();
+        long pid = s.playerId();
+        int lvl = m.level <= 0 ? 1 : m.level;
+        int x = (int) m.pos[0];
+        int y = (int) m.pos[1];
+        if (s.options().drops()) {
+            MonsterCatalog cat = s.data().monsters();
+            List<Long> items = new ArrayList<>();
+            for (MonsterCatalog.Drop d : cat.drops(m.monsterId)) {
+                if (s.rng().nextDouble() < d.rate()) {
+                    items.add(d.item());
+                }
+            }
+            for (MonsterCatalog.QuestDrop q : cat.questDrops(m.monsterId)) {
+                if (c.quests().isActive(q.quest()) && !missionFull(q.quest(), q.item()) && s.rng().nextDouble() < q.rate()) {
+                    items.add(q.item());
+                }
+            }
+            for (long it : items) {
+                long inst = s.ctx().newItemInstance();
+                s.ground().put(inst, new GameSession.GroundItem(it, 1, 0));
+                s.send("PdItemSpawn", GameMessages.itemSpawn(inst, it, 0, pid, x, y, 293), String.format("gen(drop %d at %d,%d from 0x%08X)", it, x, y, m.inst));
+                groundTimers(inst);
+            }
+            int rank = m.rank();
+            CombatData combat = s.data().combat();
+            Progression pg = s.data().progression();
+            long money = CombatData.isSpecialRank(rank) ? pg.moneyAmount(lvl) : pg.moneyDrop(lvl, s.rng());
+            money = (long) (money * combat.rankMod("money", rank));
+            if (money > 0) {
+                long inst = s.ctx().newItemInstance();
+                s.ground().put(inst, new GameSession.GroundItem(0, 0, money));
+                s.send("PdItemSpawn", GameMessages.itemSpawn(inst, 0, money, pid, x, y, 293), "gen(drop money " + money + ", monster L" + lvl + ")");
+                groundTimers(inst);
+            }
+        }
+        QuestLog ql = c.quests();
+        QuestData qd = s.services().quests();
+        for (long q : ql.activeIds()) {
+            List<QuestData.Mission> ms = qd.missions(q);
+            for (int i = 0; i < ms.size(); i++) {
+                QuestData.Mission mi = ms.get(i);
+                // kind 0 = kill this monster; kind 1 = kill any monster inside map <target> (T1 quest 3556, 2026-10-04)
+                boolean hit = (mi.kind() == 0 && mi.target() == m.monsterId) || (mi.kind() == 1 && s.curMap() != null && mi.target() == s.curMap());
+                int cnt = ql.count(q, i);
+                if (hit && cnt >= 0 && cnt < mi.count()) {
+                    ql.setCount(q, i, cnt + 1);
+                    s.send("PdQuestUpdateMission", GameMessages.questUpdateMission(q, i, cnt, cnt + 1),
+                            String.format("gen(quest %d %s mission %d/%d)", q, mi.kind() == 0 ? "kill" : "map-kill", cnt + 1, mi.count()));
+                }
+            }
+        }
+        s.dungeons().onKill(m.monsterId);
+        if (!s.options().killExp()) {
+            s.log(String.format("monster 0x%08X (%d) dead (EXP off)", m.inst, m.monsterId));
+            return;
+        }
+        long[] xp = Progression.mobXp(lvl, c.level());
+        double xm = s.data().combat().rankMod("xp", m.rank());
+        long gained = (long) (xp[0] * xm);
+        long base = (long) (xp[1] * xm);
+        Progression.XpResult r;
+        int sp;
+        synchronized (c) {
+            r = s.data().progression().addXp(c.level(), c.exp(), gained);
+            c.setProgress(r.level(), r.exp());
+            sp = c.usedSkillPoints();
+        }
+        if (r.levelsGained() > 0) {
+            s.send("PdChangeLevel", StatArchive.changeLevel(r.exp(), c.vitality(), gained, base, r.level(), sp),
+                    String.format("gen(kill EXP +%d (base %d, monster L%d) -> LEVEL UP L%d, exp %d/%s, SP %d)", gained, base, lvl, r.level(), r.exp(),
+                            s.data().progression().needXp(r.level()), sp));
+            s.mark("LEVEL_UP");
+            s.vitals().levelUpRefill("kill");
+        } else {
+            s.send("PdChangeLevel", StatArchive.changeLevel(r.exp(), c.vitality(), gained, base, null, null),
+                    String.format("gen(kill EXP +%d (base %d, monster L%d vs L%d) -> %d/%s)", gained, base, lvl, r.level(), r.exp(),
+                            s.data().progression().needXp(r.level())));
+        }
+    }
+
+    /**
+     * true when the quest's item mission for {@code item} already has enough IN THE BAGS (ground items do not count:
+     * T1-1 quest 21 kept dropping until 3 were in the bag).
+     */
+    public boolean missionFull(long quest, long item) {
+        int need = 0;
+        for (QuestData.Mission m : s.services().quests().missions(quest)) {
+            if (m.kind() == 2 && m.target() == item) {
+                need = Math.max(need, m.count());
+            }
+        }
+        return need > 0 && pc().inventory().countOf(item) >= need;
+    }
+
+    /** item missions follow the bag count of the item. */
+    public void itemMissions(long item) {
+        QuestLog ql = pc().quests();
+        for (long q : ql.activeIds()) {
+            List<QuestData.Mission> ms = s.services().quests().missions(q);
+            for (int i = 0; i < ms.size(); i++) {
+                QuestData.Mission mi = ms.get(i);
+                int cnt = ql.count(q, i);
+                if (mi.kind() == 2 && mi.target() == item && cnt >= 0) {
+                    int now = Math.min(mi.count(), pc().inventory().countOf(item));
+                    if (now != cnt) {
+                        s.send("PdQuestUpdateMission", GameMessages.questUpdateMission(q, i, cnt, now),
+                                String.format("gen(quest %d item mission %d/%d)", q, now, mi.count()));
+                        ql.setCount(q, i, now);
+                    }
+                }
+            }
+        }
+    }
+
+    /** a ground item becomes free for anyone after 120 s and disappears after 180 s. */
+    public void groundTimers(long inst) {
+        int gen = s.zoneGen();
+        s.after(GROUND_OWNER_S, () -> {
+            if (s.atZone(gen) && s.ground().containsKey(inst)) {
+                s.send("PdItemOwnershipChange", GameMessages.itemOwnershipChange(inst), String.format("gen(ground 0x%08X: anyone may pick it up)", inst));
+            }
+        });
+        s.after(GROUND_LIFE_S, () -> {
+            if (s.atZone(gen) && s.ground().remove(inst) != null) {
+                s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(ground 0x%08X expired after %.0f s)", inst, GROUND_LIFE_S));
+            }
+        });
+    }
+
+    /** a dropped item / money on the ground at a position (reactor / breakable drops). */
+    public void drop(long item, long money, int x, int y, long t) {
+        long inst = s.ctx().newItemInstance();
+        s.ground().put(inst, new GameSession.GroundItem(item, item != 0 ? 1 : 0, money));
+        s.send("PdItemSpawn", GameMessages.itemSpawn(inst, item, money, s.playerId(), x, y, t), "gen(" + (item != 0 ? "drop " + item : "money " + money) + ")");
+        groundTimers(inst);
+    }
+
+    /** PqItemGet [u32 inst]. */
+    public void pickUp(long inst) {
+        GameSession.GroundItem g = s.ground().remove(inst);
+        if (g == null) {
+            s.log(String.format("PqItemGet 0x%08X: no such item on the ground - not answered", inst));
+            return;
+        }
+        long pid = s.playerId();
+        Inventory inv = pc().inventory();
+        if (g.money() != 0) {
+            s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(pickup 0x%08X)", inst));
+            s.send("PdStatArchive", StatArchive.inventory(pid, List.of(inv.moneyDelta(g.money()))), "gen(money +" + g.money() + ")");
+            s.send("PrItemGet", GameMessages.prItemGet(pid, 0, g.money()), "gen(pickup money " + g.money() + ")");
+        } else {
+            Inventory.AddResult r = inv.add(g.item(), g.count());
+            if (r.added() == 0) {
+                s.ground().put(inst, g);
+                s.log(String.format("PqItemGet 0x%08X: bag for %d full - not answered", inst, g.item()));
+                return;
+            }
+            s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(pickup 0x%08X)", inst));
+            s.send("PdStatArchive", StatArchive.inventory(pid, r.entries()), "gen(item " + g.item() + " -> bag)");
+            s.send("PrItemGet", GameMessages.prItemGet(pid, g.item(), 0), "gen(pickup item " + g.item() + ")");
+            itemMissions(g.item());
+        }
+        s.mark("ITEM_GET");
+    }
+
+    /**
+     * durability wear (--durability-loss gameconst, LIKELY by name, item choice UNKNOWN): each roll of the GameConstDb
+     * chance takes 1 from a slot (answered player hit -> mainHand). T2 sent kind 7 entries in a PdStatArchive.
+     */
+    public void durabilityLoss(String chanceKey, int[] slots, String why) {
+        if (!s.options().durabilityLoss()) {
+            return;
+        }
+        double p = s.data().items().durabilityConst(chanceKey) * s.options().durabilityLossScale();
+        List<byte[]> ents = new ArrayList<>();
+        for (int slot : slots) {
+            if (s.rng().nextDouble() < p) {
+                byte[] e = pc().inventory().wear(slot, 1);
+                if (e != null) {
+                    ents.add(e);
+                }
+            }
+        }
+        if (!ents.isEmpty()) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), String.format("gen(durability -1 %s, p=%.4f)", why, p));
+        }
+    }
+}

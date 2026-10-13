@@ -1,0 +1,176 @@
+package dev.everplanet.server.planet;
+
+import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.data.Lazy;
+import dev.everplanet.server.data.XmlFile;
+import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
+import org.w3c.dom.Element;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.random.RandomGenerator;
+
+/**
+ * My planet - own planet only (Python reference planet.py; packet forms T1-20261003-201302 / T1-20261004-013539, data
+ * K PlanetDb).
+ * <pre>
+ * enter    PuPlanetEnter [owner][0] -> PdChaMoveZone 157 B: zoneKey [u32 3][u32 owner][8 B 0], map 0, (34, 39, 0), tail =
+ *          the T1 bytes with the planet block [owner][wstr owner name][wstr planet name][50 B settings] spliced in;
+ *          after the ack: 7 PdNpcAppear (0x701FE000..) + the spring reactor 15000007 (0x701FE006)
+ * spring   PiPlanetDailyGift once a day (refused with message 437 = T1); idx -1 = WellList item of the planet level,
+ *          idx 0.. = WellAdditionalList (pb roll)
+ * board    record [kind][wstr body][author][wstr name][u32 unix time][u16 secret] (original reader checked)
+ * </pre>
+ */
+public final class PlanetData {
+
+    private static final byte[] T1_ENTER = HexFormat.of().parseHex(
+            "057a6e6b03000000ff08000000000000000000000000000000000000ff080000000000000000084200001c4200000000ffffffff0000000000"
+            + "000000000000000000000000000150000000ff0800000300000088d798b0e5b00600000088d798b0e5b00cd598b7dbb20501000000000000"
+            + "0000000000000000000000000200000001010003040002020001010000000000000000000000000000000000");
+    private static final byte[] BLOCK_MARK = HexFormat.of().parseHex("50000000ff08000003000000");
+    private static final int BLOCK_AT = indexOf(T1_ENTER, BLOCK_MARK) + 4;
+    private static final int BLOCK_LEN = 80;
+    private static final byte[] SETTINGS = Arrays.copyOfRange(T1_ENTER, BLOCK_AT + 4 + 4 + 6 + 4 + 12, BLOCK_AT + BLOCK_LEN);
+    private static final byte[] T1_SPRING_APPEAR = HexFormat.of().parseHex(
+            "c3039c3d06e01f70c7e1e40000000000ffffffffd252e141d4c41c42000000000000803f0000000000000000000000"
+            + "000000803f000000005977087c00000000000000000000");
+    private static final int SPRING_CLOCK_AT = 56;
+
+    public static final double[] ENTER_POS = {34.0, 39.0, 0.0};
+    /** planet objects (T1 6604.37, identical on every entry): {slot, NPC id, x4, y4}. */
+    public static final long[][] NPCS = {{0, 4000029, 157, 143}, {1, 4000001, 152, 149}, {2, 4000002, 137, 176}, {3, 4000008, 127, 154},
+            {4, 4000012, 111, 173}, {5, 4000013, 169, 146}, {7, 4000004, 65, 64}};
+    public static final long SPRING_INST = 0x701FE006L;
+    public static final long SPRING_ID = 15000007;
+    public static final long DAILY_REFUSED = 437;
+    public static final long ENTRY_BUFF_SERIAL = 0x0D1F2A;
+
+    private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs) {
+    }
+
+    private final Lazy<Db> db;
+
+    public PlanetData(DataRoot root) {
+        this.db = Lazy.of(() -> load(root));
+    }
+
+    private static Db load(DataRoot root) {
+        List<long[]> wells = new ArrayList<>();
+        List<double[]> extra = new ArrayList<>();
+        Map<Integer, Long> buffs = new HashMap<>();
+        int initial = 1;
+        if (root.exists(DataRoot.GAMEDB_K + "PlanetDb.bml.xml")) {
+            XmlFile x = root.kGameDb("PlanetDb");
+            for (Element e : x.all("WellLevel")) {
+                if (e.hasAttribute("level") && e.hasAttribute("wellItemId")) {
+                    wells.add(new long[] {Long.parseLong(e.getAttribute("level")), Long.parseLong(e.getAttribute("wellItemId"))});
+                }
+            }
+            for (Element e : x.all("WellItem")) {
+                extra.add(new double[] {XmlFile.number(e.hasAttribute("pb") ? e.getAttribute("pb") : "F1"), Double.parseDouble(e.getAttribute("itemId")),
+                        e.hasAttribute("count") ? Double.parseDouble(e.getAttribute("count")) : 1});
+            }
+            Element lv = x.first("PlanetLevel");
+            if (lv != null && lv.hasAttribute("initialLevel")) {
+                initial = Integer.parseInt(lv.getAttribute("initialLevel"));
+            }
+            for (Element e : x.all("xp")) {
+                if (e.hasAttribute("bonusBuffId")) {
+                    buffs.put(Integer.parseInt(e.getAttribute("level")), Long.parseLong(e.getAttribute("bonusBuffId")));
+                }
+            }
+        }
+        return new Db(wells, extra, initial, buffs);
+    }
+
+    private static int indexOf(byte[] data, byte[] pat) {
+        outer:
+        for (int i = 0; i <= data.length - pat.length; i++) {
+            for (int j = 0; j < pat.length; j++) {
+                if (data[i + j] != pat[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        throw new IllegalStateException("planet block marker missing");
+    }
+
+    public static long inst(int slot) {
+        return 0x701FE000L | slot;
+    }
+
+    public int initialLevel() {
+        return db.get().initialLevel();
+    }
+
+    /** star blessing of a planet level (PlanetDb xp bonusBuffId), or null. */
+    public Long levelBuff(int level) {
+        return db.get().buffs().get(level);
+    }
+
+    /** the PdChaMoveZone into an owner's planet. */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2) {
+        byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(SETTINGS).toBytes();
+        return PacketWriter.message("PdChaMoveZone").u32(3).u32(owner).zeros(8).u32(0).u32(field2).u32(player).u32(0)
+                .f32((float) ENTER_POS[0]).f32((float) ENTER_POS[1]).f32((float) ENTER_POS[2])
+                .bytes(Arrays.copyOfRange(T1_ENTER, 48, BLOCK_AT - 4)).u32(block.length).bytes(block)
+                .bytes(Arrays.copyOfRange(T1_ENTER, BLOCK_AT + BLOCK_LEN, T1_ENTER.length)).toBytes();
+    }
+
+    /** the captured spring appear with this server's clock. */
+    public static byte[] springAppear(long clock) {
+        byte[] b = T1_SPRING_APPEAR.clone();
+        byte[] c = new PacketWriter(4).u32(clock).toBytes();
+        System.arraycopy(c, 0, b, SPRING_CLOCK_AT, 4);
+        return b;
+    }
+
+    /** the well item of a planet level. */
+    public Long wellItem(int level) {
+        Long it = null;
+        for (long[] w : db.get().wells()) {
+            if (level >= w[0]) {
+                it = w[1];
+            }
+        }
+        return it;
+    }
+
+    /** {item, count} of one PiPlanetDailyGift index, or null. */
+    public long[] dailyGift(int idx, int level, RandomGenerator rng) {
+        if (idx < 0) {
+            Long it = wellItem(level);
+            return it == null ? null : new long[] {it, 1};
+        }
+        List<double[]> ex = db.get().extra();
+        if (idx >= ex.size()) {
+            return null;
+        }
+        double[] e = ex.get(idx);
+        return rng.nextDouble() < e[0] ? new long[] {(long) e[1], (long) e[2]} : null;
+    }
+
+    /** PlanetDb resetHour 0: the local day. */
+    public static String today() {
+        return LocalDate.now().toString();
+    }
+
+    public static byte[] boardRecord(Map<String, Object> post) {
+        return new PacketWriter(64).u32(((Number) post.get("kind")).longValue()).wstr(String.valueOf(post.get("body")))
+                .u32(((Number) post.get("author")).longValue()).wstr(String.valueOf(post.get("author_name")))
+                .u32(((Number) post.get("time")).longValue()).u16(((Number) post.getOrDefault("secret", 0)).intValue()).toBytes();
+    }
+
+    /** owner id of a PuPlanetEnter. */
+    public static long enterOwner(byte[] body) {
+        return body.length >= 8 ? new PacketReader(body, 4).u32() : 0;
+    }
+}

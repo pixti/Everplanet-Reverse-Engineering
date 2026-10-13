@@ -1,0 +1,541 @@
+package dev.everplanet.server.game;
+
+import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.combat.HitFormula;
+import dev.everplanet.server.item.ItemData;
+import dev.everplanet.server.monster.LiveMonster;
+import dev.everplanet.server.network.MessageDispatcher;
+import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.skill.BuffData;
+import dev.everplanet.server.skill.SkillData;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Skills (Python reference ep_server.Conn: on_PuCharUseSkill_Dd / AreaEvent / Teleport / Buff / BuffDetach / Heal,
+ * on_PuCharDetachBuff, _skill_mp, _fp_gain, _area_hits).
+ *
+ * <pre>
+ * Dd        the client computes the damage; per target archive [15 B mask][0][target][u32][u32][u8][vint HP delta]...
+ *           -> PdStatArchive [mask byte0 |= 2][..][vint new HP][rest of the archive] (T1 18 byte-identical);
+ *           death -> PdIntelChangeState 8, PcZoRemove 1.5-2.8 s later, respawn after the point's regenTime
+ * AreaEvent the SERVER judges the hit (T1 +32 ms, 51 B record): cooldown archive + PdSkillCast + PdAreaEventCreate /
+ *           Move, area removed after 1.66 s
+ * MP        SkillTable level entry cost type 4 (T1: 2150004 L1 1, 2150003 L1..3 1/2/3)
+ * </pre>
+ */
+public final class SkillHandlers {
+
+    private static final double AREA_EVENT_LIFE_S = 1.66;
+    private static final int AREA_EVENT_N = 3;
+    private static final double AREA_VAR = 0.15;
+    /** server area damage calibration until the first client Dd hit (L48 hammer swing 2160002 L15: 292..433 observed). */
+    private static final double DD_CALIB_DEFAULT = 0.35;
+    private static final double HOT_TICK_S = 1.0;
+    private static final int SUB_WEAPON_SLOT = 17;
+    private static final int FP_MAX = 800;
+
+    public void register(MessageDispatcher d) {
+        d.register("PuCharUseSkill_Dd", (c, b) -> dd(c.game(), b))
+                .register("PuCharUseSkill_AreaEvent", (c, b) -> areaEvent(c.game(), b))
+                .register("PuCharUseSkill_Teleport", (c, b) -> teleport(c.game(), b))
+                .register("PuCharUseSkill_Buff", (c, b) -> buff(c.game(), b))
+                .register("PuCharUseSkill_BuffDetach", (c, b) -> {
+                    if (!c.game().buffs().ride(b, false)) {
+                        NpcHandlers.replayAll(c.game(), "skill_buff_detach", b, "SKILL_BUFF");
+                    }
+                })
+                .register("PuCharUseSkill_Heal", (c, b) -> heal(c.game(), b))
+                .register("PuCharDetachBuff", (c, b) -> {
+                    if (b.length >= 8) {
+                        c.game().buffs().detachRequest(new PacketReader(b, 4).u32());
+                    }
+                });
+    }
+
+    // ---- Dd hits (client-computed damage) ---------------------------------------------------------------------------------
+
+    /** the per-target archives of a Dd request; [] for a swing without a target. */
+    static List<byte[]> ddArchives(byte[] req) {
+        List<byte[]> out = new ArrayList<>();
+        if (req.length < 43 || req[38] == 0) {
+            return out;
+        }
+        int n = req[38] & 0xff;
+        int p = 42;
+        List<Integer> starts = new ArrayList<>();
+        while (starts.size() < n && p + 30 <= req.length) {
+            starts.add(p);
+            int q = indexOf(req, Arrays.copyOfRange(req, p + 1, p + 15), p + 20);   // next archive's mask (byte 0 may differ)
+            if (q < 0) {
+                break;
+            }
+            p = q - 1;
+        }
+        for (int k = 0; k < starts.size(); k++) {
+            int st = starts.get(k);
+            int en = k + 1 < starts.size() ? starts.get(k + 1) : req.length - 1;
+            out.add(Arrays.copyOfRange(req, st, en));
+        }
+        return out;
+    }
+
+    private static int indexOf(byte[] data, byte[] pat, int from) {
+        outer:
+        for (int i = Math.max(0, from); i <= data.length - pat.length; i++) {
+            for (int j = 0; j < pat.length; j++) {
+                if (data[i + j] != pat[j]) {
+                    continue outer;
+                }
+            }
+            return i;
+        }
+        return -1;
+    }
+
+    static long target(byte[] arc) {
+        return new PacketReader(arc, 16).u32();
+    }
+
+    static int delta(byte[] arc) {
+        return new PacketReader(arc, 29).vint();
+    }
+
+    void dd(GameSession s, byte[] body) {
+        s.buffs().autoDismount("attack (PuCharUseSkill_Dd)");
+        List<byte[]> arcs = ddArchives(body);
+        if (!arcs.isEmpty()) {
+            if (s.player().isDead()) {           // T1: a dead player's client sent no attack (2/2)
+                s.vitals().deadDesync("attack");
+            } else {
+                for (byte[] arc : arcs) {
+                    hit(s, body, arc);
+                }
+            }
+        }
+        skillMp(s, body, "Dd");
+        if (!arcs.isEmpty() && !s.player().isDead() && body.length >= 8) {
+            long sk = new PacketReader(body, 4).u32();
+            int lv = s.player().skillLevel(sk);
+            fpGain(s, sk, lv == 0 ? 1 : lv, "Dd hit");
+        }
+    }
+
+    private void hit(GameSession s, byte[] body, byte[] arc) {
+        long tgt = target(arc);
+        if (s.breakables().containsKey(tgt)) {
+            calibrate(s, body, null, -delta(arc));
+            s.reactors().breakableHit(tgt, arc);
+            return;
+        }
+        LiveMonster m = s.zoneMonsters().get(tgt);
+        if (m == null) {
+            s.log(String.format("Dd target 0x%08X: not a monster of the current zone - not answered", tgt));
+            return;
+        }
+        if (m.hp <= 0) {
+            s.log(String.format("Dd target 0x%08X already dead - not answered", tgt));
+            return;
+        }
+        int dlt = delta(arc);
+        calibrate(s, body, m, -dlt);
+        m.hp = Math.max(0, m.hp + dlt);
+        s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp), String.format("gen(combat hit 0x%08X %d delta %d -> HP %d/%d, field[10] echoed)",
+                tgt, m.monsterId, dlt, m.hp, m.maxHp));
+        if (m.hp > 0 && s.options().monsterMove() && body.length >= 26) {
+            PacketReader r = new PacketReader(body, 22);                 // Dd: the attacker position at the hit
+            s.setPlayerPos(new double[] {r.u16(), r.u16()});
+        }
+        s.monsters().afterHit(m);
+    }
+
+    // ---- area skills (server-judged) -------------------------------------------------------------------------------------
+
+    /** observed / model of a client-computed Dd hit: calibrates the server's area damage (median of the last 40). */
+    private void calibrate(GameSession s, byte[] body, LiveMonster m, int dmg) {
+        if (body.length < 12 || dmg <= 0) {
+            return;
+        }
+        long sk = new PacketReader(body, 4).u64();
+        Double base = skillBase(s, sk & 0xffffffffL, (int) Math.max(1, sk >>> 32));
+        if (base == null || base == 0) {
+            return;
+        }
+        if (m != null) {
+            double[] def = s.data().combat().monsterDefense(m.level <= 0 ? 1 : m.level);
+            base *= HitFormula.defenceFactor(s.player().level(), m.level <= 0 ? 1 : m.level, def[0], def[1]);
+        }
+        List<Double> calib = s.ddCalibration();
+        calib.add(dmg / base);
+        while (calib.size() > 40) {
+            calib.remove(0);
+        }
+    }
+
+    private static double calib(GameSession s) {
+        if (s.ddCalibration().isEmpty()) {
+            return DD_CALIB_DEFAULT;
+        }
+        List<Double> c = new ArrayList<>(s.ddCalibration());
+        c.sort(null);
+        return c.get(c.size() / 2);
+    }
+
+    /** (weapon attack + base x r) x physMeleeDamage x 0.01 x d - the client formula before defence (LIKELY). */
+    private Double skillBase(GameSession s, long skill, int level) {
+        SkillData.DamageCoef c = s.data().skills().damageCoef(skill, level);
+        if (c == null) {
+            return null;
+        }
+        Double pmd = s.player().combatStat("pmd");
+        return (HitFormula.weaponAttackEstimate(s.player().level()) + c.base() * c.r()) * (pmd == null || pmd == 0 ? 100 : pmd) * 0.01 * c.d();
+    }
+
+    void areaEvent(GameSession s, byte[] body) {
+        if (body.length < 24) {
+            return;
+        }
+        s.buffs().autoDismount("area skill");
+        PacketReader r = new PacketReader(body, 4);
+        long skill64 = r.u64();
+        PacketReader rp = new PacketReader(body, 20);
+        int x = rp.u16();
+        int y = rp.u16();
+        long inst = s.ctx().newAreaInstance();
+        long pid = s.playerId();
+        int n = s.playerDir() >= 0 ? s.playerDir() : AREA_EVENT_N;
+        long sk = skill64 & 0xffffffffL;
+        long cd = s.data().skills().cooldownMs(sk);
+        // T1 2/2: cooldown archive + PdSkillCast (seq = throw direction) BEFORE the area event - without them the K client
+        // kept waiting for the cast and refused every following skill
+        s.send("PdStatArchive", StatArchive.cooldown(pid, sk, cd), "gen(skill " + sk + " cooldown " + cd + " ms, T1 form)");
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, n & 0xff, null), "gen(area skill cast " + sk + " seq " + n + ")");
+        s.send("PdAreaEventCreate", GameMessages.areaEventCreate(inst, pid, skill64, x, y), "gen(area skill " + sk + " at " + x + "," + y + ")");
+        s.send("PdAreaEventMove", GameMessages.areaEventMove(inst, n, x, y), "gen(area move, direction " + n + ")");
+        s.areaEvents().add(inst);
+        s.after(AREA_EVENT_LIFE_S, () -> s.removeAreaEvent(inst, "life " + AREA_EVENT_LIFE_S + " s"));
+        skillMp(s, body, "area");
+        if (!s.player().isDead()) {
+            areaHits(s, sk, (int) Math.max(1, skill64 >>> 32), x, y);
+        }
+    }
+
+    /**
+     * localhost hit rules (SUSPECTED, from SrAreaEvent): projectile (range > 0) = targets within radius of the line
+     * player -> target point, once; around the caster = ticks hits every interval around the player. At most
+     * maxTargets per pass, nearest first. Damage = skill base x calibration x defence factor x (1 +- 0.15).
+     */
+    private void areaHits(GameSession s, long sid, int lvl, int tx, int ty) {
+        SkillData.Area ap = s.data().skills().area(sid);
+        if (ap == null) {
+            s.log("area skill " + sid + ": no SrAreaEvent - no hit judged");
+            return;
+        }
+        int gen = s.zoneGen();
+        double[] sp = s.playerPos() != null ? s.playerPos() : new double[] {tx, ty};
+        if (ap.range() > 0) {
+            areaPass(s, sid, lvl, ap, sp, new double[] {tx, ty}, new HashSet<>(), gen, 1);
+            return;
+        }
+        Set<Long> hit = new HashSet<>();
+        for (int k = 0; k < ap.ticks(); k++) {
+            int tick = k + 1;
+            s.after(k * ap.intervalMs() / 1000.0, () -> areaPass(s, sid, lvl, ap, null, null, hit, gen, tick));
+        }
+    }
+
+    private static double segDist(double px, double py, double ax, double ay, double bx, double by) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double l2 = dx * dx + dy * dy;
+        double f = l2 == 0 ? 0.0 : Math.max(0.0, Math.min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2));
+        return Math.hypot(px - ax - f * dx, py - ay - f * dy);
+    }
+
+    private void areaPass(GameSession s, long sid, int lvl, SkillData.Area ap, double[] a, double[] b, Set<Long> once, int gen, int tick) {
+        if (!s.atZone(gen) || s.player().isDead()) {
+            return;
+        }
+        if (a == null) {
+            a = s.playerPos();
+            b = a;
+            if (a == null) {
+                return;
+            }
+        }
+        double rad = ap.radius() * 4;
+        record Cand(double d, long inst, LiveMonster m) {
+        }
+        List<Cand> cand = new ArrayList<>();
+        double now = GameSession.now();
+        for (LiveMonster m : s.zoneMonsters().values()) {
+            if (m.hp > 0 && !once.contains(m.inst)) {
+                double[] p = m.position(now);
+                double d = segDist(p[0], p[1], a[0], a[1], b[0], b[1]);
+                if (d <= rad) {
+                    cand.add(new Cand(d, m.inst, m));
+                }
+            }
+        }
+        for (GameSession.Breakable br : s.breakables().values()) {
+            if (br.alive && !once.contains(br.spawn.inst())) {
+                double d = segDist(br.spawn.pos()[0] * 4, br.spawn.pos()[1] * 4, a[0], a[1], b[0], b[1]);
+                if (d <= rad) {
+                    cand.add(new Cand(d, br.spawn.inst(), null));
+                }
+            }
+        }
+        cand.sort(java.util.Comparator.comparingDouble(Cand::d));
+        cand = cand.subList(0, Math.min(cand.size(), s.data().skills().maxTargets(sid)));
+        if (cand.isEmpty()) {
+            s.log(String.format("area skill %d tick %d: no target within %.1f world", sid, tick, ap.radius()));
+        } else if (tick == 1) {
+            fpGain(s, sid, lvl, "area skill");
+        }
+        long pid = s.playerId();
+        double k = calib(s);
+        Double base0 = skillBase(s, sid, lvl);
+        double base = base0 == null ? 1.0 : base0;
+        for (Cand c : cand) {
+            if (ap.range() > 0) {
+                once.add(c.inst());
+            }
+            double var = 1 - AREA_VAR + s.rng().nextDouble() * 2 * AREA_VAR;
+            if (c.m() == null) {                          // breakable: sandbag shows the number, barrels break
+                var row = s.data().worldData().breakableRow(s.breakables().get(c.inst()).spawn.breakableId());
+                int dmg = (int) Math.max(1, base * k * var);
+                if (row != null && "hardBreakable".equals(row.path("b2").asText())) {
+                    if (dev.everplanet.server.data.Json.truthy(row.get("b3"))) {
+                        s.send("PdStatArchive", StatArchive.areaHit(c.inst(), (int) Reactors.SANDBAG_HP, dmg, pid, sid, lvl),
+                                String.format("gen(area skill %d sandbag 0x%08X -%d)", sid, c.inst(), dmg));
+                    }
+                } else {
+                    s.reactors().breakBarrel(c.inst());
+                }
+                continue;
+            }
+            LiveMonster m = c.m();
+            int ml = m.level <= 0 ? 1 : m.level;
+            double[] def = s.data().combat().monsterDefense(ml);
+            int dmg = (int) Math.max(1, base * k * HitFormula.defenceFactor(s.player().level(), ml, def[0], def[1]) * var);
+            if (m.hp <= 0) {
+                continue;
+            }
+            m.hp = Math.max(0, m.hp - dmg);
+            s.send("PdStatArchive", StatArchive.areaHit(c.inst(), m.hp, dmg, pid, sid, lvl),
+                    String.format("gen(area skill %d tick %d hit 0x%08X %d -%d -> HP %d/%d, calib %.3f)", sid, tick, c.inst(), m.monsterId, dmg, m.hp, m.maxHp, k));
+            s.monsters().afterHit(m);
+        }
+    }
+
+    /**
+     * 미끄러지기 2160010 (SrTeleport, never captured): K request [u64 skill][u32][i32 -1][u8 seq][u16 x][u16 y][u8 1]
+     * [f32 x, y, z end]. Answer = the T1 pattern of the other non-Dd skills (cooldown archive + PdSkillCast echoing the
+     * request byte) - LIKELY; the end position is kept. T3 2nd capture (그림자 밟기 2030012): the Teleport answer also
+     * turned the skill's SrBuff ON (1071218) -> the skill's buff is attached when it has one (T3 1/1).
+     */
+    void teleport(GameSession s, byte[] body) {
+        if (body.length < 21 || s.player().isDead()) {
+            return;
+        }
+        s.buffs().autoDismount("teleport skill");
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        int lvl = (int) Math.max(1, skill64 >>> 32);
+        long pid = s.playerId();
+        long cd = s.data().skills().levelCooldownMs(sk, lvl);
+        if (cd > 0) {
+            s.send("PdStatArchive", StatArchive.cooldown(pid, sk, cd), "gen(skill " + sk + " cooldown " + cd + " ms, T1 form)");
+        }
+        Long buff = s.data().skills().srBuff(sk, lvl);
+        if (buff != null) {
+            s.buffs().on(buff, "teleport skill " + sk + " (T3 form)");
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, body[20] & 0xff, null), "gen(teleport skill " + sk + " L" + lvl + " seq " + (body[20] & 0xff) + ")");
+        if (body.length >= 38) {
+            PacketReader r = new PacketReader(body, 26);
+            double x = r.f32();
+            double y = r.f32();
+            double z = r.f32();
+            s.setPlayerPos(new double[] {Math.rint(x * 4), Math.rint(y * 4)});
+            if (s.curMap() != null && !s.inPlanet()) {
+                s.player().setSavedPos(new double[] {x, y, z});
+            }
+            s.log(String.format("teleport skill %d: end (%.2f, %.2f, %.2f)", sk, x, y, z));
+        }
+        skillMp(s, body, "teleport");
+    }
+
+    // ---- buff skills / consumables -------------------------------------------------------------------------------------
+
+    /** PuCharUseSkill_Buff [u64 skill][u32 tick][i32 slot | -1]...: a consumable (slot >= 0), a ride skill, or a replay. */
+    void buff(GameSession s, byte[] body) {
+        int slot = body.length >= 20 ? new PacketReader(body, 16).i32() : -1;
+        if (slot >= 0) {
+            consumable(s, body, slot, null);
+            return;
+        }
+        if (!s.buffs().ride(body, true)) {
+            s.buffs().autoDismount("buff skill");
+            NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF");
+        }
+        skillMp(s, body, "buff");
+    }
+
+    /**
+     * a consumable (food / potion / buff item, ItemTable b28 = the skill): T1 신속 물약 III answer = buff element ON +
+     * cast record 0x40 + PdSkillCast (request seq) + slot -1. Food's SrBuff is a periodic HP / MP buff (1111000: HP 31 every
+     * 3 s for 30 s) - the server follows it while the buff is on.
+     */
+    private void consumable(GameSession s, byte[] body, int slot, Integer seqOverride) {
+        long skill64 = new PacketReader(body, 4).u64();
+        PlayerCharacter pc = s.player();
+        Long item = pc.inventory().itemAt(slot);
+        ItemData.UseData use = item == null ? null : s.data().items().use(item);
+        long sk = skill64 & 0xffffffffL;
+        if (item == null || use == null || use.skill() == null || use.skill() != sk) {
+            s.log("PuCharUseSkill_Buff skill " + sk + " slot " + slot + ": slot item " + item + " does not use this skill - not answered");
+            return;
+        }
+        int seq = seqOverride != null ? seqOverride : (body.length >= 8 ? body[body.length - 8] & 0xff : 0);
+        long pid = s.playerId();
+        int lvl = (int) (skill64 >>> 32);
+        Long buff = s.data().skills().srBuff(sk, lvl);
+        Long serial = null;
+        if (buff != null) {
+            serial = s.buffs().on(buff, "consumable " + item + " skill " + sk);
+            s.send("PdStatArchive", StatArchive.castRecord(pid, seq, skill64), "gen(cast record 0x40, T1 form)");
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(consumable " + item + " skill " + sk + " seq " + seq + ")");
+        s.send("PdStatArchive", StatArchive.inventory(pid, pc.inventory().remove(slot, 1).entries()), "gen(item " + item + " slot " + slot + " -1)");
+        s.mark("ITEM_USE");
+        BuffData.Tick bt = buff == null ? null : s.data().buffs().tick(buff);
+        if (bt != null && bt.perTick() > 0) {
+            Long ser = serial;
+            s.vitals().startTicks(bt.stat(), bt.perTick(), bt.durationMs() / bt.tickMs(), bt.tickMs() / 1000.0, "food " + item,
+                    ser == null ? null : () -> s.buffs().alive(ser));
+            s.log(String.format("food %d: %s %+d every %.1f s for %.0f s (BuffTable)", item, bt.stat().toUpperCase(), bt.perTick(), bt.tickMs() / 1000.0,
+                    bt.durationMs() / 1000.0));
+        }
+    }
+
+    /**
+     * potion / planet water (T1 2/2): PdSkillCast + ONE PdStatArchive [new HP][new MP][slot -1]; heal result record per
+     * healed stat first (T3 3/3, K: the '+N' effect needs it). Amounts = SkillTable SrHeal; over-time heals: first tick now,
+     * the rest every 1 s (interval UNKNOWN).
+     */
+    void heal(GameSession s, byte[] body) {
+        int slot = body.length >= 20 ? new PacketReader(body, 16).i32() : -1;
+        if (slot < 0) {
+            s.log("PuCharUseSkill_Heal without item slot - not answered (skill heal UNKNOWN)");
+            return;
+        }
+        PlayerCharacter pc = s.player();
+        long skill64 = new PacketReader(body, 4).u64();
+        Long item = pc.inventory().itemAt(slot);
+        ItemData.UseData use = item == null ? null : s.data().items().use(item);
+        SkillData.Heal h = s.data().skills().heal(skill64 & 0xffffffffL, (int) (skill64 >>> 32));
+        if (pc.isDead()) {
+            s.log("PuCharUseSkill_Heal while dead - not answered");
+            return;
+        }
+        if (item == null || use == null || use.skill() == null || use.skill() != (skill64 & 0xffffffffL) || h == null) {
+            consumable(s, body, slot, 0xff);
+            return;
+        }
+        var m = s.vitals().statMax();
+        SkillData.HealAmounts am = SkillData.healAmounts(h, m.hp(), m.mp());
+        int hp = (int) am.hp() + (am.hpOverTime() > 0 ? (int) Math.min(am.hpOverTime(), am.hpPerTick()) : 0);
+        int mp = (int) am.mp() + (am.mpOverTime() > 0 ? (int) Math.min(am.mpOverTime(), am.mpPerTick()) : 0);
+        int[] before = {pc.hp(), pc.mp()};
+        int[] now = s.vitals().restore(hp, mp);
+        List<byte[]> rem = pc.inventory().remove(slot, 1).entries();
+        long pid = s.playerId();
+        int seq = 0xff;
+        if (s.options().healRecord()) {
+            seq = s.nextHealSeq();
+            long hpAmt = am.hpOverTime() > 0 ? am.hpPerTick() : hp;
+            long mpAmt = am.mpOverTime() > 0 ? am.mpPerTick() : mp;
+            if (hpAmt != 0) {
+                s.send("PdStatArchive", StatArchive.healRecord(pid, before[0], true, (int) hpAmt, pid, seq, skill64), "gen(heal record HP +" + hpAmt + " seq " + seq + ", T3 form)");
+            }
+            if (mpAmt != 0) {
+                s.send("PdStatArchive", StatArchive.healRecord(pid, before[1], false, (int) mpAmt, pid, seq, skill64), "gen(heal record MP +" + mpAmt + " seq " + seq + ", T3 form)");
+            }
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(heal item " + item + " skill " + (skill64 & 0xffffffffL) + ")");
+        s.send("PdStatArchive", StatArchive.hpMpInventory(pid, rem, hp != 0 || am.hpOverTime() != 0 ? now[0] : null, mp != 0 || am.mpOverTime() != 0 ? now[1] : null),
+                String.format("gen(heal flags %d: HP %d->%d MP %d->%d, slot %d -1)", h.flags(), before[0], now[0], before[1], now[1], slot));
+        if (am.hpOverTime() > am.hpPerTick()) {
+            long ticks = (am.hpOverTime() - am.hpPerTick() + am.hpPerTick() - 1) / am.hpPerTick();
+            s.vitals().startTicks("hp", (int) am.hpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null);
+        }
+        if (am.mpOverTime() > am.mpPerTick()) {
+            long ticks = (am.mpOverTime() - am.mpPerTick() + am.mpPerTick() - 1) / am.mpPerTick();
+            s.vitals().startTicks("mp", (int) am.mpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null);
+        }
+        s.mark("ITEM_USE");
+    }
+
+    // ---- MP / bubbles ----------------------------------------------------------------------------------------------------
+
+    /** MP (and rogue bubble) cost of a skill use: PdStatArchive [MP] after the answer (T1 13 skills). */
+    static void skillMp(GameSession s, byte[] body, String what) {
+        PlayerCharacter pc = s.player();
+        if (body.length < 8 || pc.isDead()) {
+            return;
+        }
+        long skill = new PacketReader(body, 4).u32();
+        int lvl = pc.skillLevel(skill);
+        if (lvl == 0) {
+            lvl = 1;
+        }
+        long fcost = s.options().fp() ? s.data().skills().fpCost(skill, lvl) : 0;
+        if (fcost > 0) {
+            int before = pc.fp();
+            pc.setFp((int) Math.max(0, before - fcost));
+            s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), null, null, pc.fp()),
+                    String.format("gen(%s skill %d L%d bubble -%d: FP %d -> %d)", what, skill, lvl, fcost, before, pc.fp()));
+        }
+        long cost = s.data().skills().mpCost(skill, lvl);
+        if (cost == 0) {
+            return;
+        }
+        int before = pc.mp();
+        pc.setMp((int) Math.max(0, before - cost));
+        s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), null, pc.mp(), null),
+                String.format("gen(%s skill %d L%d MP -%d: %d -> %d)", what, skill, lvl, cost, before, pc.mp()));
+    }
+
+    /**
+     * rogue bubbles (FP): the client only shows what the server sends (StatArchive bit 3, bubbles = FP / 100). Gain =
+     * SrDamage field 14 (main weapon, + sub weapon value when slot 17 holds a weapon) once per skill use that hit (per-use
+     * rule UNKNOWN); cap 800 (UI, LIKELY).
+     */
+    static void fpGain(GameSession s, long skill, int lvl, String what) {
+        if (!s.options().fp()) {
+            return;
+        }
+        long[] g = s.data().skills().fpGain(skill, lvl);
+        if (g[0] == 0 && g[1] == 0) {
+            return;
+        }
+        PlayerCharacter pc = s.player();
+        Long sub = pc.inventory().itemAt(SUB_WEAPON_SLOT);
+        Integer cls = sub == null ? null : s.data().items().itemClass(sub);
+        long add = g[0] + (cls != null && ((cls >= 16 && cls <= 38) || cls == 57) ? g[1] : 0);
+        int before = pc.fp();
+        pc.setFp((int) Math.min(FP_MAX, before + add));
+        if (pc.fp() == before) {
+            return;
+        }
+        s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), null, null, pc.fp()),
+                String.format("gen(%s skill %d L%d bubble +%d: FP %d -> %d)", what, skill, lvl, add, before, pc.fp()));
+    }
+}

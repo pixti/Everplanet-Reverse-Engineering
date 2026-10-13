@@ -1,0 +1,227 @@
+package dev.everplanet.server.protocol;
+
+import java.util.HexFormat;
+import java.util.List;
+
+/**
+ * Game-phase messages the server generates (Python reference messages.py). Layout comments give the captured evidence;
+ * fields documented as UNKNOWN are written with the constant every capture had.
+ */
+public final class GameMessages {
+
+    private static final byte[] SKILLCAST_MASK = HexFormat.of().parseHex("000000000000000000000200000000");
+    private static final byte[] SKILL_LEARN_MASK = HexFormat.of().parseHex("000000000000000000002001000000");
+
+    private GameMessages() {
+    }
+
+    // ---- chat / social -------------------------------------------------------------------------------------------------
+
+    /** PdChaSay [u32 speaker id][u32 0][wstr name][u32 0][wstr text] (T1 6/6). */
+    public static byte[] chaSay(long speaker, String name, String text) {
+        return PacketWriter.message("PdChaSay").u32(speaker).u32(0).wstr(name).u32(0).wstr(text).toBytes();
+    }
+
+    /** PdChaEmotion [u64 (emotion << 32) | character id] (T1-2 1/1). */
+    public static byte[] emotion(long emotion, long charId) {
+        return PacketWriter.message("PdChaEmotion").u64(emotion << 32 | charId).toBytes();
+    }
+
+    // ---- NPC -------------------------------------------------------------------------------------------------------------
+
+    /** PdNpcInteractAction [u32 dialog npc][u32 player][4 raw bytes of the request] (T1 echo 71/71). */
+    public static byte[] npcInteractAction(long npc, long player, byte[] code4) {
+        return PacketWriter.message("PdNpcInteractAction").u32(npc).u32(player).bytes(code4).toBytes();
+    }
+
+    /** PdInvokeGameService [service][npc][16 B 0] (T1 26/26). */
+    public static byte[] invokeGameService(long service, long npc) {
+        return PacketWriter.message("PdInvokeGameService").u32(service).u32(npc).zeros(16).toBytes();
+    }
+
+    // ---- monster intelligence ----------------------------------------------------------------------------------------------
+
+    /** PdIntelChangeState [u32 inst][u32 state][u32 0][u32 target][u32 0]: 2 idle, 4 alert, 5 combat, 6 return, 8 dead. */
+    public static byte[] intelChangeState(long inst, int state, long target) {
+        return PacketWriter.message("PdIntelChangeState").u32(inst).u32(state).u32(0).u32(target).u32(0).toBytes();
+    }
+
+    /** death form [u32 inst][u32 8][12 zero bytes] (33/33 kills). */
+    public static byte[] intelDead(long inst) {
+        return PacketWriter.message("PdIntelChangeState").u32(inst).u32(8).zeros(12).toBytes();
+    }
+
+    /** PdIntelIdlePathMove [inst][u16 x0][u16 y0][u16 x1][u16 y1][u32 0][f32 walk] (1,995 captured). */
+    public static byte[] idlePathMove(long inst, int x0, int y0, int x1, int y1, double speed) {
+        return PacketWriter.message("PdIntelIdlePathMove").u32(inst).u16(x0).u16(y0).u16(x1).u16(y1).u32(0).f32((float) speed).toBytes();
+    }
+
+    /** PcIntelMoveApproach [inst][0][x0][y0][target][0][0][x1][y1][f32 range][f32 run] (21/21). */
+    public static byte[] moveApproach(long inst, int x0, int y0, long target, int x1, int y1, double run, double range) {
+        return PacketWriter.message("PcIntelMoveApproach").u32(inst).u32(0).u16(x0).u16(y0).u32(target).u32(0).u32(0)
+                .u16(x1).u16(y1).f32((float) range).f32((float) run).toBytes();
+    }
+
+    /** PcIntelMoveTo [inst][0][x0][y0][x1][y1][f32 speed] (leash return). */
+    public static byte[] moveTo(long inst, int x0, int y0, int x1, int y1, double speed) {
+        return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
+    }
+
+    /** PdCombatCondition [u32 player][u32 1 in combat / 0 out]. */
+    public static byte[] combatCondition(long player, boolean on) {
+        return PacketWriter.message("PdCombatCondition").u32(player).u32(on ? 1 : 0).toBytes();
+    }
+
+    /** PcZoRemove [u32 inst][u32 0]. */
+    public static byte[] zoRemove(long inst) {
+        return PacketWriter.message("PcZoRemove").u32(inst).u32(0).toBytes();
+    }
+
+    // ---- skills ----------------------------------------------------------------------------------------------------------
+
+    /**
+     * PdSkillCast [mask byte10 0x02][0][caster][u64 skill][u8 seq][f32 x, y, z or 12 zero B][u8 0]; position: T1 0
+     * (672/675), T2 the caster (34/34).
+     */
+    public static byte[] skillCast(long caster, long skill64, int seq, double[] pos) {
+        PacketWriter w = PacketWriter.message("PdSkillCast").bytes(SKILLCAST_MASK).u8(0).u32(caster).u64(skill64).u8(seq);
+        if (pos != null) {
+            w.f32((float) pos[0]).f32((float) pos[1]).f32((float) pos[2]);
+        } else {
+            w.zeros(12);
+        }
+        return w.u8(0).toBytes();
+    }
+
+    /** PdAreaEventCreate [area inst][owner][u64 skill][u32 0][u16 x][u16 y] (T1-1 x2). */
+    public static byte[] areaEventCreate(long inst, long owner, long skill64, int x, int y) {
+        return PacketWriter.message("PdAreaEventCreate").u32(inst).u32(owner).u64(skill64).u32(0).u16(x).u16(y).toBytes();
+    }
+
+    /** PdAreaEventMove [area inst][u32 0][u32 n][u32 x][u32 y] (n = the cast byte = facing direction). */
+    public static byte[] areaEventMove(long inst, int n, int x, int y) {
+        return PacketWriter.message("PdAreaEventMove").u32(inst).u32(0).u32(n).u32(x).u32(y).toBytes();
+    }
+
+    /** PrSchoolSkillLearn [u32 0][mask][0][u32 1][u32 skill][u8 level][u32 0][u32 used SP] (T1-1 x3, T1-4 x1). */
+    public static byte[] schoolSkillLearn(long skill, int level, int usedSp) {
+        return PacketWriter.message("PrSchoolSkillLearn").u32(0).bytes(SKILL_LEARN_MASK).u8(0).u32(1).u32(skill).u8(level).u32(0).u32(usedSp).toBytes();
+    }
+
+    /** PrChangeQuickSlot [u8 1] + the request payload (T1 2/2). */
+    public static byte[] changeQuickSlot(byte[] request) {
+        return PacketWriter.message("PrChangeQuickSlot").u8(1).bytes(java.util.Arrays.copyOfRange(request, 4, request.length)).toBytes();
+    }
+
+    // ---- items -----------------------------------------------------------------------------------------------------------
+
+    /** PdItemSpawn (39 B, 55 captured) [inst][item][0][u8 0][money][owner][u8 1][u8 0][x][y][x][y][u32 t]. */
+    public static byte[] itemSpawn(long inst, long item, long money, long owner, int x, int y, long t) {
+        return PacketWriter.message("PdItemSpawn").u32(inst).u32(item).u32(0).u8(0).u32(money).u32(owner).u8(1).u8(0)
+                .u16(x).u16(y).u16(x).u16(y).u32(t).toBytes();
+    }
+
+    /** PrItemGet [0][0][player][player] + item [1][item][0][0] | money [0][amount][0] (13 captured). */
+    public static byte[] prItemGet(long player, long item, long money) {
+        PacketWriter w = PacketWriter.message("PrItemGet").u32(0).u32(0).u32(player).u32(player);
+        return (item != 0 ? w.u8(1).u32(item).u32(0).u8(0) : w.u8(0).u32(money).u8(0)).toBytes();
+    }
+
+    /** PdItemGet (reactor give, T2 x6) [u32 0 x4][u8 1][item][u32 0][u8 0]. */
+    public static byte[] pdItemGet(long item) {
+        return PacketWriter.message("PdItemGet").u32(0).u32(0).u32(0).u32(0).u8(1).u32(item).u32(0).u8(0).toBytes();
+    }
+
+    /** PdItemOwnershipChange [inst][owner][u8 kind][u8 0] (T1 13/13: owner 0 kind 0 = anyone). */
+    public static byte[] itemOwnershipChange(long inst) {
+        return PacketWriter.message("PdItemOwnershipChange").u32(inst).u32(0).u8(0).u8(0).toBytes();
+    }
+
+    public static byte[] shopBuy(long item, int count, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrShopBuy").u32(0).u8(3).u32(item).vint(count), entries, null).toBytes();
+    }
+
+    /** PrShopSell [0][inventory][rebuy element [u8 1][u32 0][u32 price][u8 3][item][vint count]] (price: T3 form). */
+    public static byte[] shopSell(List<byte[]> entries, long item, int count, long price) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrShopSell").u32(0), entries, null)
+                .u8(1).u32(0).u32(price).u8(3).u32(item).vint(count).toBytes();
+    }
+
+    public static byte[] shopRebuy(long item, int count, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrShopRebuy").u32(0).u8(3).u32(item).vint(count), entries, null).zeros(5).toBytes();
+    }
+
+    /** PrInvenUse [u8 1][u32 slot][u8 1][inventory]. */
+    public static byte[] invenUse(long slot, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrInvenUse").u8(1).u32(slot).u8(1), entries, null).toBytes();
+    }
+
+    public static byte[] invenMove(List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrInvenMove").u32(0), entries, null).toBytes();
+    }
+
+    public static byte[] repair(List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrRepair").u32(0), entries, null).toBytes();
+    }
+
+    /** PdVehicleAcquired [u8 1][u32 vehicle][u32 x] (T2 login list 65535). */
+    public static byte[] vehicleAcquired(long vehicle) {
+        return PacketWriter.message("PdVehicleAcquired").u8(1).u32(vehicle).u32(65535).toBytes();
+    }
+
+    // ---- quests ----------------------------------------------------------------------------------------------------------
+
+    /** PrQuestAccept [quest][0][0] + inventory block (accept items), else 16 zero bytes. */
+    public static byte[] questAccept(long quest, List<byte[]> entries) {
+        PacketWriter w = PacketWriter.message("PrQuestAccept").u32(quest).u32(0).u32(0);
+        return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    /** PdQuestUpdateMission (24 B) [quest][mission][u32 1][previous][new]. */
+    public static byte[] questUpdateMission(long quest, int mission, int previous, int now) {
+        return PacketWriter.message("PdQuestUpdateMission").u32(quest).u32(mission).u32(1).u32(previous).u32(now).toBytes();
+    }
+
+    // ---- death -------------------------------------------------------------------------------------------------------------
+
+    /** PdOpenRebirthDlg [u32 0][u32 EXP lost][u32 0] (field deaths 0, 2/2). */
+    public static byte[] openRebirthDialog(long expLost) {
+        return PacketWriter.message("PdOpenRebirthDlg").u32(0).u32(expLost).u32(0).toBytes();
+    }
+
+    // ---- reactors ----------------------------------------------------------------------------------------------------------
+
+    /** PrReactorTrigger ok (T1 26 B) [u8 1][inst][reactor][arg][0][0][u8 1]. */
+    public static byte[] reactorTriggerOk(long inst, long reactor, long arg) {
+        return PacketWriter.message("PrReactorTrigger").u8(1).u32(inst).u32(reactor).u32(arg).u32(0).u32(0).u8(1).toBytes();
+    }
+
+    /** PrReactorTrigger fail [u8 0][inst][reactor][0][0][0][u8 0][u32 msg][u8 ff][u32 0][u8 0] (planet water: msg 437). */
+    public static byte[] reactorTriggerFail(long inst, long reactor, long msg) {
+        return PacketWriter.message("PrReactorTrigger").u8(0).u32(inst).u32(reactor).u32(0).u32(0).u32(0).u8(0).u32(msg).u8(0xff).u32(0).u8(0).toBytes();
+    }
+
+    /** older T2 gather form: [u8 0][u32 player][u32 inst][23 B 0]. */
+    public static byte[] reactorTriggerT2(long player, long inst) {
+        return PacketWriter.message("PrReactorTrigger").u8(0).u32(player).u32(inst).zeros(23).toBytes();
+    }
+
+    /** PdReactorChangeState [inst][state index in ReactorTable b7 order][u32 server tick]. */
+    public static byte[] reactorChangeState(long inst, int state, long tick) {
+        return PacketWriter.message("PdReactorChangeState").u32(inst).u32(state).u32(tick).toBytes();
+    }
+
+    public static byte[] reactorRemoved(long inst) {
+        return PacketWriter.message("PdReactorRemovedNotify").u32(inst).toBytes();
+    }
+
+    /** PdZoneEffect [u32 entity or 0][wstr text][wstr effect '@ShineB' / '@smoke'][8 B 0]. */
+    public static byte[] zoneEffect(long entity, String text, String effect) {
+        return PacketWriter.message("PdZoneEffect").u32(entity).wstr(text).wstr(effect).u32(0).u32(0).toBytes();
+    }
+
+    /** PdZoSay [u32 speaker entity][wstr ''][wstr text]. */
+    public static byte[] zoSay(long entity, String text) {
+        return PacketWriter.message("PdZoSay").u32(entity).wstr("").wstr(text).toBytes();
+    }
+}

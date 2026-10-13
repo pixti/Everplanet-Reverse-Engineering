@@ -1,0 +1,362 @@
+package dev.everplanet.server.game;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.character.Progression;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.item.Equipment;
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.item.ItemData;
+import dev.everplanet.server.network.MessageDispatcher;
+import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.StatArchive;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.IntStream;
+
+/**
+ * Items, shops and the inventory window (Python reference ep_server.Conn: on_PqInvenUse, on_PqShop*, on_PqRepair,
+ * on_PqInvenMove / Remove / Sort, on_PqItemGet, on_PuInvenUseFuncItem, on_PqChangeQuickSlot, on_PqSchoolSkillLearn,
+ * reactors). Prices: buy = the total the client sends; sell / rebuy = ItemTable price / 4 per item (LIKELY, 2/2).
+ */
+public final class ItemHandlers {
+
+    /** T3 2nd capture (PqRepair [6]): PrRepair 24 B = [u32 1][empty inventory archive: 15 B zero mask][u8 0]. */
+    private static final byte[] REPAIR_FAILED = PacketWriter.message("PrRepair").u32(1).zeros(16).toBytes();
+
+    public void register(MessageDispatcher d) {
+        d.register("PqInvenUse", (c, b) -> use(c.game(), b))
+                .register("PqShopBuy", (c, b) -> buy(c.game(), b))
+                .register("PqShopSell", (c, b) -> sell(c.game(), b))
+                .register("PqShopRebuy", (c, b) -> rebuy(c.game(), b))
+                .register("PqRepair", (c, b) -> repair(c.game(), b))
+                .register("PqInvenMove", (c, b) -> move(c.game(), b))
+                .register("PqInvenRemove", (c, b) -> remove(c.game(), b))
+                .register("PqInvenSort", (c, b) -> sort(c.game(), b))
+                .register("PqItemGet", (c, b) -> c.game().loot().pickUp(b.length >= 8 ? new PacketReader(b, 4).u32() : 0))
+                .register("PuInvenUseFuncItem", (c, b) -> funcItem(c.game(), b))
+                .register("PqChangeQuickSlot", (c, b) -> {
+                    if (b.length >= 13) {
+                        PacketReader r = new PacketReader(b, 4);
+                        c.game().player().setQuickSlot((int) r.u32(), r.u8(), r.u32());
+                    }
+                    c.game().send("PrChangeQuickSlot", GameMessages.changeQuickSlot(b), "gen(quickslot)");
+                    c.game().mark("QUICKSLOT");
+                })
+                .register("PqSwapQuickSlot", (c, b) -> {
+                    if (b.length >= 22) {
+                        PacketReader r = new PacketReader(b, 4);
+                        int a = (int) r.u32();
+                        int ta = r.u8();
+                        long ia = r.u32();
+                        int bb = (int) r.u32();
+                        int tb = r.u8();
+                        long ib = r.u32();
+                        c.game().player().setQuickSlot(a, ta, ia);
+                        c.game().player().setQuickSlot(bb, tb, ib);
+                        c.game().log("PqSwapQuickSlot stored; no answer (PrSwapQuickSlot never captured)");
+                    }
+                })
+                .register("PqSchoolSkillLearn", (c, b) -> learn(c.game(), b))
+                .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
+                .register("PuCharActivity_InteractWithReactor", (c, b) -> c.game().log(String.format("InteractWithReactor 0x%08X - cast, answered at PqReactorTrigger",
+                        b.length >= 8 ? new PacketReader(b, 4).u32() : 0)))
+                .register("PqReactorTrigger", (c, b) -> {
+                    long inst = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
+                    long arg = b.length >= 12 ? new PacketReader(b, 8).u32() : 0;
+                    c.game().reactors().trigger(inst, arg);
+                });
+    }
+
+    private PlayerCharacter pc(GameSession s) {
+        return s.player();
+    }
+
+    /**
+     * PqInvenUse [slot] -> PrInvenUse (slot -1, given items) + PdQuestUpdateMission for PiQuestAchieve (T1-1 quest 20
+     * rebuilt byte-identical). Use script = K ItemTable b32 first, T1 for items K lacks.
+     */
+    void use(GameSession s, byte[] body) {
+        Integer slot = body.length >= 8 ? (int) new PacketReader(body, 4).u32() : null;
+        Inventory inv = pc(s).inventory();
+        Long item = slot == null ? null : inv.itemAt(slot);
+        if (item == null) {
+            s.log("PqInvenUse slot " + slot + ": empty in the session bags - not answered");
+            return;
+        }
+        ItemData.UseData use = s.data().items().use(item);
+        List<byte[]> ents = new ArrayList<>();
+        List<long[]> missions = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (JsonNode a : use == null ? List.<JsonNode>of() : use.actions()) {
+            String name = Json.action(a);
+            JsonNode v = Json.values(a);
+            if ("PiQuestAchieve".equals(name) && v.size() > 5) {
+                long q = Json.asLong(v.get(4));
+                long idx = Json.asLong(v.get(5));
+                if (pc(s).quests().isActive(q)) {
+                    missions.add(new long[] {q, idx});
+                } else {
+                    skipped.add(name + "(quest " + q + " not active)");
+                }
+            } else if ("PiRandomItemGive".equals(name)) {
+                for (long[] g : RandomItems.gives(v, s.rng())) {
+                    ents.addAll(inv.add(g[0], (int) g[1]).entries());
+                }
+            } else if ("PiItemGive".equals(name) && v.size() > 4 && Json.truthy(v.get(3))) {
+                long n = Json.intOr(v.get(4), 0);
+                ents.addAll(inv.add(Json.asLong(v.get(3)), (int) (n == 0 ? 1 : n)).entries());
+            } else if (!"PiRegionCheck".equals(name) && !"PiQuestFilter".equals(name)) {
+                skipped.add(name);
+            }
+        }
+        List<byte[]> all = new ArrayList<>(inv.remove(slot, 1).entries());
+        all.addAll(ents);
+        s.send("PrInvenUse", GameMessages.invenUse(slot, all), "gen(item use slot " + slot + " item " + item + ")");
+        for (long[] m : missions) {
+            long q = m[0];
+            int idx = (int) m[1];
+            var ms = s.services().quests().missions(q);
+            int need = idx < ms.size() && ms.get(idx).count() > 0 ? ms.get(idx).count() : 1;
+            int cnt = pc(s).quests().count(q, idx);
+            if (cnt >= 0 && cnt < need) {
+                pc(s).quests().setCount(q, idx, cnt + 1);
+                s.send("PdQuestUpdateMission", GameMessages.questUpdateMission(q, idx, cnt, cnt + 1),
+                        String.format("gen(quest %d mission %d %d/%d by item %d)", q, idx, cnt + 1, need, item));
+            }
+        }
+        if (!skipped.isEmpty()) {
+            s.log("item " + item + " use actions not generated (packets UNKNOWN / not applicable): " + skipped);
+        }
+        for (byte[] e : ents) {
+            if (e[0] == 3) {
+                s.loot().itemMissions(new PacketReader(e, 4).u32());
+            }
+        }
+        s.mark("ITEM_USE");
+    }
+
+    /** PqShopBuy [npc][item][0][count][total] -> PrShopBuy [0][3][item][count] + entries; bags full -> T2 failure form. */
+    void buy(GameSession s, byte[] body) {
+        if (body.length < 24) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long npc = r.u32();
+        long item = r.u32();
+        r.u32();
+        int count = (int) r.u32();
+        long total = r.u32();
+        Inventory inv = pc(s).inventory();
+        Inventory.AddResult ar = inv.add(item, count);
+        if (ar.added() == 0) {
+            s.send("PrShopBuy", PacketWriter.message("PrShopBuy").zeros(21).toBytes(), "gen(shop buy " + item + " x" + count + ": bags full -> T2 failure form)");
+            return;
+        }
+        long price = count != 0 ? total * ar.added() / count : total;
+        List<byte[]> ents = new ArrayList<>(ar.entries());
+        ents.add(inv.moneyDelta(-price));
+        s.send("PrShopBuy", GameMessages.shopBuy(item, ar.added(), ents), String.format("gen(shop buy %d x%d -%d, npc 0x%08X)", item, ar.added(), price, npc));
+        s.loot().itemMissions(item);
+        s.mark("SHOP_BUY");
+    }
+
+    void sell(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        int count = (int) r.u32();
+        Inventory inv = pc(s).inventory();
+        Inventory.RemoveResult rr = inv.remove(slot, count);
+        if (rr.item() == null) {
+            s.send("PrShopSell", PacketWriter.message("PrShopSell").zeros(25).toBytes(), "gen(shop sell slot " + slot + " empty -> T2 failure form)");
+            return;
+        }
+        long money = (long) (s.data().items().priceUnit(rr.item()) / 4) * rr.removed();
+        inv.addRebuy(rr.item(), rr.removed());
+        List<byte[]> ents = new ArrayList<>(rr.entries());
+        ents.add(inv.moneyDelta(money));
+        s.send("PrShopSell", GameMessages.shopSell(ents, rr.item(), rr.removed(), money), String.format("gen(shop sell slot %d %d x%d +%d)", slot, rr.item(), rr.removed(), money));
+        s.loot().itemMissions(rr.item());
+        s.mark("SHOP_SELL");
+    }
+
+    void rebuy(GameSession s, byte[] body) {
+        int idx = body.length >= 8 ? (int) new PacketReader(body, 4).u32() : 0;
+        Inventory inv = pc(s).inventory();
+        long[] it = inv.takeRebuy(idx);
+        if (it == null) {
+            s.log("PqShopRebuy index " + idx + ": nothing sold - not answered");
+            return;
+        }
+        Inventory.AddResult ar = inv.add(it[0], (int) it[1]);
+        long money = (long) (s.data().items().priceUnit(it[0]) / 4) * ar.added();
+        List<byte[]> ents = new ArrayList<>(ar.entries());
+        ents.add(inv.moneyDelta(-money));
+        s.send("PrShopRebuy", GameMessages.shopRebuy(it[0], ar.added(), ents), String.format("gen(shop rebuy %d x%d -%d)", it[0], ar.added(), money));
+        s.loot().itemMissions(it[0]);
+        s.mark("SHOP_REBUY");
+    }
+
+    /**
+     * PqRepair [type][slot]: 4 = one slot (T1-4 [4][16]), 5 = all worn slots (LIKELY). PrRepair [0][kind 7 per slot +
+     * kind 1 -cost] (T1-4 rebuilt byte-identical). Nothing to repair / type 6: PrRepair [1] = the T3 failure form.
+     */
+    void repair(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long kind = r.u32();
+        int slot = (int) r.u32();
+        List<Integer> slots;
+        if (kind == 4) {
+            slots = List.of(slot);
+        } else if (kind == 5) {
+            slots = IntStream.range(0, Equipment.WORN_SLOTS).boxed().toList();
+        } else {
+            s.send("PrRepair", REPAIR_FAILED, "gen(repair type " + kind + ": failure [1], T3 form)");
+            return;
+        }
+        Inventory.RepairResult rr = pc(s).inventory().repair(slots, s.data().repairCost());
+        rr.skipped().forEach(x -> s.log("PqRepair slot " + x + " not repaired"));
+        if (rr.entries().isEmpty()) {
+            s.send("PrRepair", REPAIR_FAILED, "gen(repair type " + kind + " slot " + slot + ": nothing to repair -> failure [1], T3 form)");
+            return;
+        }
+        s.send("PrRepair", GameMessages.repair(rr.entries()), "gen(repair type " + kind + ": cost " + rr.total() + ")");
+        s.mark("REPAIR");
+    }
+
+    /** PqInvenMove [from][to][i32 n] -> PrInvenMove [0][kind 6 entry]; rejected moves are not answered (codes UNKNOWN). */
+    void move(GameSession s, byte[] body) {
+        if (body.length < 16) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int from = (int) r.u32();
+        int to = (int) r.u32();
+        int n = r.i32();
+        Inventory.MoveResult mr = pc(s).inventory().move(from, to, n, pc(s).level());
+        if (mr.refusal() != null) {
+            s.log("PqInvenMove " + from + " -> " + to + " (n " + n + "): " + mr.refusal() + " - not answered");
+            return;
+        }
+        s.send("PrInvenMove", GameMessages.invenMove(List.of(mr.entry())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
+                mr.itemTo() != 0 ? " (swap with " + mr.itemTo() + ")" : "", n));
+        s.mark("INVEN_MOVE");
+    }
+
+    /**
+     * PqInvenRemove [slot][i32 n] (n -1 = whole slot) -> PrInvenRemove [u8 1][inventory] (T1 handler 0xaabb80 shows
+     * 'invenRemoveFailed' when the first byte is 0). Worn slots refused.
+     */
+    void remove(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        int n = r.i32();
+        Inventory inv = pc(s).inventory();
+        if (Equipment.slotKind(slot, inv.bagSize()) == Equipment.SlotKind.WORN) {
+            s.log("PqInvenRemove slot " + slot + ": worn slot - not answered");
+            return;
+        }
+        if (inv.itemAt(slot) == null) {
+            s.log("PqInvenRemove slot " + slot + ": empty - not answered");
+            return;
+        }
+        Inventory.RemoveResult rr = inv.remove(slot, n < 0 ? inv.countAt(slot) : n);
+        s.send("PrInvenRemove", StatArchive.inventoryBlock(PacketWriter.message("PrInvenRemove").u8(1), rr.entries(), null).toBytes(),
+                "gen(delete slot " + slot + " item " + rr.item() + " x" + rr.removed() + ")");
+        s.save("item delete");
+    }
+
+    /**
+     * PqInvenSort [u8 mode + 3 B][i32 tab][u32] -> PrInvenSort [0][inventory: remove all + set sorted][u32 0][u32 0][u32 0]
+     * (original reader). Localhost sort (T1 answered every sort with nothing moved); tab -1 = every tab.
+     */
+    void sort(GameSession s, byte[] body) {
+        int tab = body.length >= 12 ? new PacketReader(body, 8).i32() : -1;
+        List<Integer> tabs = tab < 0 || tab >= 6 ? List.of(0, 1, 2, 3, 4, 5) : List.of(tab);
+        List<byte[]> ents = new ArrayList<>();
+        for (int k : tabs) {
+            ents.addAll(pc(s).inventory().sortBag(200 * (k + 1)));
+        }
+        PacketWriter w = StatArchive.inventoryBlock(PacketWriter.message("PrInvenSort").u32(0), ents, null).u32(0).u32(0).u32(0);
+        s.send("PrInvenSort", w.toBytes(), "gen(inventory sort tab " + tab + ": " + ents.size() + " entries)");
+        s.save("inventory sort");
+    }
+
+    /**
+     * PqInvenUseAttrCapsule [slot] (속성 캡슐, e.g. 폴로의 장난감): only the T3 FAILURE answer is known (2/2):
+     * PrInvenUseAttrCapsule 29 B [u32 1][u32 item][u8 0][15 B zero mask][u8 0]. The success form is UNKNOWN (no capture)
+     * -> the item stays; test on T2 / K with a real capsule before generating an opening.
+     */
+    void attrCapsule(GameSession s, byte[] body) {
+        int slot = body.length >= 8 ? (int) new PacketReader(body, 4).u32() : -1;
+        Long item = slot < 0 ? null : pc(s).inventory().itemAt(slot);
+        s.send("PrInvenUseAttrCapsule", PacketWriter.message("PrInvenUseAttrCapsule").u32(1).u32(item == null ? 0 : item).u8(0).zeros(15).u8(0).toBytes(),
+                "gen(attribute capsule slot " + slot + " item " + item + ": failure [1], T3 form - success form UNKNOWN)");
+    }
+
+    /** vehicle capsule (ItemClass 93) -> slot -1 + PdVehicleAcquired (the client's own id rule); others: captured replay. */
+    void funcItem(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        long item = r.u32();
+        Inventory inv = pc(s).inventory();
+        Long inSlot = inv.itemAt(slot);
+        Long vid = inSlot != null && inSlot == item ? s.data().items().vehicleForCapsule(item) : null;
+        if (vid == null || !s.data().items().vehicles().containsKey(vid)) {
+            NpcHandlers.replayAll(s, "func_item", body, "FUNC_ITEM");
+            return;
+        }
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), inv.remove(slot, 1).entries()), "gen(capsule " + item + " slot " + slot + " -1)");
+        s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vid), "gen(vehicle " + vid + " from capsule " + item + ")");
+        pc(s).addVehicle(vid);
+        s.mark("FUNC_ITEM");
+    }
+
+    /**
+     * PqSchoolSkillLearn [skill] -> the next level bounded by SkillTable b17 (max level; required character level LIKELY,
+     * logged not enforced), used skill points + cost. PrSchoolSkillLearn rebuilt byte-identical (T1-1 x3, T1-4 x1).
+     */
+    void learn(GameSession s, byte[] body) {
+        Long skill = body.length >= 8 ? new PacketReader(body, 4).u32() : null;
+        Progression.SkillRule rule = skill == null ? null : s.data().progression().skillRule(skill);
+        if (rule == null) {
+            s.log("PqSchoolSkillLearn " + skill + ": not in SkillTable - not answered");
+            return;
+        }
+        PlayerCharacter pc = pc(s);
+        int cur = pc.skillLevel(skill);
+        int next = cur + 1;
+        if (next > rule.maxLevel()) {
+            s.log("PqSchoolSkillLearn " + skill + " already at max level " + rule.maxLevel() + " - not answered");
+            return;
+        }
+        Integer req = next - 1 < rule.requiredLevels().size() ? rule.requiredLevels().get(next - 1) : null;
+        if (req != null && req != 0 && pc.level() < req) {
+            s.log("PqSchoolSkillLearn " + skill + " L" + next + ": SkillTable b17 v[2]=" + req + " > character L" + pc.level() + " (LIKELY req level; not enforced)");
+        }
+        int used;
+        synchronized (pc) {
+            pc.setSkillLevel(skill, next);
+            pc.addUsedSkillPoints(rule.cost());
+            used = pc.usedSkillPoints();
+        }
+        s.send("PrSchoolSkillLearn", GameMessages.schoolSkillLearn(skill, next, used),
+                String.format("gen(skill %d L%d -> L%d / max %d, used SP %d)", skill, cur, next, rule.maxLevel(), used));
+        s.mark("SKILL_LEARN");
+    }
+}
