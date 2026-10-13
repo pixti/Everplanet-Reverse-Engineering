@@ -219,8 +219,8 @@ public final class EntryHandlers {
         boolean ok = ctx.tokens().check(token, TokenRegistry.Kind.GAME);
         s.log("PuChaEnterServer " + body.length + " B, tokenB " + (ok ? "MATCH" : "MISMATCH/absent (answered anyway)"));
         ctx.mark(ctx.hasReached(Milestone.CHA_OUT) ? Milestone.REENTER_SERVER : Milestone.ENTER_SERVER, c.id());
-        Object[] mz = entryMoveZone(s);
-        s.sendMoveZone((byte[]) mz[0], false, (String) mz[1]);
+        Navigation.Move mz = entryMoveZone(s);
+        s.sendMoveZone(mz.moveZone(), false, mz.how());
         ctx.mark(Milestone.MOVE_ZONE, c.id());
     }
 
@@ -229,7 +229,7 @@ public final class EntryHandlers {
      * arrival into that map, else the map entry rule; a dungeon map (instance gone) -> its rebirthMapId town; a map that
      * cannot be entered -> the captured default entry (map 257).
      */
-    private Object[] entryMoveZone(GameSession s) {
+    private Navigation.Move entryMoveZone(GameSession s) {
         PlayerCharacter pc = s.player();
         Integer start = ctx.config().game().startMap();
         Long m = pc.savedMap() == null ? null : pc.savedMap().longValue();
@@ -249,14 +249,14 @@ public final class EntryHandlers {
             pc.setSavedPos(null);
         }
         if (m == null) {
-            return new Object[] {withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + ", no saved map)"};
+            return new Navigation.Move(withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + ", no saved map)");
         }
         if (m == dfltMap && pc.savedPos() == null) {
-            return new Object[] {withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + ")"};
+            return new Navigation.Move(withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + ")");
         }
         if (!nav.enterable(m)) {
             s.log("saved map " + m + ": not enterable - entering the default map instead");
-            return new Object[] {withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + "; saved map " + m + " not enterable)"};
+            return new Navigation.Move(withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + "; saved map " + m + " not enterable)");
         }
         double[] arr = pc.savedPos();
         String what = "last position";
@@ -273,10 +273,11 @@ public final class EntryHandlers {
         Navigation.Move mv = nav.buildMoveZone(m, null, true, arr, s.playerId(), 0);
         if (mv.moveZone() == null) {
             s.log("saved map " + m + ": " + mv.how() + " - entering the default map instead");
-            return new Object[] {withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + "; saved map " + m + " not enterable)"};
+            return new Navigation.Move(withPlayer(dflt, s.playerId()), "fixture(entry map " + dfltMap + "; saved map " + m + " not enterable)");
         }
         PacketReader r = new PacketReader(mv.moveZone(), 36);
-        return new Object[] {mv.moveZone(), String.format("built(saved map %d at %s %.2f,%.2f,%.2f)", m, arr != null ? what : mv.how(), r.f32(), r.f32(), r.f32())};
+        return new Navigation.Move(mv.moveZone(), String.format("built(saved map %d at %s %.2f,%.2f,%.2f)", m, arr != null ? what : mv.how(), r.f32(), r.f32(),
+                r.f32()));
     }
 
     /** the captured default entry with this session's character id (+28). */

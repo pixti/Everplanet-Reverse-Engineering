@@ -71,14 +71,18 @@ public final class Vitals {
         }
     }
 
-    /** {hp, mp, how}: the last client-reported maximum (T1 revive = 100 %), else the login values. */
-    public Object[] reviveHpMp() {
+    /** HP / MP after a revive and where they come from. */
+    public record Revive(int hp, int mp, String how) {
+    }
+
+    /** the last client-reported maximum (T1 revive = 100 %), else the login values. */
+    public Revive reviveHpMp() {
         Progression.MaxHpMp m = statMax();
         if (m.hp() != null && m.mp() != null && m.hp() > 0 && m.mp() > 0) {
-            return new Object[] {m.hp(), m.mp(), "max = " + m.how()};
+            return new Revive(m.hp(), m.mp(), "max = " + m.how());
         }
         PlayerCharacter c = pc();
-        return new Object[] {Math.max(c.loginHp(), c.hp()), Math.max(c.loginMp(), c.mp()), "max UNKNOWN (" + m.how() + ") -> login HP / MP"};
+        return new Revive(Math.max(c.loginHp(), c.hp()), Math.max(c.loginMp(), c.mp()), "max UNKNOWN (" + m.how() + ") -> login HP / MP");
     }
 
     /**

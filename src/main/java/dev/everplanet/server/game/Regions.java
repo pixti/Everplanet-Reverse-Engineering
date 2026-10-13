@@ -36,7 +36,11 @@ public final class Regions {
 
     private final GameSession s;
     private Set<Object> inside = new HashSet<>();
-    private final Map<Object, Object[]> spaceKeys = new HashMap<>();      // key -> {Space, name}
+    /** an event space a reactor area runs, with its display name. */
+    private record SpaceKey(Space space, String name) {
+    }
+
+    private final Map<Object, SpaceKey> spaceKeys = new HashMap<>();
 
     Regions(GameSession s) {
         this.s = s;
@@ -112,9 +116,9 @@ public final class Regions {
         }
         for (Object key : old) {
             if (!(key instanceof Long)) {
-                Object[] sk = spaceKeys.get(key);
+                SpaceKey sk = spaceKeys.get(key);
                 if (sk != null) {
-                    actions(key, (Space) sk[0], false, (String) sk[1], why);
+                    actions(key, sk.space(), false, sk.name(), why);
                 }
             }
         }
@@ -123,7 +127,7 @@ public final class Regions {
     /** a reactor area was entered (key = the reactor instance). */
     public void spaceEnter(Object key, Space sc, String name) {
         inside.add(key);
-        spaceKeys.put(key, new Object[] {sc, name});
+        spaceKeys.put(key, new SpaceKey(sc, name));
         actions(key, sc, true, name, null);
     }
 
@@ -142,7 +146,7 @@ public final class Regions {
     }
 
     private Set<Long> regionBuffs(Object key) {
-        Space sc = key instanceof Long rid ? regionSpace(rid) : (spaceKeys.containsKey(key) ? (Space) spaceKeys.get(key)[0] : null);
+        Space sc = key instanceof Long rid ? regionSpace(rid) : (spaceKeys.containsKey(key) ? spaceKeys.get(key).space() : null);
         Set<Long> out = new HashSet<>();
         if (sc != null) {
             for (JsonNode a : sc.enter()) {

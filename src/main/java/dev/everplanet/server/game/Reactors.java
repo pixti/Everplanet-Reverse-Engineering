@@ -195,10 +195,10 @@ public final class Reactors {
         if (tr == null) {
             return;
         }
-        Object[] why = check(tr.actions());
+        Refusal why = check(tr.actions());
         if (why != null) {
-            long mid = (long) why[0];
-            String text = (String) why[1];
+            long mid = why.message();
+            String text = why.text();
             s.send("PrReactorTrigger", GameMessages.reactorTriggerFail(r.inst, r.reactorId, mid),
                     String.format("gen(reactor 0x%08X %d refused: msg %d %s)", r.inst, r.reactorId, mid, text));
             if (!text.isEmpty() && mid == 0) {
@@ -238,13 +238,17 @@ public final class Reactors {
         return new long[] {Json.asLong(v.get(3)), n};
     }
 
-    /** message id and text of a condition action: [text, flag, msg id, ...]. */
-    private static Object[] message(JsonNode v) {
-        long mid = v.size() > 2 && Json.isInt(v.get(1)) && Json.asLong(v.get(1)) != 0 && Json.isInt(v.get(2)) ? Json.asLong(v.get(2)) : 0;
-        return new Object[] {mid, v.size() > 0 && v.get(0).isTextual() ? v.get(0).asText() : ""};
+    /** a refused trigger: the client message id (0 = none) and the reason text. */
+    private record Refusal(long message, String text) {
     }
 
-    private Object[] check(List<JsonNode> actions) {
+    /** message id and text of a condition action: [text, flag, msg id, ...]. */
+    private static Refusal message(JsonNode v) {
+        long mid = v.size() > 2 && Json.isInt(v.get(1)) && Json.asLong(v.get(1)) != 0 && Json.isInt(v.get(2)) ? Json.asLong(v.get(2)) : 0;
+        return new Refusal(mid, v.size() > 0 && v.get(0).isTextual() ? v.get(0).asText() : "");
+    }
+
+    private Refusal check(List<JsonNode> actions) {
         var pc = s.player();
         for (JsonNode a : actions) {
             String n = Json.action(a);
@@ -253,23 +257,22 @@ public final class Reactors {
                 long q = Json.asLong(v.get(4));
                 int mi = (int) Json.asLong(v.get(5));
                 if (!pc.quests().isActive(q)) {
-                    return new Object[] {message(v)[0], "quest " + q + " not active"};
+                    return new Refusal(message(v).message(), "quest " + q + " not active");
                 }
                 var ms = s.services().quests().missions(q);
                 int cnt = pc.quests().count(q, mi);
                 if (mi < ms.size() && cnt >= 0 && ms.get(mi).count() > 0 && cnt >= ms.get(mi).count()) {
-                    return new Object[] {message(v)[0], "quest " + q + " mission " + mi + " already complete"};
+                    return new Refusal(message(v).message(), "quest " + q + " mission " + mi + " already complete");
                 }
             } else if ("PiPlanetDailyGift".equals(n)) {
                 if (PlanetData.today().equals(pc.planetWellDay())) {
-                    return new Object[] {PlanetData.DAILY_REFUSED, "planet spring already used today"};
+                    return new Refusal(PlanetData.DAILY_REFUSED, "planet spring already used today");
                 }
             } else if ("PiItemCheck".equals(n) || "PiItemTake".equals(n)) {
                 long[] ic = itemCount(v);
                 if (pc.inventory().countOf(ic[0]) < ic[1]) {
-                    Object[] m = message(v);
-                    String t = (String) m[1];
-                    return new Object[] {m[0], t.isEmpty() ? "item " + ic[0] + " x" + ic[1] + " needed" : t};
+                    Refusal m = message(v);
+                    return new Refusal(m.message(), m.text().isEmpty() ? "item " + ic[0] + " x" + ic[1] + " needed" : m.text());
                 }
             }
         }

@@ -277,16 +277,23 @@ public final class GameAdmin {
         return true;
     }
 
+    /** the maximum HP / MP, or the current values when the maximum is unknown. */
+    private int[] max() {
+        var m = s.vitals().statMax();
+        PlayerCharacter c = s.player();
+        return new int[] {m.hp() == null || m.hp() <= 0 ? c.hp() : m.hp(), m.mp() == null || m.mp() <= 0 ? c.mp() : m.mp()};
+    }
+
     public boolean heal() {
         PlayerCharacter c = s.player();
         if (c.isDead()) {
             say("사망 상태입니다");
             return false;
         }
-        var m = s.vitals().statMax();
-        c.setHpMp(m.hp(), m.mp());
-        s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), m.hp(), m.mp(), null), "gen(test command full HP/MP)");
-        say("HP/MP " + m.hp() + "/" + m.mp());
+        int[] m = max();
+        c.setHpMp(m[0], m[1]);
+        s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), m[0], m[1], null), "gen(test command full HP/MP)");
+        say("HP/MP " + m[0] + "/" + m[1]);
         return true;
     }
 
@@ -302,14 +309,15 @@ public final class GameAdmin {
             return null;
         }
         var m = s.vitals().statMax();
+        boolean known = m.hp() != null && m.mp() != null && m.hp() > 0 && m.mp() > 0;
         if (hp != null) {
-            c.setHp((int) Math.max(1, Math.min(hp, m.hp() > 0 ? m.hp() : hp)));
+            c.setHp((int) Math.max(1, known ? Math.min(hp, m.hp()) : hp));
         }
         if (mp != null) {
-            c.setMp((int) Math.max(0, Math.min(mp, m.mp() > 0 ? m.mp() : mp)));
+            c.setMp((int) Math.max(0, known ? Math.min(mp, m.mp()) : mp));
         }
         s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), hp != null ? c.hp() : null, mp != null ? c.mp() : null, null), "gen(test set HP/MP)");
-        say("HP " + c.hp() + " / " + m.hp() + "  MP " + c.mp() + " / " + m.mp());
+        say("HP " + c.hp() + " / " + (known ? m.hp() : "?") + "  MP " + c.mp() + " / " + (known ? m.mp() : "?"));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("hp", c.hp());
         out.put("mp", c.mp());

@@ -33,8 +33,8 @@ public final class CharacterFactory {
     public static final int START_MAP = 257;
     public static final List<Double> START_POS = List.of(65.10698699951172, 285.9067077636719, -3.3205599784851074);
     /** Aron / Bomby start as their 2nd job at level 30 (K ContentDb hides cadet/regular; first SkillLearnReq level 30). */
-    private static final Map<String, Object[]> SPECIAL_START = Map.of(
-            "aron", new Object[] {"roseAron", 45, 30}, "bomby", new Object[] {"blastBomby", 51, 30});
+    private static final Map<String, StartJob> SPECIAL_START = Map.of(
+            "aron", new StartJob("roseAron", 45, 30), "bomby", new StartJob("blastBomby", 51, 30));
     private static final Map<String, Integer> QUICK_TYPE = Map.of("skill", 1, "item", 2);
 
     /** a parsed PqChaCreate. */
@@ -61,7 +61,11 @@ public final class CharacterFactory {
     public record StartJob(String jobName, int job, int level) {
     }
 
-    private record ClassData(List<long[]> equip, List<long[]> bag, List<Object[]> quick, List<Long> skills) {
+    /** a start quick slot of a class (JobClassDb QuickSlot). */
+    private record Quick(int slot, String type, long id) {
+    }
+
+    private record ClassData(List<long[]> equip, List<long[]> bag, List<Quick> quick, List<Long> skills) {
     }
 
     private final ItemData items;
@@ -75,9 +79,9 @@ public final class CharacterFactory {
     }
 
     public static StartJob startJob(String cls) {
-        Object[] s = SPECIAL_START.get(cls);
+        StartJob s = SPECIAL_START.get(cls);
         if (s != null) {
-            return new StartJob((String) s[0], (int) s[1], (int) s[2]);
+            return s;
         }
         return new StartJob("cadet" + Character.toUpperCase(cls.charAt(0)) + cls.substring(1), Progression.CLASS_JOBS.get(cls)[0], 1);
     }
@@ -101,11 +105,10 @@ public final class CharacterFactory {
                     bag.add(new long[] {Long.parseLong(e.getAttribute("itemId")), Long.parseLong(e.getAttribute("count"))});
                 }
             }
-            List<Object[]> quick = new ArrayList<>();
+            List<Quick> quick = new ArrayList<>();
             if (qc != null) {
                 for (Element e : XmlFile.all(qc, "QuickSlot")) {
-                    quick.add(new Object[] {Integer.parseInt(e.getAttribute("slotIdx")), e.getAttribute("type"),
-                            Long.parseLong(e.getAttribute("cmdId"))});
+                    quick.add(new Quick(Integer.parseInt(e.getAttribute("slotIdx")), e.getAttribute("type"), Long.parseLong(e.getAttribute("cmdId"))));
                 }
             }
             StartJob sj = startJob(c);
@@ -145,14 +148,14 @@ public final class CharacterFactory {
         ClassData db = jobDb.get().get(cls);
         Inventory inv = new Inventory(items, bagSize);
         Map<Integer, byte[]> worn = new LinkedHashMap<>();
-        Object[][] looks = {{req.face(), null}, {req.skin(), req.skinColour()}, {req.hair(), req.hairColour()}};
-        for (Object[] l : looks) {
-            long item = (long) l[0];
-            List<Integer> sl = Equipment.equipSlots(items, item);
+        record Look(long item, Integer colour) {
+        }
+        for (Look l : List.of(new Look(req.face(), null), new Look(req.skin(), req.skinColour()), new Look(req.hair(), req.hairColour()))) {
+            List<Integer> sl = Equipment.equipSlots(items, l.item());
             if (sl.isEmpty()) {
-                throw new IllegalArgumentException("look item " + item + " has no worn slot");
+                throw new IllegalArgumentException("look item " + l.item() + " has no worn slot");
             }
-            worn.put(sl.get(0), lookRecord(item, (Integer) l[1]));
+            worn.put(sl.get(0), lookRecord(l.item(), l.colour()));
         }
         for (long[] e : db.equip()) {
             long item = req.gender() == 2 ? e[1] : e[0];
@@ -169,10 +172,9 @@ public final class CharacterFactory {
         for (int i = 0; i < ChaSelectSerializer.QUICK_SLOTS; i++) {
             quick.add(new ArrayList<>(List.of(0L, 0L)));
         }
-        for (Object[] q : db.quick()) {
-            int idx = (int) q[0];
-            if (idx >= 0 && idx < ChaSelectSerializer.QUICK_SLOTS) {
-                quick.set(idx, new ArrayList<>(List.of((long) QUICK_TYPE.getOrDefault((String) q[1], 0), (long) q[2])));
+        for (Quick q : db.quick()) {
+            if (q.slot() >= 0 && q.slot() < ChaSelectSerializer.QUICK_SLOTS) {
+                quick.set(q.slot(), new ArrayList<>(List.of((long) QUICK_TYPE.getOrDefault(q.type(), 0), q.id())));
             }
         }
         Progression.MaxHpMp m = progression.playerMaxHpMp(sj.job(), sj.level());

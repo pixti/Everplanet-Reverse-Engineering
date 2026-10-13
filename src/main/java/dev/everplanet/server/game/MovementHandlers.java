@@ -438,9 +438,9 @@ public final class MovementHandlers {
         } else if (kind != null && kind == WAYPOINT && d.map != null && waypoint(s, d.map, d.pos) != null) {
             dest = d.map.longValue();
             what = "travel point of this map";
-            Object[] w = waypoint(s, d.map, d.pos);
-            pos = (double[]) w[0];
-            how = (String) w[1];
+            MapState.Placement w = waypoint(s, d.map, d.pos);
+            pos = w.pos();
+            how = w.how();
         } else if (kind != null && kind == WAYPOINT && pc.waypoint() != null) {
             dest = pc.waypoint().longValue();
             what = "saved travel point";
@@ -478,16 +478,16 @@ public final class MovementHandlers {
             s.log("PuCharRebirth [" + kind + "] -> map " + dest + ": " + mv.how() + " - not answered");
             return;
         }
-        Object[] hm = s.vitals().reviveHpMp();
-        int hp = (int) hm[0];
-        int mp = (int) hm[1];
+        Vitals.Revive hm = s.vitals().reviveHpMp();
+        int hp = hm.hp();
+        int mp = hm.mp();
         pc.setHpMp(hp, mp);
         pc.setDeath(null);
         PacketReader r = new PacketReader(mv.moveZone(), 36);
         double[] at = {r.f32(), r.f32(), r.f32()};
         s.setRevivePos(at);
         byte[] hpmp = StatArchive.hpMp(s.playerId(), hp, mp, null);
-        s.send("PdStatArchive", hpmp, "gen(revive HP " + hp + " MP " + mp + ", " + hm[2] + ")");
+        s.send("PdStatArchive", hpmp, "gen(revive HP " + hp + " MP " + mp + ", " + hm.how() + ")");
         s.sendMoveZone(mv.moveZone(), true, String.format("gen(revive %s -> map %d at %.2f,%.2f,%.2f, %s)", what, dest, at[0], at[1], at[2], how));
         s.send("PdStatArchive", hpmp, "gen(revive HP/MP again after PdChaMoveZone, T1 2/2)");
         // T3 2nd capture + user: a revive at a travel point attaches 1023001 '기절 후유증' in the field too
@@ -506,7 +506,7 @@ public final class MovementHandlers {
      * the travel point region (MoRegion whose RegionTable name has '여행 거점') of a map nearest to a position:
      * {pos, how} or null.
      */
-    private static Object[] waypoint(GameSession s, long map, List<Double> near) {
+    private static MapState.Placement waypoint(GameSession s, long map, List<Double> near) {
         MapState ms = s.services().world().map(map);
         if (ms == null) {
             return null;
@@ -524,6 +524,6 @@ public final class MovementHandlers {
         double nx = near != null && near.size() >= 2 ? near.get(0) : cands.get(0).pos()[0];
         double ny = near != null && near.size() >= 2 ? near.get(1) : cands.get(0).pos()[1];
         MapFile.Region best = cands.stream().min(Comparator.comparingDouble(r -> Math.pow(r.pos()[0] - nx, 2) + Math.pow(r.pos()[1] - ny, 2))).get();
-        return new Object[] {best.pos(), "travel point region " + best.region() + " " + s.regions().regionName(best.region())};
+        return new MapState.Placement(best.pos(), "travel point region " + best.region() + " " + s.regions().regionName(best.region()));
     }
 }
