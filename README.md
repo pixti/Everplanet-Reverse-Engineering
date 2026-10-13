@@ -67,7 +67,7 @@ build\install\everplanet-server\bin\everplanet-server.bat --reference-root ..\Ev
   `--save-dir`, `--import-saves`, `--no-save` 로 바꿀 수 있습니다.
 - 옵션 목록: 잘못된 옵션을 주면 전체 사용법이 출력됩니다. 게임 옵션은 Python `ep_server.py` 와 이름·기본값이 같습니다.
 - Ctrl+C 로 종료 (종료 시 저장).
-- 테스트 도구: 기준 프로젝트의 GameConsole GUI(`py -3.13 ..\EverPlanet	ools\local_server\game_console.py`)가
+- 테스트 도구: 기준 프로젝트의 GameConsole GUI(`py -3.13 ..\EverPlanet\tools\local_server\game_console.py`)가
   관리자 채널(127.0.0.1:3399, `--admin-port 0` 이면 꺼짐)로 이동·아이템·EXP·회복·몬스터 생성 명령을 보냅니다.
 
 ## 테스트
