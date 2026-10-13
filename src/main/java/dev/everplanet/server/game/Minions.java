@@ -261,6 +261,7 @@ public final class Minions {
         int pdef = (int) s.data().combat().monsterDefense(m.level)[0];
         HitFormula.Hit h = HitFormula.monsterHit(attack, mult, p.level, pdef, s.rng(), m.level, p.prof == null ? null : p.prof.dps(), false);
         boolean miss = h.kind() == StatArchive.HIT_DODGE;
+        boolean fresh = !m.engaged();
         int dmg = miss ? 0 : Math.min(m.hp, h.damage());
         m.hp -= dmg;
         s.send("PdStatArchive", StatArchive.hitT3(m.inst, m.hp, dmg, miss, p.inst, skill, lvl),
@@ -270,6 +271,10 @@ public final class Minions {
                 SkillHandlers.hitBuffs(s, m, skill, lvl);
             }
             s.monsters().afterDamage(m);
+            if (m.hp > 0 && m.tauntInst == 0 && fresh) {
+                // T3: a monster the pet hits first turns on the pet (PdIntelChangeState 4 / 5 [pet])
+                s.monsters().taunt(m, p.inst, () -> p.body.position(now()));
+            }
         }
     }
 
