@@ -1,0 +1,493 @@
+package dev.everplanet.server.skill;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.data.DttbTable;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.data.Lazy;
+import dev.everplanet.server.data.Numbers;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Interpretations of the Korean SkillTable (Python reference: world_state.py skill helpers).
+ *
+ * <pre>
+ * b16 = base 'Skill' record {"@": "Skill", "v": [flags, ...]}
+ * b17 = [max level, one 'Skill' entry per level]; entry v holds Sr* sub-records (SrDamage, SrHeal, SrBuff, SrWarp ...)
+ * </pre>
+ * Field positions are read from the record layouts the reference decoded; each method states its evidence level.
+ */
+public final class SkillData {
+
+    /** heal of a potion / water skill level: SrHeal [flags, a, b] and the level's text. */
+    public record Heal(long flags, long a, long b, String text) {
+    }
+
+    /** amounts of a heal for given maxima. */
+    public record HealAmounts(long hp, long mp, long hpOverTime, long hpPerTick, long mpOverTime, long mpPerTick) {
+    }
+
+    /** area skill shape in WORLD units (SUSPECTED field meanings, two records decoded). */
+    public record Area(int intervalMs, int ticks, double radius, double range) {
+    }
+
+    /** damage coefficients d = dmgDamage, base = dmgAttrBonusBase, r = dmgAttrBonusRatio. */
+    public record DamageCoef(double d, double base, double r) {
+    }
+
+    /** a monster skill: hit ms of its record and the SrDamage multiplier (null when absent). */
+    public record MonsterSkill(long skill, long hitMs, Double mult) {
+    }
+
+    public static final int COST_MP = 4;
+    public static final int COST_FP = 16;
+
+    private final Lazy<DttbTable> table;
+
+    public SkillData(DataRoot root) {
+        this.table = Lazy.of(() -> root.kTable("SkillTable"));
+    }
+
+    private JsonNode row(long skill) {
+        return table.get().row(skill);
+    }
+
+    /** the level entries of b17 that are dicts (Python: [x for x in b17[1:] if isinstance(x, dict)]). */
+    private static List<JsonNode> levelEntries(JsonNode b17, boolean skillOnly) {
+        List<JsonNode> out = new ArrayList<>();
+        if (b17 == null || !b17.isArray()) {
+            return out;
+        }
+        for (int i = 1; i < b17.size(); i++) {
+            JsonNode x = b17.get(i);
+            if (x.isObject() && (!skillOnly || "Skill".equals(Json.action(x)))) {
+                out.add(x);
+            }
+        }
+        return out;
+    }
+
+    /** entries[max(0, min(len, level) - 1)] (Python level clamp). */
+    private static JsonNode pick(List<JsonNode> entries, int level) {
+        if (entries.isEmpty()) {
+            return null;
+        }
+        int lv = level <= 0 ? 1 : level;
+        return entries.get(Math.max(0, Math.min(entries.size(), lv) - 1));
+    }
+
+    /** first sub-record named {@code name} in a list of values. */
+    private static JsonNode sub(JsonNode values, String name) {
+        for (JsonNode x : Json.list(values)) {
+            if (name.equals(Json.action(x))) {
+                return x;
+            }
+        }
+        return null;
+    }
+
+    // ---- cooldowns ----------------------------------------------------------------------------------------------------
+
+    /**
+     * cooldown: b16 'Skill' record, the first int 100..600000 followed by 0 (2150002 5000, 2160003 2000 = the T1
+     * cooldown archives; LIKELY - the record layout is flag-driven). Default 2000.
+     */
+    public long cooldownMs(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        JsonNode v = b16 != null && b16.isObject() ? b16.get("v") : null;
+        int n = Json.size(v);
+        for (int i = 3; i < n - 1; i++) {
+            JsonNode x = v.get(i);
+            if (Json.isInt(x) && Json.asLong(x) >= 100 && Json.asLong(x) <= 600000 && Json.isInt(v.get(i + 1)) && Json.asLong(v.get(i + 1)) == 0) {
+                return Json.asLong(x);
+            }
+        }
+        return 2000;
+    }
+
+    /**
+     * level-entry cooldown: 'Skill' v = [flags 0x200040, cooldown ms, 4 (MP), MP, ...] (미끄러지기 2160010 L1..3
+     * 6000 / 5000 / 4000 = tooltip), else the base rule. LIKELY.
+     */
+    public long levelCooldownMs(long skill, int level) {
+        JsonNode r = row(skill);
+        JsonNode e = r == null ? null : pick(levelEntries(r.get("b17"), true), level);
+        JsonNode v = e == null ? null : e.get("v");
+        if (Json.size(v) > 3 && Json.isInt(v.get(0)) && (Json.asLong(v.get(0)) & 0x40) != 0 && Json.isInt(v.get(1))
+                && Json.asLong(v.get(1)) >= 100 && Json.asLong(v.get(1)) <= 600000 && Json.isInt(v.get(2)) && Json.asLong(v.get(2)) == 4) {
+            return Json.asLong(v.get(1));
+        }
+        return cooldownMs(skill);
+    }
+
+    // ---- costs ----------------------------------------------------------------------------------------------------------
+
+    /**
+     * MP cost of a skill level: 'Skill' v = [flags, ..]; flags & 0x100 with no bits 0x02..0x80 -> after the optional
+     * description (flags & 1) [u32 cost type][u32 amount], type 4 = MP (T1: 2150004 L1 1, 2150003 L1..3 1/2/3).
+     * [0x200140][cooldown][4][amount] form (미끄러지기 L1 11 MP) LIKELY.
+     */
+    public long mpCost(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null || Json.size(r.get("b17")) < 2) {
+            return 0;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        if (e == null) {
+            return 0;
+        }
+        JsonNode v = e.get("v");
+        long f = Json.size(v) > 0 && Json.isInt(v.get(0)) ? Json.asLong(v.get(0)) : 0;
+        if ((f & 0x40) != 0 && (f & 0xBE) == 0 && Json.size(v) > 3 && Json.isInt(v.get(2)) && Json.asLong(v.get(2)) == COST_MP && Json.isInt(v.get(3))) {
+            return Json.asLong(v.get(3));
+        }
+        if ((f & 0x100) == 0 || (f & 0xFE) != 0) {
+            return 0;
+        }
+        int p = (f & 1) != 0 ? 2 : 1;
+        if (Json.size(v) > p + 1 && Json.isInt(v.get(p)) && Json.asLong(v.get(p)) == COST_MP && Json.isInt(v.get(p + 1))) {
+            return Json.asLong(v.get(p + 1));
+        }
+        return 0;
+    }
+
+    /** [level entry 'Skill' v, base b16 'Skill' v] (either may be missing). */
+    private List<JsonNode> levelBlocks(long skill, int level) {
+        JsonNode r = row(skill);
+        List<JsonNode> out = new ArrayList<>();
+        if (r == null) {
+            return out;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        if (e != null) {
+            out.add(Json.values(e));
+        }
+        JsonNode b16 = r.get("b16");
+        if (b16 != null && b16.isObject() && "Skill".equals(Json.action(b16))) {
+            out.add(Json.values(b16));
+        }
+        return out;
+    }
+
+    /**
+     * rogue bubble cost: cost pair [type 16][amount] after one value per flag bit 0..7 (flags & 0x100 = cost
+     * present) - 18 rows, all rogue 2040xxx, amount 100 = one bubble. LIKELY.
+     */
+    public long fpCost(long skill, int level) {
+        for (JsonNode v : levelBlocks(skill, level)) {
+            long f = Json.size(v) > 0 && Json.isInt(v.get(0)) ? Json.asLong(v.get(0)) : 0;
+            if ((f & 0x100) == 0) {
+                continue;
+            }
+            int p = 1 + Long.bitCount(f & 0xff);
+            if (Json.size(v) > p + 1 && Json.isInt(v.get(p)) && Json.asLong(v.get(p)) == COST_FP && Json.isInt(v.get(p + 1))) {
+                return Json.asLong(v.get(p + 1));
+            }
+        }
+        return 0;
+    }
+
+    /** SrDamage v = [mask hex (fields 0..23), values..] -> {field: raw value}. */
+    private static Map<Integer, JsonNode> srFieldsWide(JsonNode sr) {
+        JsonNode v = Json.values(sr);
+        Map<Integer, JsonNode> out = new HashMap<>();
+        if (Json.size(v) == 0 || !v.get(0).isTextual()) {
+            return out;
+        }
+        String mask = v.get(0).asText();
+        List<Integer> bits = new ArrayList<>();
+        for (int k = 0; k < mask.length() / 2; k++) {
+            int b = Integer.parseInt(mask.substring(2 * k, 2 * k + 2), 16);
+            for (int i = 0; i < 8; i++) {
+                if ((b >> i & 1) != 0) {
+                    bits.add(8 * k + i);
+                }
+            }
+        }
+        for (int i = 0; i < bits.size() && i + 1 < v.size(); i++) {
+            out.put(bits.get(i), v.get(i + 1));
+        }
+        return out;
+    }
+
+    /**
+     * bubble gain {main weapon, sub weapon} in FP: SrDamage field 14 = u64 (low 32 main, high 32 sub), tooltip
+     * '버블획득: 주무기 {dmgFpGain}% / 보조 무기 {dmgFpGainSub}%'. LIKELY. Level entry over the base record.
+     */
+    public long[] fpGain(long skill, int level) {
+        JsonNode r = row(skill);
+        Long raw = null;
+        List<JsonNode> blocks = new ArrayList<>();
+        if (r != null) {
+            JsonNode b16 = r.get("b16");
+            blocks.add(b16 != null && b16.isObject() ? b16.get("v") : b16);
+        }
+        List<JsonNode> lb = levelBlocks(skill, level);
+        if (!lb.isEmpty()) {
+            blocks.add(lb.get(0));
+        }
+        for (JsonNode vals : blocks) {
+            for (JsonNode x : Json.list(vals)) {
+                if ("SrDamage".equals(Json.action(x))) {
+                    JsonNode f = srFieldsWide(x).get(14);
+                    if (Json.isInt(f)) {
+                        raw = Json.asLong(f);
+                    }
+                }
+            }
+        }
+        return raw == null ? new long[] {0, 0} : new long[] {raw & 0xffffffffL, raw >>> 32};
+    }
+
+    // ---- effects ------------------------------------------------------------------------------------------------------
+
+    /** SrHeal of a skill level: flags 0x01 HP flat, 0x02 HP %, 0x04 HP over time, 0x08 MP flat, 0x10 MP %, 0x20 MP over time. */
+    public Heal heal(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null || Json.size(r.get("b17")) < 2) {
+            return null;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), false), level);
+        if (e == null) {
+            return null;
+        }
+        for (JsonNode x : Json.list(e.get("v"))) {
+            if ("SrHeal".equals(Json.action(x)) && Json.size(Json.values(x)) >= 3) {
+                JsonNode v = Json.values(x);
+                String text = "";
+                for (JsonNode y : Json.list(e.get("v"))) {
+                    if (y.isTextual()) {
+                        text = y.asText();
+                        break;
+                    }
+                }
+                return new Heal(Json.asLong(v.get(0)), Json.asLong(v.get(1)), Json.asLong(v.get(2)), text);
+            }
+        }
+        return null;
+    }
+
+    /** instant / over-time amounts of a heal (Python world_state.heal_amounts). */
+    public static HealAmounts healAmounts(Heal h, Integer maxHp, Integer maxMp) {
+        long f = h.flags();
+        long a = h.a();
+        long b = h.b();
+        long hp = 0;
+        long mp = 0;
+        long hot = 0;
+        long hotT = 0;
+        long mot = 0;
+        long motT = 0;
+        if ((f & 0x01) != 0 && (f & 0x04) == 0) {
+            hp = a;
+        }
+        if ((f & 0x02) != 0 && (f & 0x04) == 0) {
+            hp = percent(a, maxHp);
+        }
+        if ((f & 0x08) != 0 && (f & 0x20) == 0) {
+            mp = (f & 0x07) != 0 ? b : a;                  // 9: HP a + MP b; 8 alone: MP a
+        }
+        if ((f & 0x10) != 0 && (f & 0x20) == 0) {
+            mp = percent((f & 0x07) != 0 ? b : a, maxMp);
+        }
+        if ((f & 0x04) != 0) {
+            hot = (f & 0x02) != 0 ? percent(a, maxHp) : a;
+            hotT = (f & 0x02) != 0 ? Math.max(1, hot / 5) : Math.max(1, b);
+        }
+        if ((f & 0x20) != 0) {
+            mot = (f & 0x10) != 0 ? percent(a, maxMp) : a;
+            motT = (f & 0x10) != 0 ? Math.max(1, mot / 5) : Math.max(1, b);
+        }
+        return new HealAmounts(hp, mp, hot, hotT, mot, motT);
+    }
+
+    /** int(f32(bits) x max / 100) - Python pct(). */
+    private static long percent(long bits, Integer max) {
+        return (long) (Numbers.f32Bits(bits) * (max == null ? 0 : max) / 100.0);
+    }
+
+    /** SrWarp values of a warp skill level: [1, 1] saved travel point, [3, 2, map] fixed map; null when absent. */
+    public List<Long> srWarp(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode w = e == null ? null : sub(e.get("v"), "SrWarp");
+        if (w == null) {
+            return null;
+        }
+        List<Long> out = new ArrayList<>();
+        for (JsonNode x : Json.values(w)) {
+            out.add(Json.isInt(x) ? Json.asLong(x) : null);
+        }
+        return out;
+    }
+
+    /** SrBuff buff id of a skill level (SrBuff [.., .., .., buff id]), or null. */
+    public Long srBuff(long skill, int level) {
+        JsonNode e = levelEntry(skill, level);
+        JsonNode b = e == null ? null : sub(e.get("v"), "SrBuff");
+        if (b == null || Json.size(Json.values(b)) < 4) {
+            return null;
+        }
+        JsonNode id = Json.values(b).get(3);
+        return Json.isInt(id) ? Json.asLong(id) : null;
+    }
+
+    private JsonNode levelEntry(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null || !r.has("b17") || !r.get("b17").isArray()) {
+            return null;
+        }
+        return pick(levelEntries(r.get("b17"), false), level);
+    }
+
+    /**
+     * SkillTable b17 'Skill' of a monster skill: hit ms = the first integer after the first field (CONFIRMED 400/400
+     * T1 hit records), projectile flag 0x4 [flag][f32 speed][cast ms] -> cast ms; mult = SrDamage float (a 64-bit value
+     * = two f32 [low][high]: HIGH is the multiplier - low 24 DISPROVEN, high 2.0 LIKELY).
+     */
+    public MonsterSkill monsterSkill(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b17 = r == null ? null : r.get("b17");
+        if (Json.size(b17) < 2 || !b17.get(1).isObject()) {
+            return null;
+        }
+        JsonNode v = Json.values(b17.get(1));
+        boolean proj = Json.size(v) > 2 && Json.isInt(v.get(0)) && (Json.asLong(v.get(0)) & 4) != 0
+                && Json.isInt(v.get(1)) && Json.isInt(v.get(2));
+        long hitMs = 0;
+        if (proj) {
+            hitMs = Json.asLong(v.get(2));
+        } else {
+            for (int i = 1; i < v.size(); i++) {
+                if (Json.isInt(v.get(i))) {
+                    hitMs = Json.asLong(v.get(i));
+                    break;
+                }
+            }
+        }
+        Double mult = null;
+        for (JsonNode x : v) {
+            if ("SrDamage".equals(Json.action(x)) && Json.size(Json.values(x)) > 1) {
+                JsonNode raw = Json.values(x).get(1);
+                if (Json.isInt(raw)) {
+                    long bits = Json.asLong(raw);
+                    boolean wide = raw.isBigInteger() || bits > 0xffffffffL || bits < 0;
+                    mult = Numbers.f32Bits(wide ? bits >>> 32 : bits);
+                }
+            }
+        }
+        return new MonsterSkill(skill, hitMs, mult);
+    }
+
+    /** SrDamage fields of byte 0 of the mask; field 3 kept as an int, others as float32. */
+    private static Map<Integer, Double> srFields(JsonNode sr) {
+        JsonNode v = Json.values(sr);
+        Map<Integer, Double> out = new HashMap<>();
+        if (Json.size(v) == 0 || !v.get(0).isTextual()) {
+            return out;
+        }
+        int mask = Integer.parseInt(v.get(0).asText().substring(0, 2), 16);
+        int k = 1;
+        for (int i = 0; i < 8; i++) {
+            if ((mask >> i & 1) != 0 && k < v.size()) {
+                JsonNode x = v.get(k);
+                if (i == 3) {
+                    out.put(i, x.asDouble());
+                } else {
+                    out.put(i, Json.isInt(x) ? Numbers.f32Bits(Json.asLong(x)) : x.asDouble());
+                }
+                k++;
+            }
+        }
+        return out;
+    }
+
+    /** dmgDamage / dmgAttrBonusBase / dmgAttrBonusRatio of a skill level (level entry over the base record), or null. */
+    public DamageCoef damageCoef(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null) {
+            return null;
+        }
+        Map<Integer, Double> f = new HashMap<>();
+        JsonNode b16 = r.get("b16");
+        if (b16 != null && b16.isObject()) {
+            for (JsonNode x : Json.values(b16)) {
+                if ("SrDamage".equals(Json.action(x))) {
+                    f.putAll(srFields(x));
+                }
+            }
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        if (e != null) {
+            for (JsonNode x : Json.values(e)) {
+                if ("SrDamage".equals(Json.action(x))) {
+                    f.putAll(srFields(x));
+                }
+            }
+        }
+        if (f.isEmpty()) {
+            return null;
+        }
+        return new DamageCoef(f.getOrDefault(0, 1.0), f.getOrDefault(3, 0.0), f.getOrDefault(4, 0.0));
+    }
+
+    /**
+     * SrAreaEvent of a player skill (SUSPECTED meanings from 2160003 / 2160007): floats > 0x3f000000 among v[7:];
+     * range = largest float >= 5 except 8.0 (flight speed), radius = largest in 0.5..5 (default 2.0), ticks v[6] (1..10),
+     * projectile (range > 0) = one pass.
+     */
+    public Area area(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        JsonNode v = null;
+        if (b16 != null && b16.isObject()) {
+            for (JsonNode x : Json.values(b16)) {
+                if ("SrAreaEvent".equals(Json.action(x))) {
+                    v = Json.values(x);
+                }
+            }
+        }
+        if (v == null || v.size() < 8) {
+            return null;
+        }
+        List<Double> fl = new ArrayList<>();
+        for (int i = 7; i < v.size(); i++) {
+            JsonNode x = v.get(i);
+            if (Json.isInt(x) && Json.asLong(x) > 0x3f000000L) {
+                fl.add(Numbers.f32Bits(Json.asLong(x)));
+            }
+        }
+        double rng = fl.stream().filter(f -> f >= 5.0 && f != 8.0).mapToDouble(Double::doubleValue).max().orElse(0.0);
+        double rad = fl.stream().filter(f -> f >= 0.5 && f < 5.0).mapToDouble(Double::doubleValue).max().orElse(2.0);
+        int ticks = Json.isInt(v.get(6)) && Json.asLong(v.get(6)) >= 1 && Json.asLong(v.get(6)) <= 10 ? (int) Json.asLong(v.get(6)) : 1;
+        if (rng > 0) {
+            ticks = 1;
+        }
+        int interval = Json.isInt(v.get(2)) ? (int) Json.asLong(v.get(2)) : 300;
+        return new Area(interval, ticks, rad, rng);
+    }
+
+    /** '대상: {stMaxCount}명': base record ... 25|27, N ... (SUSPECTED); default 5. */
+    public int maxTargets(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        JsonNode v = b16 != null && b16.isObject() ? b16.get("v") : null;
+        int n = Json.size(v);
+        for (int i = 4; i < n - 1; i++) {
+            JsonNode x = v.get(i);
+            if (Json.isInt(x) && (Json.asLong(x) == 25 || Json.asLong(x) == 27) && Json.isInt(v.get(i + 1))
+                    && Json.asLong(v.get(i + 1)) >= 1 && Json.asLong(v.get(i + 1)) <= 20) {
+                return (int) Json.asLong(v.get(i + 1));
+            }
+        }
+        return 5;
+    }
+
+    public boolean exists(long skill) {
+        return row(skill) != null;
+    }
+}

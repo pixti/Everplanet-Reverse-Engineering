@@ -3,10 +3,16 @@ package dev.everplanet.server.game;
 import dev.everplanet.server.character.CharacterFactory;
 import dev.everplanet.server.character.ChaSelectSerializer;
 import dev.everplanet.server.character.Progression;
+import dev.everplanet.server.combat.CombatData;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
+import dev.everplanet.server.fixture.ZoneSnapshots;
 import dev.everplanet.server.item.ItemData;
 import dev.everplanet.server.item.RepairCost;
+import dev.everplanet.server.monster.MonsterCatalog;
+import dev.everplanet.server.skill.BuffData;
+import dev.everplanet.server.skill.SkillData;
+import dev.everplanet.server.world.WorldData;
 
 /**
  * Entry point to every game data source. Each domain object loads its tables lazily, so building a GameData is cheap
@@ -24,8 +30,19 @@ public final class GameData {
     private final RepairCost repairCost;
     private final Lazy<ChaSelectSerializer> chaSelect;
     private final Lazy<CharacterFactory> factory;
+    private final SkillData skills;
+    private final BuffData buffs;
+    private final CombatData combat;
+    private final WorldData worldData;
+    private final MonsterCatalog monsters;
+    private final Lazy<ZoneSnapshots> snapshots;
 
     public GameData(DataRoot root, int bagSize) {
+        this(root, bagSize, true);
+    }
+
+    /** @param spawnRanks world-rolled monsters roll veteran / chief ranks (--monster-ranks) */
+    public GameData(DataRoot root, int bagSize, boolean spawnRanks) {
         this.root = root;
         this.bagSize = bagSize;
         this.items = new ItemData(root);
@@ -33,6 +50,12 @@ public final class GameData {
         this.repairCost = new RepairCost(items);
         this.chaSelect = Lazy.of(() -> new ChaSelectSerializer(root, bagSize));
         this.factory = Lazy.of(() -> new CharacterFactory(root, items, progression));
+        this.skills = new SkillData(root);
+        this.buffs = new BuffData(root);
+        this.combat = new CombatData(root, skills);
+        this.worldData = new WorldData(root, combat, spawnRanks);
+        this.monsters = new MonsterCatalog(root);
+        this.snapshots = Lazy.of(() -> ZoneSnapshots.load(root));
     }
 
     public DataRoot root() {
@@ -61,5 +84,29 @@ public final class GameData {
 
     public CharacterFactory characterFactory() {
         return factory.get();
+    }
+
+    public SkillData skills() {
+        return skills;
+    }
+
+    public BuffData buffs() {
+        return buffs;
+    }
+
+    public CombatData combat() {
+        return combat;
+    }
+
+    public WorldData worldData() {
+        return worldData;
+    }
+
+    public MonsterCatalog monsters() {
+        return monsters;
+    }
+
+    public ZoneSnapshots snapshots() {
+        return snapshots.get();
     }
 }

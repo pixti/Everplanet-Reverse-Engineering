@@ -104,3 +104,76 @@ write('python-character.json', {
     'skillRules': {str(k): PG.skill_rule(k) for k in (2160001, 2160002, 2160003, 2160050, 2150004, 2010001, 2040001)},
     'questJobChange': {str(q): PG.quest_job_change(q) for q in range(3540, 3570)},
 })
+
+# ---- world ---------------------------------------------------------------------------------------------------------
+import hashlib                                   # noqa: E402
+import world_state as W                          # noqa: E402
+from profile_t1 import ProfileT1                 # noqa: E402
+
+CLOCK = 777
+W.server_clock_hi = lambda tick=None: CLOCK      # deterministic reactor clock (the live server writes its tick)
+CS.set_bag_size(48)
+INV.BAG_SIZE = CS.BAG
+prof = ProfileT1(entry_batch='zone', uncaptured_maps=True)
+world = prof.world
+
+
+def digest(parts):
+    return hashlib.sha256(b''.join(parts)).hexdigest()
+
+
+def pos3(p):
+    return None if p is None else [round(float(v), 4) for v in p[:3]]
+
+
+maps = {}
+for m in sorted(world._rows):
+    ms = world.map(m)
+    if not ms.has_file:
+        continue
+    single = ms.single_spawn
+    # slots after the monsters (portals, reactors, breakables) depend on the monster count: random on a multi-spawn map
+    # without a capture -> only the packets without the instance id are comparable there
+    fixed = single or prof.has_zone(m)
+    rec = dict(
+        npcs=digest([b for _, b, _ in ms.npc_appears()]),
+        portals=digest([b if fixed else b[8:] for _, b, _ in ms.portal_appears()]),
+        reactors=digest([b if fixed else b[8:] for _, b, _ in ms.reactor_appears(CLOCK)]),
+        breakables=digest([st.appear() if fixed else st.appear()[8:] for st in W.map_breakables(ms).values()]),
+        fixedSlots=fixed,
+        npcCount=len(ms.npc_appears()), portalCount=len(ms.portals), reactorCount=len(ms.reactors),
+        breakableCount=len(W.map_breakables(ms)),
+        start=pos3(ms.start_pos()[0]), entry=pos3(ms.entry_pos()[0]),
+        monsterSlots=ms.monster_slots if (single or prof.has_zone(m)) else None,
+        rebirth=None)
+    d, p, _ = world.town_rebirth(m)
+    rec['rebirth'] = [d, pos3(p)] if d is not None else None
+    if prof.has_zone(m):
+        batch = prof.entry_batch_src(str(m))
+        rec['entryBatch'] = [[c, b.hex() if 'slot absent' not in s else None] for c, b, s in batch]
+    maps[str(m)] = rec
+
+arrivals = {}
+for m, sps in prof.static_portals.items():
+    for sp in sps:
+        if sp[3] and world.has_map(sp[3]):
+            pos, how = prof.arrival_pos(int(m), int(sp[3]))
+            arrivals['%d,%d' % (m, sp[3])] = pos3(pos) if pos else None
+mz = {}
+for dst, src in ((258, 257), (257, 258), (259, 258), (260, 259), (263, 262), (513, 263), (2049, 263)):
+    b, how = prof.build_move_zone(dst, src)
+    mz['%d,%d' % (dst, src)] = b.hex() if b else None
+b, how = prof.build_move_zone(257, entry=True, pos=(65.1, 285.9, -3.3))
+mz['257,entry'] = b.hex()
+
+mons = {}
+for mid in sorted(W.combat_tables()[3])[:4000:13]:
+    for lvl in (1, 10, 48, 99):
+        for rank in (0, 2, 3):
+            mons['%d,%d,%d' % (mid, lvl, rank)] = W.monster_max_hp(mid, lvl, rank)
+write('python-world.json', {
+    'source': 'python reference: world_state.py + profile_t1.py (entry batch zone, uncaptured maps on, reactor clock 777)',
+    'clock': CLOCK, 'playerId': prof.player_id, 'maps': maps, 'arrivals': arrivals, 'moveZone': mz, 'monsterMaxHp': mons,
+    'zoneKey': {str(m): W.zone_key(m).hex() for m in (257, 259, 2049, W.dungeon_map_id(1), W.dungeon_map_id(5, 2, 3))},
+    'objInst': {'%d,%d' % (m, s): W.obj_inst(m, s) for m in (257, 2049, W.dungeon_map_id(1), W.dungeon_map_id(5, 2, 3)) for s in (0, 7, 300)},
+})

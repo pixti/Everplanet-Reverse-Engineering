@@ -1,0 +1,203 @@
+package dev.everplanet.server.combat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.data.DttbTable;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.data.Lazy;
+import dev.everplanet.server.data.Numbers;
+import dev.everplanet.server.data.XmlFile;
+import dev.everplanet.server.skill.SkillData;
+import org.w3c.dom.Element;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Monster combat data from the Korean GameDb (Python reference world_state combat helpers):
+ * CombatStatPresetDb DefaultPreset rows (one per level) x preset multipliers (MonsterTable b7) x GameConstDb rank rates.
+ */
+public final class CombatData {
+
+    /** rank byte -> GameConstDb rate suffix. 2 'veteran' 강인한, 3 'chief' 우두머리 CONFIRMED (client 0x51e896), 4 MiniBoss (T3 field boss 1/1, LIKELY). */
+    private static final Map<Integer, String> RANKS = Map.of(2, "veteran", 3, "chief", 4, "miniboss");
+
+    /** one monster attack skill. */
+    public record AttackSkill(long skill, long skill64, long cooldownMs, long hitMs, Double mult) {
+    }
+
+    /** attack profile of a monster at a level. */
+    public record AttackProfile(double attack, String preset, List<AttackSkill> skills, Integer dps, int melee) {
+    }
+
+    private record Presets(List<Map<String, String>> rows, Map<String, Double> hp, Map<String, Double> damage) {
+    }
+
+    private final Lazy<Presets> presets;
+    private final Lazy<Map<String, Double>> rankMods;
+    private final Lazy<DttbTable> monsters;
+    private final SkillData skills;
+
+    public CombatData(DataRoot root, SkillData skills) {
+        this.skills = skills;
+        this.presets = Lazy.of(() -> loadPresets(root));
+        this.rankMods = Lazy.of(() -> loadRankMods(root));
+        this.monsters = Lazy.of(() -> root.kTable("MonsterTable"));
+    }
+
+    private static Presets loadPresets(DataRoot root) {
+        XmlFile db = root.kGameDb("CombatStatPresetDb");
+        List<Map<String, String>> rows = new ArrayList<>();
+        Element def = db.first("DefaultPreset");
+        if (def != null) {
+            for (Element c : XmlFile.all(def, "CombatStat")) {
+                rows.add(XmlFile.attributes(c));
+            }
+        }
+        Map<String, Double> hp = new HashMap<>();
+        Map<String, Double> dmg = new HashMap<>();
+        for (Element p : db.all("Preset")) {
+            String n = p.getAttribute("name");
+            if (p.hasAttribute("hpMultiplier")) {
+                hp.put(n, XmlFile.number(p.getAttribute("hpMultiplier")));
+            }
+            if (p.hasAttribute("damageMultiplier")) {
+                dmg.put(n, XmlFile.number(p.getAttribute("damageMultiplier")));
+            }
+        }
+        return new Presets(rows, hp, dmg);
+    }
+
+    private static Map<String, Double> loadRankMods(DataRoot root) {
+        Map<String, Double> out = new HashMap<>();
+        XmlFile.attributes(root.kGameDb("GameConstDb").root()).forEach((k, v) -> {
+            int i = k.indexOf("ModRate_");
+            if (i > 0) {
+                out.put(k.substring(0, i).toLowerCase() + ":" + k.substring(i + 8).toLowerCase(), XmlFile.number(v));
+            }
+        });
+        return out;
+    }
+
+    /** GameConstDb {@code <kind>ModRate_<Rank>} (kind hp / damage / xp / money); 1.0 for normal ranks. */
+    public double rankMod(String kind, int rank) {
+        String r = RANKS.get(rank);
+        return r == null ? 1.0 : rankMods.get().getOrDefault(kind + ":" + r, 1.0);
+    }
+
+    public static boolean isSpecialRank(int rank) {
+        return RANKS.containsKey(rank);
+    }
+
+    /** constant of GameConstDb by its full attribute name (e.g. moneyModRate_Breakable), or the default. */
+    public double gameConst(String kind, String suffix, double dflt) {
+        return rankMods.get().getOrDefault(kind.toLowerCase() + ":" + suffix.toLowerCase(), dflt);
+    }
+
+    /** the DefaultPreset row of a level, clamped to 1..rows. */
+    public Map<String, String> presetRow(int level) {
+        List<Map<String, String>> rows = presets.get().rows();
+        return rows.get(Math.max(1, Math.min(level <= 0 ? 1 : level, rows.size())) - 1);
+    }
+
+    public int presetRows() {
+        return presets.get().rows().size();
+    }
+
+    private static double num(Map<String, String> row, String key, double dflt) {
+        String v = row.get(key);
+        try {
+            return v == null || v.isEmpty() ? dflt : Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return dflt;
+        }
+    }
+
+    /** the monster's MonsterTable preset name (b7, or its first element). */
+    public String presetOf(long monster) {
+        JsonNode r = monsters.get().row(monster);
+        JsonNode b7 = r == null ? null : r.get("b7");
+        if (b7 == null || b7.isNull()) {
+            return null;
+        }
+        return b7.isArray() ? (b7.size() > 0 ? b7.get(0).asText() : null) : b7.asText();
+    }
+
+    public JsonNode monsterRow(long monster) {
+        return monsters.get().row(monster);
+    }
+
+    /** max HP = DefaultPreset[level].maxHp x preset hpMultiplier x hpModRate_rank (CONFIRMED 664/667 captured appears). */
+    public Integer monsterMaxHp(long monster, int level, int rank) {
+        List<Map<String, String>> rows = presets.get().rows();
+        if (level < 1 || level > rows.size()) {
+            return null;
+        }
+        double hp = num(rows.get(level - 1), "maxHp", 0);
+        double mult = presets.get().hp().getOrDefault(presetOf(monster), 1.0);
+        return (int) Numbers.pyRound(hp * mult * rankMod("hp", rank));
+    }
+
+    /** level range of a spawn candidate: its minLevel..maxLevel attributes, else MonsterTable b27 (or 1). */
+    public int[] levelRange(long monster, Map<String, String> candidateAttrs) {
+        JsonNode r = monsters.get().row(monster);
+        long base = r == null ? 1 : Json.intOr(r.get("b27"), 1);
+        if (base == 0) {
+            base = 1;
+        }
+        int lo = candidateAttrs.containsKey("minLevel") ? Integer.parseInt(candidateAttrs.get("minLevel")) : (int) base;
+        String hiText = candidateAttrs.getOrDefault("maxLevel", candidateAttrs.get("minLevel"));
+        int hi = hiText != null ? Integer.parseInt(hiText) : (int) base;
+        return new int[] {lo, hi};
+    }
+
+    /**
+     * attack profile: attack = DefaultPreset[level].physMeleeDamage x preset damageMultiplier x damageModRate_rank;
+     * skills = MonsterTable b31 [?, ?, n, (u64 skill | level << 32, cooldown ms) x n, ...] (LIKELY). Null without skills.
+     */
+    public AttackProfile attackProfile(long monster, int level, int rank) {
+        List<Map<String, String>> rows = presets.get().rows();
+        if (level < 1 || level > rows.size()) {
+            return null;
+        }
+        JsonNode r = monsters.get().row(monster);
+        String preset = presetOf(monster);
+        int melee = (int) num(rows.get(level - 1), "physMeleeDamage", 0);
+        double atk = melee * presets.get().damage().getOrDefault(preset, 1.0) * rankMod("damage", rank);
+        JsonNode b31 = r == null ? null : r.get("b31");
+        List<AttackSkill> out = new ArrayList<>();
+        if (Json.size(b31) > 3 && Json.isInt(b31.get(2))) {
+            long n = Json.asLong(b31.get(2));
+            for (int k = 0; k < n; k++) {
+                if (4 + 2 * k >= b31.size()) {
+                    break;
+                }
+                long s64 = Json.asLong(b31.get(3 + 2 * k));
+                long cd = Json.asLong(b31.get(4 + 2 * k));
+                SkillData.MonsterSkill info = skills.monsterSkill(s64 & 0xffffffffL);
+                if (info != null) {
+                    out.add(new AttackSkill(info.skill(), s64, cd, info.hitMs(), info.mult()));
+                }
+            }
+        }
+        if (out.isEmpty()) {
+            return null;
+        }
+        Map<String, String> row = rows.get(level - 1);
+        Integer dps = row.containsKey("mainWeaponDps") ? (int) num(row, "mainWeaponDps", 0) : null;
+        return new AttackProfile(atk, preset, out, dps, melee);
+    }
+
+    /** {physDefense, physMeleeAbsorbBonus} of DefaultPreset[level] (L22: 0, 0.25). */
+    public double[] monsterDefense(int level) {
+        Map<String, String> r = presetRow(level);
+        return new double[] {num(r, "physDefense", 0), num(r, "physMeleeAbsorbBonus", 0)};
+    }
+
+    /** CombatStatPresetDb hpRecoverRate / mpRecoverRate of the level-1 row (0.035 / 0.025). */
+    public double recoverRate(String stat) {
+        return num(presetRow(1), stat + "RecoverRate", stat.equals("hp") ? 0.035 : 0.025);
+    }
+}
