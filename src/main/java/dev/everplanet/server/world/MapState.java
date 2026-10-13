@@ -113,7 +113,7 @@ public final class MapState {
                         List<SpawnRoller.Roll> rolls = SpawnRoller.rollPoint(p, rng, SpawnRule.ROLL, data.combat());
                         if (!rolls.isEmpty()) {
                             SpawnRoller.Roll r = rolls.get(0);
-                            int rank = data.spawnRanks() ? SpawnRoller.rollRank(p, rng) : 0;
+                            int rank = SpawnRoller.rank(p, r.monster(), data.combat(), data.spawnRanks(), rng);
                             monsters.put(inst, new Spawns.Monster(inst, r.monster(), r.level(), pp[0] * 4, pp[1] * 4, p, rank,
                                     "world (slot absent from the snapshot)", data.combat().monsterMaxHp(r.monster(), r.level(), rank)));
                         }
@@ -125,7 +125,7 @@ public final class MapState {
             for (JsonNode p : pts) {
                 double[] pp = Numbers.floats(p.path("pos").asText(null));
                 for (SpawnRoller.Roll r : SpawnRoller.rollPoint(p, rng, rule, data.combat())) {
-                    int rank = data.spawnRanks() ? SpawnRoller.rollRank(p, rng) : 0;
+                    int rank = SpawnRoller.rank(p, r.monster(), data.combat(), data.spawnRanks(), rng);
                     long inst = MapIds.objectInstance(mapId, slot);
                     monsters.put(inst, new Spawns.Monster(inst, r.monster(), r.level(), pp[0] * 4, pp[1] * 4, p, rank, "world",
                             data.combat().monsterMaxHp(r.monster(), r.level(), rank)));

@@ -206,6 +206,18 @@ class RulesGoldenTest {
         });
     }
 
+    /** MonsterTable b5 -> fixed rank (T1 2/2 and T3 10/10 captured appears) with the GameConstDb HP rates 9 / 12. */
+    @Test
+    void fieldBossRanks() {
+        CombatData cd = services.data().combat();
+        assertEquals(4, cd.fixedRank(3070007));          // 미호, T3 rank 4
+        assertEquals(4, cd.fixedRank(3010024));          // T1 rank 4 appear
+        assertEquals(5, cd.fixedRank(3081534));          // T3 rank 5 appear
+        assertNull(cd.fixedRank(3010001));
+        assertEquals(9.0, cd.rankMod("hp", 4));
+        assertEquals(12.0, cd.rankMod("hp", 5));
+    }
+
     @Test
     void npcAnswers() {
         NpcData nd = services.npcs();

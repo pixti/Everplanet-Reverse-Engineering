@@ -543,7 +543,7 @@ public final class MonsterAi {
             return;
         }
         if (m.spawn != null && s.options().monsterRanks() && m.spawn.source.startsWith("world")) {
-            int rank = dev.everplanet.server.world.SpawnRoller.rollRank(m.spawn.point, s.rng());
+            int rank = dev.everplanet.server.world.SpawnRoller.rank(m.spawn.point, m.monsterId, s.data().combat(), true, s.rng());
             m.spawn.reroll(rank, s.data().combat().monsterMaxHp(m.monsterId, m.level, rank));
             Integer mx = m.spawn.maxHp();
             if (mx != null) {

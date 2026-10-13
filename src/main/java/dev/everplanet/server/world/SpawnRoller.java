@@ -87,6 +87,15 @@ public final class SpawnRoller {
         return w == 0 ? 1 : w;
     }
 
+    /** the rank of a new monster: its fixed kind rank (MonsterTable b5), else the spawn point roll when enabled, else 0. */
+    public static int rank(JsonNode point, long monster, CombatData combat, boolean roll, RandomGenerator rng) {
+        Integer fixed = combat.fixedRank(monster);
+        if (fixed != null) {
+            return fixed;
+        }
+        return roll ? rollRank(point, rng) : 0;
+    }
+
     /**
      * rank: spawnChiefPb then spawnVeteranPb (independent roll per monster, chief first = localhost rule; the server's
      * order is UNKNOWN). 3 chief, 2 veteran, 0 normal.

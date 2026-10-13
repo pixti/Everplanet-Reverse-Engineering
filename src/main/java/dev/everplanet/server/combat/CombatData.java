@@ -21,8 +21,11 @@ import java.util.Map;
  */
 public final class CombatData {
 
-    /** rank byte -> GameConstDb rate suffix. 2 'veteran' 강인한, 3 'chief' 우두머리 CONFIRMED (client 0x51e896), 4 MiniBoss (T3 field boss 1/1, LIKELY). */
-    private static final Map<Integer, String> RANKS = Map.of(2, "veteran", 3, "chief", 4, "miniboss");
+    /**
+     * rank byte -> GameConstDb rate suffix. 2 'veteran' 강인한, 3 'chief' 우두머리 CONFIRMED (client 0x51e896),
+     * 4 MiniBoss (T1 HP 1161 = 129 x 9), 5 Boss (T3 3 appears of MonsterTable b5 = 5 monsters; HP rate not measured, LIKELY).
+     */
+    private static final Map<Integer, String> RANKS = Map.of(2, "veteran", 3, "chief", 4, "miniboss", 5, "boss");
 
     /** one monster attack skill. */
     public record AttackSkill(long skill, long skill64, long cooldownMs, long hitMs, Double mult) {
@@ -79,6 +82,17 @@ public final class CombatData {
             }
         });
         return out;
+    }
+
+    /**
+     * the fixed rank of a monster kind: MonsterTable b5 4 = MiniBoss / 5 = Boss (field bosses such as 미호 3070007).
+     * Every captured appear of a b5 monster carries b5 as its rank byte (T1 2/2, T3 10/10); other monsters roll their rank
+     * from the spawn point. Null = not fixed.
+     */
+    public Integer fixedRank(long monster) {
+        JsonNode r = monsters.get().row(monster);
+        JsonNode b5 = r == null ? null : r.get("b5");
+        return b5 != null && (b5.asInt() == 4 || b5.asInt() == 5) ? b5.asInt() : null;
     }
 
     /** GameConstDb {@code <kind>ModRate_<Rank>} (kind hp / damage / xp / money); 1.0 for normal ranks. */
