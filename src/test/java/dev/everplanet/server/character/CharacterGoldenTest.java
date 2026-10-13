@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Character / item / progression rules compared with the Python reference for the same inputs
- * (golden/python-character.json, made by tools/export_python_golden.py from the reference's own functions).
+ * (golden/python-character.json, made by EverPlanet tools/java_golden_export.py from the reference's own functions).
  */
 class CharacterGoldenTest {
 

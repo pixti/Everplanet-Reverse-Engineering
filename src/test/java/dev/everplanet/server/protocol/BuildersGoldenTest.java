@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Every game message builder against the Python reference with the same inputs (golden/python-builders.json from
- * tools/export_python_golden.py). Pure byte comparison - no game data needed.
+ * EverPlanet tools/java_golden_export.py). Pure byte comparison - no game data needed.
  */
 class BuildersGoldenTest {
 

@@ -198,7 +198,7 @@ class RulesGoldenTest {
             same(w.path("quest"), tree(mc.questDrops(mid).stream().map(d -> List.of(d.quest(), d.item(), d.rate())).toList()), k + " quest drops");
             JsonNode wa = w.path("attack");
             if (wa.isTextual()) {
-                return;            // the reference raises (b31 layout) - Java skips that skill record instead (WORK.md)
+                return;            // the reference raises (b31 layout) - Java skips that skill record instead (EverPlanet docs/java-server/WORK.md)
             }
             CombatData.AttackProfile ap = cd.attackProfile(mid, 10, 0);
             same(wa, ap == null ? null : tree(java.util.Arrays.asList(ap.attack(), ap.dps(), ap.melee(), ap.skills().stream()

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** byte equality with the Python builders for the same inputs (golden values: tools/export_python_golden.py). */
+/** byte equality with the Python builders for the same inputs (golden values: EverPlanet tools/java_golden_export.py). */
 class LoginMessagesTest {
 
     private static final byte[] TOKEN = new byte[32];

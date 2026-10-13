@@ -28,7 +28,7 @@ import java.util.List;
  * PuGemSynth     [slot A][slot B] -> PdGemSynth [u32 0][u32 result gem][block: money, dust, gems, result] (T3 6)
  * </pre>
  * Record fields: enhancement level = equipment sub 0x08 byte, sockets = sub 0x40 [0x80 | count][n][idx, gem] x n
- * (T3 records before / after each request). See WORK.md 4.14 for the guessed rules.
+ * (T3 records before / after each request). See EverPlanet docs/java-server/WORK.md 4.14 for the guessed rules.
  */
 public final class CraftHandlers {
 

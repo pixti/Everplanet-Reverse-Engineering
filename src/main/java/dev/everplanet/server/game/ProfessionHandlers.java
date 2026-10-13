@@ -42,7 +42,7 @@ public final class ProfessionHandlers {
 
     /**
      * learn a profession grade. Already holding the grade: answered as a success without a charge (GUESS - the
-     * client's profession list after a relog is not restored by this server, see WORK.md 4.13, so a second learn
+     * client's profession list after a relog is not restored by this server, see EverPlanet docs/java-server/WORK.md 4.13, so a second learn
      * resynchronizes it instead of being refused).
      */
     void learn(GameSession s, byte[] body) {

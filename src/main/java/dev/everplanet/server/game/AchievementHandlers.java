@@ -19,7 +19,7 @@ import java.util.List;
  * PqAchvReceiveReward [u32 achievement] -> PrAchvReceiveReward [achievement][u32 0][inventory block] (T3 7, empty block)
  *        then PdAchvUpdateMission of the next achievements of the chain (AchvTable b5)
  * </pre>
- * Server-counted missions (kills, dungeon clears, items...) are not tracked - see WORK.md 4.18.
+ * Server-counted missions (kills, dungeon clears, items...) are not tracked - see EverPlanet docs/java-server/WORK.md 4.18.
  */
 public final class AchievementHandlers {
 

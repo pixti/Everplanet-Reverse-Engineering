@@ -45,7 +45,7 @@ public final class ReferenceData {
         require("tools/local_server/ep_server.py");
         try (InputStream in = ReferenceData.class.getResourceAsStream("/golden/" + name)) {
             if (in == null) {
-                throw new IllegalStateException("golden/" + name + " missing - run tools/export_python_golden.py");
+                throw new IllegalStateException("golden/" + name + " missing - run EverPlanet tools/java_golden_export.py");
             }
             return new ObjectMapper().readTree(in);
         } catch (IOException e) {
