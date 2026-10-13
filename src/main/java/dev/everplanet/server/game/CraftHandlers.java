@@ -1,0 +1,237 @@
+package dev.everplanet.server.game;
+
+import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.item.CraftData;
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.item.InventoryEntry;
+import dev.everplanet.server.item.ItemData;
+import dev.everplanet.server.item.ItemRecord;
+import dev.everplanet.server.network.MessageDispatcher;
+import dev.everplanet.server.protocol.PacketReader;
+import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.StatArchive;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Equipment enhancement, identification and gem sockets (T3 2nd capture; not in the Python reference).
+ * <pre>
+ * PqEnhanceItem  [slot][u32 money][u32 star dust] (costs computed by the client)
+ *                -> PrEnhanceItem [u32 code][u32 slot][inventory block: dust -n, money -m, record update]  code 468 (T3 2/2)
+ *                   refusal: [u32 481][slot][15 B 0][u8 0] (T3 13/13)
+ * PqItemIdentify [slot][u32 0] -> PrItemIdentify [u8 1][u8 random stats][u32 slot][block: money, dust, record + sockets]
+ * PqGemAttach    [slot][u32 gem item] -> PrGemAttach [u32 0][block: gem -1, record with the gem]   (T3 1/1)
+ * PqGemDetach    [slot][u8 socket][3 B] -> PrGemDetach [u32 0][block: dust -n, record, gem back]  (T3 1/1)
+ * </pre>
+ * Record fields: enhancement level = equipment sub 0x08 byte, sockets = sub 0x40 [0x80 | count][n][idx, gem] x n
+ * (T3 records before / after each request). See WORK.md 4.14 for the guessed rules.
+ */
+public final class CraftHandlers {
+
+    static final int ENHANCE_OK = 468;
+    static final int ENHANCE_REFUSED = 481;
+    /** detach star dust = this x StarDustOnDetach ratio (T3 1/1: uncommon 1.5 -> 15; base GUESS). */
+    private static final int DETACH_DUST_BASE = 10;
+
+    public void register(MessageDispatcher d) {
+        d.register("PqEnhanceItem", (c, b) -> enhance(c.game(), b))
+                .register("PqItemIdentify", (c, b) -> identify(c.game(), b))
+                .register("PqGemAttach", (c, b) -> gemAttach(c.game(), b))
+                .register("PqGemDetach", (c, b) -> gemDetach(c.game(), b));
+    }
+
+    static byte[] enhanceAnswer(int code, int slot, List<byte[]> entries) {
+        PacketWriter w = PacketWriter.message("PrEnhanceItem").u32(code).u32(slot);
+        return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    static byte[] identifyAnswer(int slot, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrItemIdentify").u8(1).u8(0).u32(slot), entries, null).toBytes();
+    }
+
+    static byte[] gemAnswer(String cls, int code, List<byte[]> entries) {
+        PacketWriter w = PacketWriter.message(cls).u32(code);
+        return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    /** marble / star dust of an identification: value x grade / 8, max(1, marble / 160) (T3 3/3 + the enhance L0 costs 2/2). */
+    static long[] identifyCost(long value, int grade) {
+        long money = value * grade / 8;
+        return new long[] {money, Math.max(1, money / 160)};
+    }
+
+    private record Equip(PlayerCharacter pc, Inventory inv, long item, byte[] record, int grade) {
+    }
+
+    /** the equipment record of a slot that can take enhancement / socket edits, or null (logged). */
+    private static Equip equip(GameSession s, int slot, String what) {
+        PlayerCharacter pc = s.player();
+        Inventory inv = pc.inventory();
+        Long item = inv.itemAt(slot);
+        byte[] rec = inv.recordAt(slot);
+        if (item == null || rec == null || !ItemRecord.editable(rec) || s.data().items().maxDurability(item) <= 0) {
+            s.log(what + " slot " + slot + ": no equipment record with a known layout (item " + item + ") - not answered");
+            return null;
+        }
+        return new Equip(pc, inv, item, rec, s.data().items().grade(item));
+    }
+
+    /** removes {@code n} star dust; null (nothing removed) when the bags hold fewer. */
+    private static List<byte[]> takeDust(Inventory inv, long n) {
+        if (n <= 0) {
+            return List.of();
+        }
+        if (inv.countOf(CraftData.STAR_DUST) < n) {
+            return null;
+        }
+        return inv.removeItem(CraftData.STAR_DUST, (int) n);
+    }
+
+    /**
+     * enhancement: success / failure by EnhanceConst successProb of the current level; a failure lowers the level by
+     * reduceLevel and may destroy the item (destructionProb). The costs are the client's (request) - the server only
+     * checks that they can be paid. The safety counter (safetyMin/MaxCount) is not implemented.
+     */
+    void enhance(GameSession s, byte[] body) {
+        if (body.length < 16) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        long money = r.u32();
+        long dust = r.u32();
+        Equip e = equip(s, slot, "PqEnhanceItem");
+        if (e == null) {
+            return;
+        }
+        int level = ItemRecord.enhanceLevel(e.record());
+        CraftData.EnhanceLevel rule = s.data().craft().enhance(e.grade(), level);
+        if (rule == null || e.inv().money() < money || e.inv().countOf(CraftData.STAR_DUST) < dust) {
+            s.send("PrEnhanceItem", enhanceAnswer(ENHANCE_REFUSED, slot, List.of()),
+                    "gen(enhance slot " + slot + " L" + level + " refused: " + (rule == null ? "top level" : "money / star dust") + ", T3 refusal form)");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
+        if (money > 0) {
+            ents.add(e.inv().moneyDelta(-money));
+        }
+        boolean ok = s.rng().nextDouble() < rule.successProb();
+        String result;
+        if (ok) {
+            byte[] rec = ItemRecord.withEnhanceLevel(e.record(), level + 1);
+            e.inv().put(slot, e.item(), 1, rec);
+            ents.add(InventoryEntry.update(slot, rec));
+            result = "success L" + level + " -> " + (level + 1);
+        } else if (s.rng().nextDouble() < rule.destructionProb()) {
+            ents.addAll(e.inv().remove(slot, 1).entries());
+            result = "failure, item destroyed (GUESS form)";
+        } else {
+            int to = Math.max(0, level - rule.reduceLevel());
+            byte[] rec = ItemRecord.withEnhanceLevel(e.record(), to);
+            e.inv().put(slot, e.item(), 1, rec);
+            ents.add(InventoryEntry.update(slot, rec));
+            result = "failure L" + level + " -> " + to + " (GUESS form)";
+        }
+        s.send("PrEnhanceItem", enhanceAnswer(ok ? ENHANCE_OK : ENHANCE_REFUSED, slot, ents),
+                String.format("gen(enhance %d slot %d %s, prob %.2f, money %d dust %d)", e.item(), slot, result, rule.successProb(), money, dust));
+        s.save("enhance");
+    }
+
+    /** identification: adds the socket field with a socket count rolled in GemSocket CountRange (random stats not generated). */
+    void identify(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        int slot = (int) new PacketReader(body, 4).u32();
+        Equip e = equip(s, slot, "PqItemIdentify");
+        if (e == null) {
+            return;
+        }
+        if (ItemRecord.sockets(e.record()) != null) {
+            s.log("PqItemIdentify slot " + slot + ": already identified - not answered (client: gemSocket_AlreadyIdentified)");
+            return;
+        }
+        long[] cost = identifyCost(s.data().repairCost().itemValue(e.item()).value(), e.grade());
+        if (e.inv().money() < cost[0] || e.inv().countOf(CraftData.STAR_DUST) < cost[1]) {
+            s.log("PqItemIdentify slot " + slot + ": cost " + cost[0] + " / dust " + cost[1] + " not payable - not answered");
+            return;
+        }
+        ItemData.EquipInfo info = s.data().items().equipInfo(e.item());
+        int[] range = s.data().craft().socketRange(e.grade(), CraftData.socketType(info == null ? null : info.itemClass()));
+        int count = range[0] + s.rng().nextInt(range[1] - range[0] + 1);
+        List<byte[]> ents = new ArrayList<>();
+        ents.add(e.inv().moneyDelta(-cost[0]));
+        ents.addAll(takeDust(e.inv(), cost[1]));
+        byte[] rec = ItemRecord.withSockets(e.record(), new ItemRecord.Sockets(0x80 | count, List.of()));
+        e.inv().put(slot, e.item(), 1, rec);
+        ents.add(InventoryEntry.update(slot, rec));
+        s.send("PrItemIdentify", identifyAnswer(slot, ents),
+                "gen(identify " + e.item() + " slot " + slot + ": " + count + " sockets, cost " + cost[0] + " / dust " + cost[1] + ")");
+        s.save("identify");
+    }
+
+    /** attach a gem to the next socket; ProbOnAttach by gems already attached (failure: gem kept, answer [1] - GUESS). */
+    void gemAttach(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        long gem = r.u32();
+        Equip e = equip(s, slot, "PqGemAttach");
+        if (e == null) {
+            return;
+        }
+        ItemRecord.Sockets so = ItemRecord.sockets(e.record());
+        if (so == null || so.gems().size() >= so.capacity() || e.inv().countOf(gem) < 1) {
+            s.log("PqGemAttach slot " + slot + " gem " + gem + ": " + (so == null ? "not identified" : "no free socket / gem not in the bags") + " - not answered");
+            return;
+        }
+        if (s.rng().nextDouble() >= s.data().craft().attachProb(so.gems().size())) {
+            s.send("PrGemAttach", gemAnswer("PrGemAttach", 1, List.of()), "gen(gem " + gem + " attach failed by ProbOnAttach - GUESS form)");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(e.inv().removeItem(gem, 1));
+        List<Long> gems = new ArrayList<>(so.gems());
+        gems.add(gem);
+        byte[] rec = ItemRecord.withSockets(e.record(), new ItemRecord.Sockets(so.header(), gems));
+        e.inv().put(slot, e.item(), 1, rec);
+        ents.add(InventoryEntry.update(slot, rec));
+        s.send("PrGemAttach", gemAnswer("PrGemAttach", 0, ents), "gen(gem " + gem + " attached to slot " + slot + ", T3 form)");
+        s.save("gem attach");
+    }
+
+    /** detach the gem of a socket back into the bags for star dust (StarDustOnDetach ratio of the item grade). */
+    void gemDetach(GameSession s, byte[] body) {
+        if (body.length < 9) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int slot = (int) r.u32();
+        int idx = r.u8();
+        Equip e = equip(s, slot, "PqGemDetach");
+        if (e == null) {
+            return;
+        }
+        ItemRecord.Sockets so = ItemRecord.sockets(e.record());
+        if (so == null || idx >= so.gems().size()) {
+            s.log("PqGemDetach slot " + slot + " socket " + idx + ": no gem there - not answered");
+            return;
+        }
+        long dust = (long) Math.ceil(DETACH_DUST_BASE * s.data().craft().detachDustRatio(e.grade()));
+        if (e.inv().countOf(CraftData.STAR_DUST) < dust) {
+            s.log("PqGemDetach slot " + slot + ": star dust " + dust + " missing - not answered (client: gemSocket_NeedMoreStarDust)");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
+        List<Long> gems = new ArrayList<>(so.gems());
+        long gem = gems.remove(idx);
+        byte[] rec = ItemRecord.withSockets(e.record(), new ItemRecord.Sockets(so.header(), gems));
+        e.inv().put(slot, e.item(), 1, rec);
+        ents.add(InventoryEntry.update(slot, rec));
+        ents.addAll(e.inv().add(gem, 1).entries());
+        s.send("PrGemDetach", gemAnswer("PrGemDetach", 0, ents), "gen(gem " + gem + " detached from slot " + slot + " for " + dust + " star dust, T3 form)");
+        s.save("gem detach");
+    }
+}

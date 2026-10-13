@@ -8,6 +8,7 @@ import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
 import dev.everplanet.server.profession.ProfessionData;
 import dev.everplanet.server.fixture.ZoneSnapshots;
+import dev.everplanet.server.item.CraftData;
 import dev.everplanet.server.item.ItemData;
 import dev.everplanet.server.item.RepairCost;
 import dev.everplanet.server.monster.MonsterCatalog;
@@ -38,6 +39,7 @@ public final class GameData {
     private final MonsterCatalog monsters;
     private final Lazy<ZoneSnapshots> snapshots;
     private final ProfessionData professions;
+    private final CraftData craft;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -59,6 +61,11 @@ public final class GameData {
         this.monsters = new MonsterCatalog(root);
         this.snapshots = Lazy.of(() -> ZoneSnapshots.load(root));
         this.professions = new ProfessionData(root);
+        this.craft = new CraftData(root);
+    }
+
+    public CraftData craft() {
+        return craft;
     }
 
     public ProfessionData professions() {

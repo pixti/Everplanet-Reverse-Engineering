@@ -4,6 +4,7 @@ import dev.everplanet.server.character.CharacterStore;
 import dev.everplanet.server.config.GameOptions;
 import dev.everplanet.server.config.ServerConfig;
 import dev.everplanet.server.game.ActiveCharacter;
+import dev.everplanet.server.game.CraftHandlers;
 import dev.everplanet.server.game.EntryHandlers;
 import dev.everplanet.server.game.GameServices;
 import dev.everplanet.server.game.ItemHandlers;
@@ -91,6 +92,7 @@ public final class GameServer implements AutoCloseable {
             new ItemHandlers().register(dispatcher);
             new SkillHandlers().register(dispatcher);
             new ProfessionHandlers().register(dispatcher);
+            new CraftHandlers().register(dispatcher);
             dispatcher.freeze();
             MessageNames names = Files.isRegularFile(config.protoCatalog())
                     ? MessageNames.load(config.protoCatalog(), dispatcher.handledNames())

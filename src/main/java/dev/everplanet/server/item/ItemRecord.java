@@ -103,6 +103,130 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return new PacketWriter(8).u8(0x03).u32(item).vint(count).toBytes();
     }
 
+    // ---- enhancement level and sockets (T3 2nd capture: records before / after PqEnhanceItem, PqItemIdentify, PqGem*) ----
+
+    /** socket field of an equipment object: header (0x80 = identified | socket count, LIKELY) and the attached gems. */
+    public record Sockets(int header, List<Long> gems) {
+
+        public int capacity() {
+            return header & 0x7f;
+        }
+    }
+
+    /**
+     * byte offsets inside the equipment object: [0] = sub word, then the start of the fields 1, 2, 4, 8, 0x10 and
+     * 0x40, and [7] = the end of the socket field (positions of absent fields = where they would be inserted). Null
+     * when the record has no equipment object or a variable-size field (sub 0x20) comes before the sockets.
+     */
+    private static int[] layout(byte[] rec) {
+        PacketReader r = new PacketReader(rec);
+        int flags = r.u8();
+        if ((flags & 1) != 0) {
+            r.u32();
+        }
+        if ((flags & 2) != 0) {
+            r.vint();
+        }
+        if ((flags & 4) == 0) {
+            return null;
+        }
+        int[] at = new int[8];
+        at[0] = r.position();
+        int sub = r.u16();
+        int[] sizes = {4, 1, 2, 1, 1};
+        int[] bits = {1, 2, 4, 8, 0x10};
+        int p = r.position();
+        for (int i = 0; i < bits.length; i++) {
+            at[i + 1] = p;
+            if ((sub & bits[i]) != 0) {
+                p += sizes[i];
+            }
+        }
+        if ((sub & 0x20) != 0) {
+            return null;
+        }
+        at[6] = p;
+        if ((sub & 0x40) != 0) {
+            int n = rec[p + 1] & 0xff;
+            p += 2 + 5 * n;
+        }
+        at[7] = p;
+        return at;
+    }
+
+    private static int sub(byte[] rec, int[] at) {
+        return (rec[at[0]] & 0xff) | (rec[at[0] + 1] & 0xff) << 8;
+    }
+
+    private static byte[] splice(byte[] rec, int from, int to, byte[] insert, int newSub, int subAt) {
+        byte[] out = new byte[rec.length - (to - from) + insert.length];
+        System.arraycopy(rec, 0, out, 0, from);
+        System.arraycopy(insert, 0, out, from, insert.length);
+        System.arraycopy(rec, to, out, from + insert.length, rec.length - to);
+        out[subAt] = (byte) newSub;
+        out[subAt + 1] = (byte) (newSub >> 8);
+        return out;
+    }
+
+    /** enhancement level = equipment object sub 0x08 byte (T3 2/2: 0 -> 1 after a successful PqEnhanceItem); 0 when absent. */
+    public static int enhanceLevel(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null || (sub(rec, at) & 8) == 0) {
+            return 0;
+        }
+        return rec[at[4]] & 0xff;
+    }
+
+    /** a copy with a new enhancement level (the sub 0x08 byte is added when absent). */
+    public static byte[] withEnhanceLevel(byte[] rec, int level) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        }
+        int sub = sub(rec, at);
+        if ((sub & 8) != 0) {
+            byte[] out = rec.clone();
+            out[at[4]] = (byte) level;
+            return out;
+        }
+        return splice(rec, at[4], at[4], new byte[] {(byte) level}, sub | 8, at[0]);
+    }
+
+    /** the socket field, or null when the item is not identified (no sub 0x40) or the layout is unknown. */
+    public static Sockets sockets(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null || (sub(rec, at) & 0x40) == 0) {
+            return null;
+        }
+        PacketReader r = new PacketReader(rec, at[6]);
+        int header = r.u8();
+        int n = r.u8();
+        List<Long> gems = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            r.u8();
+            gems.add(r.u32());
+        }
+        return new Sockets(header, List.copyOf(gems));
+    }
+
+    /** true when the record layout can take enhancement / socket edits. */
+    public static boolean editable(byte[] rec) {
+        return layout(rec) != null;
+    }
+
+    /** a copy with this socket field ([u8 header][u8 n] n x [u8 index][u32 gem]); added when absent. */
+    public static byte[] withSockets(byte[] rec, Sockets s) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        }
+        PacketWriter w = new PacketWriter(2 + 5 * s.gems().size()).u8(s.header()).u8(s.gems().size());
+        for (int i = 0; i < s.gems().size(); i++) {
+            w.u8(i).u32(s.gems().get(i));
+        }
+        return splice(rec, at[6], at[7], w.toBytes(), sub(rec, at) | 0x40, at[0]);
+    }
+
     /** a copy of {@code rec} with a new durability. */
     public static byte[] withDurability(byte[] rec, int durability) {
         ItemRecord r = parse(rec);

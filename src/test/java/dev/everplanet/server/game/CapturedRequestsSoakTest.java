@@ -34,7 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Every distinct game request the real T1 client sent in the captures (analysis/net/T1-*), replayed on a session of a
+ * Every distinct game request the clients sent in the T1 captures and the T3 captures (K based client, analysis/net/T1-*,
+ * T3-*), replayed on a session of a
  * real saved character (Python reference saves, L48) with monster AI on. Answers are not compared - the requests come
  * from other zones and characters - but no handler or timer may fail and the connection must stay healthy.
  */
@@ -109,7 +110,7 @@ class CapturedRequestsSoakTest {
         Set<String> seen = new HashSet<>();
         List<Path> files;
         try (Stream<Path> s = Files.list(net)) {
-            files = s.filter(p -> p.getFileName().toString().startsWith("T1-")).map(p -> p.resolve("events.jsonl"))
+            files = s.filter(p -> p.getFileName().toString().matches("T[13]-.*")).map(p -> p.resolve("events.jsonl"))
                     .filter(Files::isRegularFile).sorted().toList();
         }
         for (Path f : files) {
