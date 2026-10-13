@@ -115,6 +115,11 @@ class RulesGoldenTest {
         SkillData sd = services.data().skills();
         assertEquals(List.of(new SkillData.HitBuff(1021011, 0.25)), sd.hitBuffs(2030004, 1));
         assertEquals(1.0, sd.hitBuffs(2160008, 1).get(0).chance());
+        var bd = services.data().buffs();
+        assertEquals(new BuffData.Control(true, true, 1.0), bd.control(1021011));     // 기절
+        assertEquals(new BuffData.Control(true, false, 1.0), bd.control(1040094));    // 얼어붙음: 이동불가
+        assertEquals(0.6, bd.control(1021001).moveFactor(), 1e-6);                    // 빙결: 이동속도 40 % 감소
+        assertEquals(1.0, bd.control(1011001).moveFactor());                          // +25 % is not a debuff
     }
 
     @Test

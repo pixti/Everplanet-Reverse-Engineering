@@ -25,6 +25,15 @@ public final class BuffData {
     public record Next(long buff, long afterMs) {
     }
 
+    /** what a debuff does to a monster: no move, no action (stun / sleep), move speed factor. */
+    public record Control(boolean noMove, boolean noAct, double moveFactor) {
+        public boolean any() {
+            return noMove || noAct || moveFactor < 1.0;
+        }
+    }
+
+    private static final int STAT_MOVE_SPEED = 36;
+
     private final Lazy<DttbTable> table;
 
     public BuffData(DataRoot root) {
@@ -50,6 +59,27 @@ public final class BuffData {
     public String name(long buff) {
         JsonNode r = row(buff);
         return r != null && r.has("b4") ? r.get("b4").asText() : null;
+    }
+
+    /**
+     * b17 control kind and the b20 move speed stat (LIKELY from the texts: b17 1 = '기절' / '수면' 18 rows, 2 / 16 =
+     * '이동불가' 102 rows; b20 [n, 25, 36, 1, f32 %] = '이동속도 {statMod}%' - 1021001 빙결 -40 %, 1011001 +25 %).
+     */
+    public Control control(long buff) {
+        JsonNode r = row(buff);
+        if (r == null) {
+            return new Control(false, false, 1.0);
+        }
+        long kind = Json.intOr(r.get("b17"), 0);
+        double factor = 1.0;
+        JsonNode b20 = r.get("b20");
+        if (Json.size(b20) >= 5 && Json.intOr(b20.get(2), 0) == STAT_MOVE_SPEED && Json.isInt(b20.get(4))) {
+            double pct = Numbers.f32Bits(Json.asLong(b20.get(4)) & 0xffffffffL);
+            if (pct < 0) {
+                factor = Math.max(0.1, 1.0 + pct / 100.0);
+            }
+        }
+        return new Control(kind == 1 || kind == 2 || kind == 16, kind == 1, factor);
     }
 
     private int level(JsonNode r) {

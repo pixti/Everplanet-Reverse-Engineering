@@ -51,6 +51,11 @@ public final class LiveMonster {
     public boolean sightAggro;
     public double alertTime;
     public double chaseTime;
+    /** debuffs (seconds of the session clock): no move until, no action until, slowed by slowFactor until. */
+    public double holdUntil;
+    public double stunUntil;
+    public double slowUntil;
+    public double slowFactor = 1.0;
 
     public LiveMonster(long inst, long monsterId, int level, Spawns.Monster spawn, int maxHp, Long regenMs, double[] appearPos,
                        double[] home, String idleType, Double walk, Double run, boolean aggressive, boolean summoned) {
@@ -73,6 +78,19 @@ public final class LiveMonster {
 
     public int rank() {
         return spawn == null ? 0 : spawn.rank();
+    }
+
+    public boolean held(double now) {
+        return now < holdUntil;
+    }
+
+    public boolean stunned(double now) {
+        return now < stunUntil;
+    }
+
+    /** a base speed under the current slow. */
+    public double speed(double base, double now) {
+        return now < slowUntil ? base * slowFactor : base;
     }
 
     public boolean alive() {

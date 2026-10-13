@@ -7,6 +7,7 @@ import dev.everplanet.server.config.GameOptions;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.world.Collision;
 import dev.everplanet.server.world.SpawnRoller;
 import dev.everplanet.server.world.WorldMessages;
@@ -132,8 +133,8 @@ public final class MonsterAi {
         if (!s.atZone(gen)) {
             return;
         }
-        if (m.state != LiveMonster.State.IDLE || m.hp <= 0) {
-            s.after(0.5, () -> wanderStep(m, gen, w));
+        if (m.state != LiveMonster.State.IDLE || m.hp <= 0 || m.held(now())) {
+            s.after(Math.max(0.5, m.holdUntil - now()), () -> wanderStep(m, gen, w));
             return;
         }
         double[] p0 = m.settle(now());
@@ -148,21 +149,22 @@ public final class MonsterAi {
         if (!s.atZone(gen)) {
             return;
         }
-        if (i >= legs.size() || m.state != LiveMonster.State.IDLE) {
-            double wait = m.state == LiveMonster.State.IDLE ? pick(w.waits()) : 0.5;
+        if (i >= legs.size() || m.state != LiveMonster.State.IDLE || m.held(now())) {
+            double wait = m.state == LiveMonster.State.IDLE && !m.held(now()) ? pick(w.waits()) : 0.5;
             s.after(wait, () -> wanderStep(m, gen, w));
             return;
         }
         int[] l = legs.get(i);
-        m.seg = new LiveMonster.Segment(l[0], l[1], l[2], l[3], now(), m.walk);
+        double walk = m.speed(m.walk, now());
+        m.seg = new LiveMonster.Segment(l[0], l[1], l[2], l[3], now(), walk);
         // T3 (K based client) wanders with PcIntelMoveTo only (24,710 moves, no PdIntelIdlePathMove); T1 used the
         // idle path form. --idle-move idlepath restores the T1 / Python form.
         if (s.options().idleMoveTo()) {
-            s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, l[0], l[1], l[2], l[3], m.walk));
+            s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, l[0], l[1], l[2], l[3], walk));
         } else {
-            s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], m.walk));
+            s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], walk));
         }
-        double dur = Math.hypot(l[2] - l[0], l[3] - l[1]) / m.walk;
+        double dur = Math.hypot(l[2] - l[0], l[3] - l[1]) / walk;
         s.after(dur, () -> walkLegs(m, gen, w, legs, i + 1));
     }
 
@@ -195,6 +197,16 @@ public final class MonsterAi {
         if (m.run == null || ppos == null || m.hp <= 0) {
             return;
         }
+        if (m.held(now())) {
+            int gen = s.zoneGen();
+            s.after(m.holdUntil - now() + 0.05, () -> {
+                if (s.atZone(gen) && m.engaged() && m.hp > 0) {
+                    aggro(m, s.playerPos(), first);
+                }
+            });
+            return;
+        }
+        double run = m.speed(m.run, now());
         double[] p0 = m.settle(now());
         int x0 = (int) p0[0];
         int y0 = (int) p0[1];
@@ -215,9 +227,9 @@ public final class MonsterAi {
                 boolean hit = legs.size() != 1 || legs.get(0)[2] != r(bx) || legs.get(0)[3] != r(by);
                 return hit ? (legs.isEmpty() ? new double[] {ax, ay} : new double[] {legs.get(0)[2], legs.get(0)[3]}) : new double[] {bx, by};
             } : null;
-            m.homing = new LiveMonster.Homing(x0, y0, now(), m.run, CHASE_RANGE, s::playerPos, block);
+            m.homing = new LiveMonster.Homing(x0, y0, now(), run, CHASE_RANGE, s::playerPos, block);
         } else {
-            m.seg = new LiveMonster.Segment(x0, y0, x1, y1, now(), m.run);
+            m.seg = new LiveMonster.Segment(x0, y0, x1, y1, now(), run);
         }
         long pid = s.playerId();
         if (first) {
@@ -225,9 +237,9 @@ public final class MonsterAi {
             stateLog(m, 5, "chase start");
             startAttacks(m);
         }
-        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, m.run, CHASE_RANGE);
+        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, run, CHASE_RANGE);
         if (first) {
-            s.send("PcIntelMoveApproach", ap, String.format("gen(chase 0x%08X %d,%d -> %d,%d run %.1f)", m.inst, x0, y0, x1, y1, m.run));
+            s.send("PcIntelMoveApproach", ap, String.format("gen(chase 0x%08X %d,%d -> %d,%d run %.1f)", m.inst, x0, y0, x1, y1, run));
         } else {
             s.quiet("PcIntelMoveApproach", ap);
         }
@@ -276,7 +288,7 @@ public final class MonsterAi {
                     arrive = 0;
                 }
                 double dist = Math.hypot(pp[0] - p[0], pp[1] - p[1]);
-                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && dist <= ATTACK_RANGE) {
+                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && dist <= ATTACK_RANGE && !m.stunned(now)) {
                     hit(m, prof, basic, ready, nextAny, now, dist);
                 }
             }
@@ -328,6 +340,41 @@ public final class MonsterAi {
         // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
         // sent again after the record's hit time (localhost addition)
         s.after(sk.hitMs() / 1000.0 + HP_SYNC_S, () -> s.vitals().hpSync("after monster hit"));
+    }
+
+    // ---- debuffs ------------------------------------------------------------------------------------------------------
+
+    /**
+     * a debuff from the player's attack: stun / sleep stops moves and attacks, immobile stops moves, a move speed
+     * debuff slows the next moves (BuffData.control). A moving monster is stopped with a zero-length PcIntelMoveTo at
+     * its current position (GUESS: the client's own reaction to the buff element was never captured; the zero move
+     * keeps the client's and the server's positions equal).
+     */
+    public void debuff(LiveMonster m, long buff, long durMs) {
+        BuffData.Control c = s.data().buffs().control(buff);
+        if (!c.any() || durMs <= 0 || m.hp <= 0) {
+            return;
+        }
+        double now = now();
+        double until = now + durMs / 1000.0;
+        if (c.noMove()) {
+            boolean moving = m.seg != null || m.homing != null;
+            m.holdUntil = Math.max(m.holdUntil, until);
+            if (c.noAct()) {
+                m.stunUntil = Math.max(m.stunUntil, until);
+            }
+            double[] p = m.settle(now);
+            if (moving) {
+                double sp = m.walk == null ? 1 : m.walk;
+                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, (int) p[0], (int) p[1], (int) p[0], (int) p[1], sp));
+            }
+        }
+        if (c.moveFactor() < 1.0) {
+            m.slowFactor = Math.min(m.slowUntil > now ? m.slowFactor : 1.0, c.moveFactor());
+            m.slowUntil = Math.max(m.slowUntil, until);
+        }
+        s.log(String.format("AI DEBUFF 0x%08X buff %d %d ms: %s%s%s", m.inst, buff, durMs, c.noAct() ? "stun " : "",
+                c.noMove() ? "no move " : "", c.moveFactor() < 1.0 ? "speed x" + c.moveFactor() : ""));
     }
 
     // ---- leash / return ---------------------------------------------------------------------------------------------------

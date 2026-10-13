@@ -178,6 +178,7 @@ public final class SkillHandlers {
             s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), true, s.ctx().clock().tickMs()),
                     String.format("gen(skill %d debuff %d ON on monster 0x%08X, chance %.2f, T3 form)", skill, hb.buff(), m.inst, hb.chance()));
             long dur = s.data().buffs().durationMs(hb.buff());
+            s.monsters().debuff(m, hb.buff(), dur);
             int gen = s.zoneGen();
             if (dur > 0) {
                 s.after(dur / 1000.0, () -> {
