@@ -1,0 +1,219 @@
+package dev.everplanet.server.character;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.data.Json;
+import dev.everplanet.server.protocol.ClassHash;
+import dev.everplanet.server.protocol.PacketWriter;
+
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * PrChaSelect serialized from the character state (Python reference char_store.serialize_chaselect).
+ *
+ * <p>The T1-1 captured PrChaSelect was cut into segments (fixtures/T1-char-template.json): fields whose meaning is
+ * known are written from the state, the rest ("raw" segments, meaning UNKNOWN) are copied from the capture. Layout and
+ * field status: reference char_store.py docstring (ep_selftest part 11 checks it with the original reader).
+ * <pre>
+ *  [u32 result][15 B mask][u8] StatArchive: job (bit 83, last byte of the head), level, vint HP, vint MP, ...,
+ *  skills [n][(u32 skill, u8 level)], u32 EXP, [u32][u32 used SP], ..., u32 vitality, ..., wstr name,
+ *  [enc character id] ..., u32 money, inventory layout, [u16 n] item records, 2048 B completed-quest bitmap,
+ *  [n][(u32 quest, 5 x u32 counts)], ..., [n][(u8 type, u32 id)] quick slots, raw tail
+ * </pre>
+ */
+public final class ChaSelectSerializer {
+
+    public static final int WORN = 30;
+    public static final int NBAGS = 6;
+    public static final int BANK = 24;
+    public static final int QUICK_SLOTS = 18;
+
+    /** one template segment: raw bytes (with its name) or a field written from the state. */
+    private record Segment(String name, byte[] raw) {
+        boolean isRaw() {
+            return raw != null;
+        }
+    }
+
+    private final List<Segment> segments;
+    private final long templateCharId;
+    private final JsonNode templateState;
+    private final int bagSize;
+
+    public ChaSelectSerializer(DataRoot root, int bagSize) {
+        JsonNode t = Json.read(root.require(DataRoot.FIXTURES + "T1-char-template.json"));
+        List<Segment> segs = new ArrayList<>();
+        for (JsonNode s : t.path("segments")) {
+            segs.add(s.has("raw") ? new Segment(s.path("name").asText(), HexFormat.of().parseHex(s.get("raw").asText()))
+                    : new Segment(s.path("field").asText(), null));
+        }
+        this.segments = List.copyOf(segs);
+        this.templateCharId = t.path("char_id").asLong();
+        this.templateState = t.path("state");
+        this.bagSize = bagSize;
+    }
+
+    public int bagSize() {
+        return bagSize;
+    }
+
+    /** total item records = 30 worn + 6 bags + 24 bank. */
+    public int totalRecords() {
+        return WORN + NBAGS * bagSize + BANK;
+    }
+
+    /** record index (wire order) -> slot number. */
+    public int slotOf(int index) {
+        return index < WORN ? index : 200 * (1 + (index - WORN) / bagSize) + (index - WORN) % bagSize;
+    }
+
+    /** the job byte of the template (last byte of the head segment): 31 for the T1-1 character. */
+    public int templateJob() {
+        byte[] head = segments.get(0).raw();
+        return head[head.length - 1] & 0xff;
+    }
+
+    public long templateCharId() {
+        return templateCharId;
+    }
+
+    /** the captured character as a save (Python char_store.default_state). */
+    public CharacterSave defaultSave() {
+        JsonNode d = templateState;
+        CharacterSave s = new CharacterSave();
+        s.charId = templateCharId;
+        s.name = d.path("name").asText();
+        s.level = d.path("level").asInt();
+        s.exp = d.path("exp").asLong();
+        s.hp = d.path("hp").asInt();
+        s.mp = d.path("mp").asInt();
+        s.usedSp = d.path("sp_pair").get(1).asInt();
+        s.vitality = d.path("vitality").asLong();
+        for (JsonNode k : d.path("skills")) {
+            s.skills.put(k.get(0).asText(), k.get(1).asInt());
+        }
+        s.money = d.path("money").asLong();
+        int i = 0;
+        for (JsonNode h : d.path("records")) {
+            if (!h.asText().equals("00")) {
+                s.records.put(Integer.toString(templateSlotOf(i)), h.asText());
+            }
+            i++;
+        }
+        d.path("completed_quests").forEach(q -> s.completedQuests.add(q.asInt()));
+        for (JsonNode q : d.path("active_quests")) {
+            List<Integer> c = new ArrayList<>();
+            q.get(1).forEach(x -> c.add(x.asInt()));
+            s.activeQuests.put(q.get(0).asText(), c);
+        }
+        for (JsonNode q : d.path("quickslots")) {
+            s.quickslots.add(List.of(q.get(0).asLong(), q.get(1).asLong()));
+        }
+        return s;
+    }
+
+    /** the template's records were captured with 24-slot bags. */
+    private static int templateSlotOf(int index) {
+        return index < WORN ? index : 200 * (1 + (index - WORN) / 24) + (index - WORN) % 24;
+    }
+
+    /** PrChaSelect for a save (result 0). */
+    public byte[] serialize(CharacterSave save) {
+        HexFormat hex = HexFormat.of();
+        PacketWriter w = new PacketWriter(4096).u32(ClassHash.of("PrChaSelect"));
+        for (int i = 0; i < segments.size(); i++) {
+            Segment g = segments.get(i);
+            if (g.isRaw()) {
+                byte[] raw = g.raw().clone();
+                if (i == 0) {
+                    raw[0] = 0;                     // u32 result 0 (the first 4 bytes of the head)
+                    raw[1] = 0;
+                    raw[2] = 0;
+                    raw[3] = 0;
+                    if (save.job != null) {
+                        raw[raw.length - 1] = (byte) (int) save.job;    // bit 83 job = last byte of the head
+                    }
+                }
+                if (g.name().equals("raw_inv_layout")) {
+                    raw = inventoryLayout();
+                }
+                if (g.name().equals("raw_d")) {
+                    // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)
+                    System.arraycopy(CharacterIdCodec.encode(save.charId), 0, raw, 0, 4);
+                }
+                w.bytes(raw);
+            } else {
+                writeField(w, g.name(), save, hex);
+            }
+        }
+        return w.toBytes();
+    }
+
+    /** [0][6 x (bag size, end)][0,0][30,30][6 x bag, end][24, total] (T1 template layout for 24-slot bags). */
+    private byte[] inventoryLayout() {
+        PacketWriter w = new PacketWriter(84).u32(0);
+        for (int k = 0; k < NBAGS; k++) {
+            w.u32(bagSize).u32(WORN + (long) bagSize * (k + 1));
+        }
+        w.u32(0).u32(0).u32(WORN).u32(WORN).u32((long) NBAGS * bagSize).u32(WORN + (long) NBAGS * bagSize).u32(BANK).u32(totalRecords());
+        return w.toBytes();
+    }
+
+    private void writeField(PacketWriter w, String name, CharacterSave s, HexFormat hex) {
+        switch (name) {
+            case "level" -> w.u8(s.level);
+            case "hp" -> w.vint(s.hp);
+            case "mp" -> w.vint(s.mp);
+            case "skills" -> {
+                // sorted by skill id (Python: sorted((int(k), v) ...))
+                List<Map.Entry<Long, Integer>> sk = new ArrayList<>();
+                s.skills.forEach((k, v) -> sk.add(Map.entry(Long.parseLong(k), v)));
+                sk.sort(Map.Entry.comparingByKey());
+                w.u32(sk.size());
+                sk.forEach(e -> w.u32(e.getKey()).u8(e.getValue()));
+            }
+            case "exp" -> w.u32(s.exp);
+            case "sp_pair" -> w.u32(templateState.path("sp_pair").get(0).asLong()).u32(s.usedSp);
+            case "vitality" -> w.u32(s.vitality);
+            case "name" -> w.wstr(s.name);
+            case "money" -> w.u32(s.money);
+            case "records" -> {
+                w.u16(totalRecords());
+                for (int i = 0; i < totalRecords(); i++) {
+                    String h = s.records.get(Integer.toString(slotOf(i)));
+                    w.bytes(hex.parseHex(h == null ? "00" : h));
+                }
+            }
+            case "completed_quests" -> {
+                byte[] bm = new byte[2048];
+                for (int q : s.completedQuests) {
+                    if (q >= 0 && q < 2048 * 8) {
+                        bm[q / 8] |= (byte) (1 << (q % 8));
+                    }
+                }
+                w.bytes(bm);
+            }
+            case "active_quests" -> {
+                // numeric quest order (Python to_save sorts the quests by id before serializing)
+                w.u32(s.activeQuests.size());
+                s.activeQuests.entrySet().stream().sorted(Map.Entry.comparingByKey(java.util.Comparator.comparingLong(Long::parseLong)))
+                        .forEach(e -> {
+                    String q = e.getKey();
+                    List<Integer> c = e.getValue();
+                    w.u32(Long.parseLong(q));
+                    for (int k = 0; k < 5; k++) {
+                        w.u32(k < c.size() ? c.get(k) : 0);
+                    }
+                });
+            }
+            case "quickslots" -> {
+                w.u32(s.quickslots.size());
+                s.quickslots.forEach(q -> w.u8((int) (long) q.get(0)).u32(q.get(1)));
+            }
+            default -> throw new IllegalStateException("template field " + name + " has no serializer");
+        }
+    }
+}

@@ -1,0 +1,484 @@
+package dev.everplanet.server.item;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * The character's slots (worn 0..29, bags 200.., bank 1400..) and money; every change returns the inventory entries
+ * that tell the client the same change (Python reference: inventory.Inventory).
+ *
+ * <p>Bags (CONFIRMED by every captured slot number): 200 equipment, 400 consumable, 600 ingredient, 800 quest,
+ * 1000 other. Stacking goes onto the first slot of the same item below its max stack, then the first free slot.
+ *
+ * <p>Thread safety: methods are {@code synchronized}. The game session changes the inventory on its own thread, but
+ * saving and the admin channel read it from other threads; one monitor keeps slot and record changes atomic.
+ */
+public final class Inventory {
+
+    /** one occupied slot. {@code record} = the exact record bytes when known (durability, serial ...), else null. */
+    private static final class Stack {
+        long item;
+        int count;
+        byte[] record;
+
+        Stack(long item, int count, byte[] record) {
+            this.item = item;
+            this.count = count;
+            this.record = record;
+        }
+    }
+
+    /** result of {@link #add}: entries for the client and how many were actually stored (0 = bags full). */
+    public record AddResult(List<byte[]> entries, int added) {
+    }
+
+    /** result of {@link #remove}: the removed item (null = empty slot), count and entries. */
+    public record RemoveResult(Long item, int removed, List<byte[]> entries) {
+    }
+
+    /** result of {@link #move}: the kind 6 entry, or the reason the client rules refuse it. */
+    public record MoveResult(byte[] entry, long itemFrom, long itemTo, String refusal) {
+    }
+
+    /** result of {@link #repair}. */
+    public record RepairResult(List<byte[]> entries, long total, List<String> skipped) {
+    }
+
+    /** a durability change of the death penalty. */
+    public record DurabilityChange(int slot, long item, int before, int after, int max) {
+    }
+
+    private static final Map<Long, Integer> GROUP_BAG = Map.of(201L, 200, 203L, 400, 204L, 600, 205L, 600, 231L, 800);
+    public static final int REBUY_MAX = 12;
+
+    private final ItemData data;
+    private final int bagSize;
+    private final TreeMap<Integer, Stack> slots = new TreeMap<>();
+    private final List<long[]> rebuy = new ArrayList<>();
+    private Integer job;
+    private long money;
+
+    public Inventory(ItemData data, int bagSize) {
+        this.data = data;
+        this.bagSize = bagSize;
+    }
+
+    /** from a save's {slot: record hex} map. Records without an item id are dropped (empty record "00"). */
+    public static Inventory fromSave(ItemData data, int bagSize, Map<String, String> records, long money, Integer job) {
+        Inventory inv = new Inventory(data, bagSize);
+        inv.job = job;
+        inv.money = money;
+        HexFormat hex = HexFormat.of();
+        records.forEach((k, h) -> {
+            byte[] rec = hex.parseHex(h);
+            ItemRecord r = ItemRecord.parse(rec);
+            if (r.item() != null && r.item() != 0) {
+                inv.slots.put(Integer.parseInt(k), new Stack(r.item(), r.count(), rec));
+            }
+        });
+        return inv;
+    }
+
+    /**
+     * {slot: record hex} for every occupied slot: the stored record, or one generated from (item, count). Generated
+     * equipment records (durability) are kept from now on so later wear changes them.
+     */
+    public synchronized Map<String, String> saveRecords() {
+        Map<String, String> out = new LinkedHashMap<>();
+        HexFormat hex = HexFormat.of();
+        slots.forEach((s, st) -> {
+            byte[] rec = st.record;
+            if (rec == null) {
+                int max = data.maxDurability(st.item);
+                rec = ItemRecord.create(st.item, st.count, max);
+                if (max > 0) {
+                    st.record = rec;
+                }
+            }
+            out.put(Integer.toString(s), hex.formatHex(rec));
+        });
+        return out;
+    }
+
+    public int bagSize() {
+        return bagSize;
+    }
+
+    public synchronized long money() {
+        return money;
+    }
+
+    public synchronized void setJob(Integer job) {
+        this.job = job;
+    }
+
+    /**
+     * money change like the client (0x44f479): a decrease below 0 -> 0, an increase overflowing -> 0x7fffffff.
+     * Returns the kind 1 entry.
+     */
+    public synchronized byte[] moneyDelta(long delta) {
+        long m = money + delta;
+        money = (delta < 0 && m < 0) ? 0 : Math.min(m, 0x7fffffffL);
+        return InventoryEntry.money(delta);
+    }
+
+    /**
+     * bag of an item by ItemClass b45 (CONFIRMED on every captured slot; class ranges LIKELY): 16-57 equipment 200,
+     * 58-67 ingredients 600, 11-15 / 69-73 / 115 other 1000, the rest usable 400; no class -> by id group.
+     */
+    public int bagFor(long item) {
+        Integer c = data.itemClass(item);
+        if (c == null) {
+            long g = item / 1000000;
+            return g == 203 ? 400 : GROUP_BAG.getOrDefault(g, 1000);
+        }
+        if (c >= 16 && c <= 57) {
+            return 200;
+        }
+        if (c >= 58 && c <= 67) {
+            return 600;
+        }
+        if ((c >= 11 && c <= 15) || (c >= 69 && c <= 73) || c == 115) {
+            return 1000;
+        }
+        return 400;
+    }
+
+    /** puts count x item into its bag: stack first, then free slots. Equipment gets a full record (kind 3 + record). */
+    public synchronized AddResult add(long item, int count) {
+        List<byte[]> out = new ArrayList<>();
+        int left = count;
+        int cap = data.maxStack(item);
+        int bag = bagFor(item);
+        for (int s = bag; s < bag + bagSize; s++) {
+            Stack e = slots.get(s);
+            if (left > 0 && e != null && e.item == item && e.count < cap) {
+                int n = Math.min(cap - e.count, left);
+                e.count += n;
+                left -= n;
+                e.record = null;
+                out.add(InventoryEntry.set(s, item, e.count));
+            }
+        }
+        for (int s = bag; s < bag + bagSize && left > 0; s++) {
+            if (slots.containsKey(s)) {
+                continue;
+            }
+            int n = Math.min(cap, left);
+            left -= n;
+            int max = data.maxDurability(item);
+            if (max > 0) {
+                // equipment: the kind 3 entry carries the full record (equipment object) - without it the client tooltip
+                // shows the name only (K report 2026-10-06)
+                byte[] rec = ItemRecord.create(item, n, max);
+                slots.put(s, new Stack(item, n, rec));
+                out.add(InventoryEntry.setRecord(s, rec));
+            } else {
+                slots.put(s, new Stack(item, n, null));
+                out.add(InventoryEntry.set(s, item, n));
+            }
+        }
+        return new AddResult(out, count - left);
+    }
+
+    /** removes up to n from a slot. */
+    public synchronized RemoveResult remove(int slot, int n) {
+        Stack e = slots.get(slot);
+        if (e == null) {
+            return new RemoveResult(null, 0, List.of());
+        }
+        int k = Math.min(n, e.count);
+        e.count -= k;
+        e.record = null;                                  // count changed: the stored record no longer applies
+        if (e.count <= 0) {
+            slots.remove(slot);
+        }
+        return new RemoveResult(e.item, k, List.of(InventoryEntry.remove(slot, k)));
+    }
+
+    /** removes {@code n} of an item from the first slots holding it (quest items, reactor takes). */
+    public synchronized List<byte[]> removeItem(long item, int n) {
+        List<byte[]> out = new ArrayList<>();
+        int left = n;
+        for (Integer s : new ArrayList<>(slots.keySet())) {
+            Stack e = slots.get(s);
+            if (left > 0 && e.item == item) {
+                RemoveResult r = remove(s, left);
+                out.addAll(r.entries());
+                left -= r.removed();
+            }
+        }
+        return out;
+    }
+
+    /**
+     * sort one bag (base 200 / 400 / ...): merge stacks, order by ItemClass then item id, pack from the first slot.
+     * Entries: every old slot removed, then every new slot set. Localhost rule (T1 answered sorts with nothing moved).
+     */
+    public synchronized List<byte[]> sortBag(int bag) {
+        record Old(int slot, long item, int count, byte[] record) {
+        }
+        List<Old> old = new ArrayList<>();
+        slots.subMap(bag, bag + bagSize).forEach((s, e) -> old.add(new Old(s, e.item, e.count, e.record)));
+        if (old.isEmpty()) {
+            return List.of();
+        }
+        List<Stack> merged = new ArrayList<>();
+        for (Old o : old) {
+            int cnt = o.count;
+            int cap = data.maxStack(o.item);
+            if (o.record == null && cap > 1) {
+                for (Stack m : merged) {
+                    if (m.item == o.item && m.record == null && m.count < cap) {
+                        int n = Math.min(cap - m.count, cnt);
+                        m.count += n;
+                        cnt -= n;
+                        if (cnt == 0) {
+                            break;
+                        }
+                    }
+                }
+                if (cnt == 0) {
+                    continue;
+                }
+            }
+            merged.add(new Stack(o.item, cnt, o.record));
+        }
+        merged.sort(Comparator.comparingInt((Stack m) -> {
+            Integer c = data.itemClass(m.item);
+            return c == null || c == 0 ? 999 : c;          // Python: (item_class or 999) - class 0 sorts last too
+        }).thenComparingLong(m -> m.item));
+        List<byte[]> ents = new ArrayList<>();
+        for (Old o : old) {
+            ents.add(InventoryEntry.remove(o.slot, o.count));
+            slots.remove(o.slot);
+        }
+        for (int k = 0; k < merged.size(); k++) {
+            Stack m = merged.get(k);
+            int s = bag + k;
+            slots.put(s, m);
+            ents.add(m.record != null ? InventoryEntry.setRecord(s, m.record) : InventoryEntry.set(s, m.item, m.count));
+        }
+        return ents;
+    }
+
+    /**
+     * PqInvenMove [from, to, n] applied like the client applies entry kind 6 (0x44f440): n == -1 or >= the stack swaps
+     * the two slots, else n items move to {@code to}. Equipping arrives as [empty worn slot][bag slot][-1] (the client
+     * sends the worn slot first, 0x957db6) - a whole-slot move is a swap, so it is the same as the reverse.
+     */
+    public synchronized MoveResult move(int from, int to, int n, int charLevel) {
+        Equipment.SlotKind kf = Equipment.slotKind(from, bagSize);
+        Equipment.SlotKind kt = Equipment.slotKind(to, bagSize);
+        if (kf == null || kt == null || from == to) {
+            return refuse("invalid slot " + from + " -> " + to);
+        }
+        if (n < 0 && !slots.containsKey(from) && slots.containsKey(to)) {
+            int t = from;
+            from = to;
+            to = t;
+            kf = Equipment.slotKind(from, bagSize);
+        }
+        Stack a = slots.get(from);
+        Stack b = slots.get(to);
+        if (a == null) {
+            return refuse("slot " + from + " empty");
+        }
+        boolean full = n < 0 || n >= a.count;
+        if (kf == Equipment.SlotKind.WORN && n >= 0 && !full) {
+            return refuse("worn slot moves must be whole (client sends -1)");
+        }
+        String why = fits(a.item, to, charLevel);
+        if (why == null && b != null && full) {
+            why = fits(b.item, from, charLevel);
+        }
+        if (why != null) {
+            return refuse(why);
+        }
+        if (!full) {
+            if (Equipment.slotKind(to, bagSize) == Equipment.SlotKind.WORN) {
+                return refuse("split into a worn slot");
+            }
+            if (b != null && b.item != a.item) {
+                return refuse("split onto a different item");
+            }
+        }
+        long ia = a.item;
+        long ib = b != null ? b.item : 0;
+        if (full) {
+            if (b != null) {
+                slots.put(from, b);
+            } else {
+                slots.remove(from);
+            }
+            slots.put(to, a);
+        } else {
+            if (b != null) {
+                b.count += n;
+                b.record = null;
+            } else {
+                slots.put(to, new Stack(a.item, n, null));
+            }
+            a.count -= n;
+            a.record = null;
+        }
+        return new MoveResult(InventoryEntry.move(from, to, n, ia, ib), ia, ib, null);
+    }
+
+    private static MoveResult refuse(String why) {
+        return new MoveResult(null, 0, 0, why);
+    }
+
+    private String fits(long item, int slot, int charLevel) {
+        Equipment.SlotKind k = Equipment.slotKind(slot, bagSize);
+        if (k == Equipment.SlotKind.WORN) {
+            return Equipment.check(data, item, slot, charLevel, job);
+        }
+        if (k == Equipment.SlotKind.BAG && bagFor(item) != slot / 200 * 200) {
+            return "item " + item + " belongs to bag " + bagFor(item) + ", not " + slot / 200 * 200;
+        }
+        return null;
+    }
+
+    public synchronized int countOf(long item) {
+        return slots.values().stream().filter(e -> e.item == item).mapToInt(e -> e.count).sum();
+    }
+
+    /** item in a slot, or null. */
+    public synchronized Long itemAt(int slot) {
+        Stack e = slots.get(slot);
+        return e == null ? null : e.item;
+    }
+
+    public synchronized int countAt(int slot) {
+        Stack e = slots.get(slot);
+        return e == null ? 0 : e.count;
+    }
+
+    /** a copy of slot -> (item, count) for display and quest checks. */
+    public synchronized Map<Integer, long[]> snapshot() {
+        Map<Integer, long[]> out = new TreeMap<>();
+        slots.forEach((s, e) -> out.put(s, new long[] {e.item, e.count}));
+        return out;
+    }
+
+    public synchronized int occupied() {
+        return slots.size();
+    }
+
+    // ---- durability / repair ----------------------------------------------------------------------------------------
+
+    /** {durability, max} of the record in a slot, or null. */
+    public synchronized int[] durability(int slot) {
+        Stack e = slots.get(slot);
+        if (e == null || e.record == null) {
+            return null;
+        }
+        ItemRecord r = ItemRecord.parse(e.record);
+        return r.durability() == null ? null : new int[] {r.durability(), data.maxDurability(r.item())};
+    }
+
+    /** stores a durability clamped to 0..max -> the kind 7 entry, or null (no durability field). */
+    public synchronized byte[] setDurability(int slot, int value) {
+        Stack e = slots.get(slot);
+        if (e == null || e.record == null) {
+            return null;
+        }
+        ItemRecord r = ItemRecord.parse(e.record);
+        if (r.durability() == null) {
+            return null;
+        }
+        int max = data.maxDurability(r.item());
+        int v = max > 0 ? Math.max(0, Math.min(value, max)) : Math.max(0, value);
+        e.record = ItemRecord.withDurability(e.record, v);
+        return InventoryEntry.update(slot, e.record);
+    }
+
+    /** durability -1 (or amount) -> kind 7 entry, or null when there is nothing to wear. */
+    public synchronized byte[] wear(int slot, int amount) {
+        int[] d = durability(slot);
+        if (d == null || d[0] <= 0) {
+            return null;
+        }
+        return setDurability(slot, d[0] - amount);
+    }
+
+    /**
+     * field-death durability penalty - the arithmetic the client itself runs on durability event kind 3 (T1 0x56fa50):
+     * skip max <= 0 or durability <= 0, loss = min(dur, clamp(trunc(max x percent / 100), 1, max)). The server only
+     * mirrors it (T1 sent no kind 7 entry, 2/2).
+     */
+    public synchronized List<DurabilityChange> deathPenalty(int percent) {
+        List<DurabilityChange> out = new ArrayList<>();
+        for (int s = 0; s < Equipment.WORN_SLOTS; s++) {
+            int[] d = durability(s);
+            if (d == null || d[1] <= 0 || d[0] <= 0) {
+                continue;
+            }
+            int loss = Math.min(d[0], Math.max(1, Math.min(d[1], (int) (d[1] * percent / 100.0))));
+            setDurability(s, d[0] - loss);
+            out.add(new DurabilityChange(s, slots.get(s).item, d[0], d[0] - loss, d[1]));
+        }
+        return out;
+    }
+
+    /** repairs slots to max durability: kind 7 entries + one money entry (-cost); undamaged slots are skipped. */
+    public synchronized RepairResult repair(List<Integer> repairSlots, RepairCost pricing) {
+        List<byte[]> ents = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        long total = 0;
+        for (int s : repairSlots) {
+            Stack e = slots.get(s);
+            if (e == null) {
+                continue;
+            }
+            if (e.record == null) {
+                skipped.add(s + ": record bytes of this slot not known");
+                continue;
+            }
+            RepairCost.Result c = pricing.cost(e.record);
+            if (c.refusal() != null) {
+                skipped.add(s + ": " + c.refusal());
+                continue;
+            }
+            if (c.value() > 0) {
+                ents.add(setDurability(s, data.maxDurability(ItemRecord.parse(e.record).item())));
+                total += c.value();
+            }
+        }
+        if (!ents.isEmpty()) {
+            ents.add(moneyDelta(-total));
+        }
+        return new RepairResult(ents, total, skipped);
+    }
+
+    // ---- rebuy list (client 0xa252b0: appended, 12 max, oldest dropped) ------------------------------------------------
+
+    public synchronized void addRebuy(long item, int count) {
+        rebuy.add(new long[] {item, count});
+        while (rebuy.size() > REBUY_MAX) {
+            rebuy.remove(0);
+        }
+    }
+
+    /** removes and returns {item, count} at the client's list index, or null. */
+    public synchronized long[] takeRebuy(int index) {
+        return index >= 0 && index < rebuy.size() ? rebuy.remove(index) : null;
+    }
+
+    /** the stored record of a slot (copy), or null. */
+    public synchronized byte[] recordAt(int slot) {
+        Stack e = slots.get(slot);
+        return e == null || e.record == null ? null : e.record.clone();
+    }
+
+    /** places a full record into a slot (character creation, captured replies). */
+    public synchronized void put(int slot, long item, int count, byte[] record) {
+        slots.put(slot, new Stack(item, count, record));
+    }
+}

@@ -37,6 +37,22 @@ public final class ReferenceData {
         }
     }
 
+    /**
+     * a golden file derived from the reference project's data (skipped when the reference project is absent: the
+     * values only mean something next to the data they were computed from).
+     */
+    public static JsonNode goldenFile(String name) {
+        require("tools/local_server/ep_server.py");
+        try (InputStream in = ReferenceData.class.getResourceAsStream("/golden/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("golden/" + name + " missing - run tools/export_python_golden.py");
+            }
+            return new ObjectMapper().readTree(in);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     public static byte[] goldenMessage(String key) {
         String hex = golden().path("messages").path(key).asText(null);
         if (hex == null) {

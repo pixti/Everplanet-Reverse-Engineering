@@ -1,0 +1,557 @@
+package dev.everplanet.server.character;
+
+import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.item.ItemData;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.logging.Logger;
+
+/**
+ * The selected character while the server runs - the server owns this state (Python reference: the character fields of
+ * ep_server.Shared). PrChaSelect / PrChaList are serialized from it, and it is written to the save file on every change
+ * point (map change, death, quest, ...) and by the autosave.
+ *
+ * <p>Threading: the game session thread changes it; saving and the admin channel read it. Fields are plain and the
+ * public operations that touch several of them are {@code synchronized}, so a save never sees half an update.
+ */
+public final class PlayerCharacter {
+
+    private static final Logger LOG = Logger.getLogger(PlayerCharacter.class.getName());
+    public static final int REBIRTH_USES_MAX = 5;          // GameConstDb baseMaxRebirthCount
+
+    // identity / look
+    private long charId;
+    private String name;
+    private int job;
+    private int gender;
+    private List<Integer> listLook;
+    private Map<String, Integer> look;
+    private String created;
+
+    // progression
+    private int level;
+    private long exp;
+    private int usedSkillPoints;
+    private long vitality;
+    private final Map<Long, Integer> skills = new TreeMap<>();
+
+    // vitals: max = the client's own LevelInfo report when it is for the current level, else the formula
+    private int hp;
+    private int mp;
+    private Integer maxHp;
+    private Integer maxMp;
+    private Integer maxLevel;
+    private Integer pdef;
+    private final Map<String, Double> combatStats = new TreeMap<>();
+    private int loginHp;
+    private int loginMp;
+    private int fp;
+    private CharacterSave.Death death;
+
+    // items / quests
+    private Inventory inventory;
+    private final QuestLog quests = new QuestLog();
+    private final List<long[]> quickSlots = new ArrayList<>();
+    private final Set<Long> vehicles = new TreeSet<>();
+    private Long riding;
+    private double rideStart;
+    private final Map<Long, ActiveBuff> buffs = new LinkedHashMap<>();
+    private long buffSerial;
+
+    // places
+    private Integer savedMap;
+    private double[] savedPos;
+    private Integer hubOrigin;
+    private Integer waypoint;
+    private int waypointUses;
+    private int rebirthUses;
+    private String rebirthDay;
+
+    // my planet
+    private Map<String, Object> planet;
+    private Map<String, Object> planetOrigin;
+    private long bankMoney;
+    private final List<Map<String, Object>> planetBoard = new ArrayList<>();
+    private String planetWellDay;
+
+    private final Map<String, Object> extra = new HashMap<>();
+    private Long title;
+
+    private PlayerCharacter() {
+    }
+
+    /**
+     * runtime state from a save. {@code fromFile} = loaded from a file (not the captured template): old saves without
+     * the HP model start with full formula HP / MP (they carried the template's L1 values whatever the level).
+     */
+    public static PlayerCharacter fromSave(CharacterSave s, boolean fromFile, int templateJob, ItemData items, int bagSize,
+                                           Progression progression) {
+        PlayerCharacter c = new PlayerCharacter();
+        c.charId = s.charId;
+        c.name = s.name;
+        c.level = s.level;
+        c.exp = s.exp;
+        c.usedSkillPoints = s.usedSp;
+        c.vitality = s.vitality;
+        c.hp = s.hp;
+        c.mp = s.mp;
+        c.maxHp = s.maxHp;
+        c.maxMp = s.maxMp;
+        c.maxLevel = s.maxLevel;
+        c.pdef = s.pdef;
+        if (s.cstats != null) {
+            c.combatStats.putAll(s.cstats);
+        }
+        c.death = s.death;
+        c.planet = s.planet;
+        c.planetOrigin = s.planetOrigin;
+        c.bankMoney = s.bankMoney;
+        if (s.planetBoard != null) {
+            c.planetBoard.addAll(s.planetBoard);
+        }
+        c.planetWellDay = s.planetWellDay;
+        s.skills.forEach((k, v) -> c.skills.put(Long.parseLong(k), v));
+        if (s.vehicles != null) {
+            c.vehicles.addAll(s.vehicles);
+        }
+        double now = System.currentTimeMillis() / 1000.0;
+        long maxSerial = 0x3000;
+        if (s.buffs != null) {
+            for (CharacterSave.SavedBuff b : s.buffs) {
+                if (b.dur > 0 && b.t + b.dur / 1000.0 > now + 1) {
+                    c.buffs.put(b.group, new ActiveBuff(b.group, b.serial, b.buff, b.t, b.dur, null, false));
+                    maxSerial = Math.max(maxSerial, b.serial);
+                }
+            }
+        }
+        c.buffSerial = maxSerial;
+        c.job = s.job != null ? s.job : templateJob;
+        // job change quests reported before PrChangeJobClass existed are applied now
+        for (int q : new TreeSet<>(s.completedQuests)) {
+            Integer nj = progression.questJobChange(q);
+            if (nj != null && java.util.Objects.equals(Progression.jobClass(nj), Progression.jobClass(c.job))
+                    && Progression.jobRank(nj) > Progression.jobRank(c.job)) {
+                LOG.info("STATE job " + c.job + " -> " + nj + " from completed job change quest " + q);
+                c.job = nj;
+            }
+        }
+        c.gender = s.gender != null ? s.gender : 2;
+        c.listLook = s.listLook;
+        c.look = s.look;
+        c.created = s.created;
+        c.inventory = Inventory.fromSave(items, bagSize, s.records, s.money, c.job);
+        Progression.MaxHpMp f = progression.playerMaxHpMp(c.job, c.level);
+        if (fromFile && s.hpModel == null && f.hp() != null) {
+            LOG.info(String.format("STATE hp/mp %d/%d of an old save -> full %d/%d (%s)", c.hp, c.mp, f.hp(), f.mp(), f.how()));
+            c.hp = f.hp();
+            c.mp = f.mp();
+        }
+        Progression.MaxHpMp m = c.statMax(progression);
+        if (m.hp() != null) {
+            c.hp = Math.min(c.hp, m.hp());
+        }
+        if (m.mp() != null) {
+            c.mp = Math.min(c.mp, m.mp());
+        }
+        c.loginHp = c.hp;
+        c.loginMp = c.mp;
+        c.quests.load(s.activeQuests, s.completedQuests);
+        for (List<Long> q : s.quickslots) {
+            c.quickSlots.add(new long[] {q.get(0), q.get(1)});
+        }
+        c.savedMap = s.map;
+        c.savedPos = s.pos == null ? null : s.pos.stream().mapToDouble(Double::doubleValue).toArray();
+        c.hubOrigin = s.hubOrigin;
+        c.waypoint = s.waypoint;
+        c.waypointUses = s.waypointUses;
+        c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
+        c.rebirthDay = s.rebirthDay;
+        c.extra.putAll(s.extra());
+        return c;
+    }
+
+    /** the save of the current state (same keys as the Python reference). */
+    public synchronized CharacterSave toSave() {
+        CharacterSave s = new CharacterSave();
+        s.charId = charId;
+        s.name = name;
+        s.job = job;
+        s.level = level;
+        s.exp = exp;
+        s.hp = hp;
+        s.mp = mp;
+        s.usedSp = usedSkillPoints;
+        s.vitality = vitality;
+        skills.forEach((k, v) -> s.skills.put(Long.toString(k), v));
+        s.money = inventory.money();
+        s.records = inventory.saveRecords();
+        quests.store(s);
+        s.quickslots = new ArrayList<>();
+        for (long[] q : quickSlots) {
+            s.quickslots.add(List.of(q[0], q[1]));
+        }
+        s.vehicles = new ArrayList<>(vehicles);
+        s.map = savedMap;
+        s.pos = savedPos == null ? null : java.util.Arrays.stream(savedPos).boxed().toList();
+        s.hubOrigin = hubOrigin;
+        s.maxHp = maxHp;
+        s.maxMp = maxMp;
+        s.maxLevel = maxLevel;
+        s.pdef = pdef;
+        s.cstats = new TreeMap<>(combatStats);
+        s.death = death;
+        s.hpModel = 1;
+        s.planet = planet;
+        s.planetOrigin = planetOrigin;
+        s.bankMoney = bankMoney;
+        s.planetBoard = new ArrayList<>(planetBoard);
+        s.planetWellDay = planetWellDay;
+        s.waypoint = waypoint;
+        s.waypointUses = waypointUses;
+        s.gender = gender;
+        s.rebirthUses = rebirthUses;
+        s.rebirthDay = rebirthDay;
+        s.listLook = listLook;
+        s.look = look;
+        s.created = created;
+        s.buffs = new ArrayList<>();
+        buffs.values().stream().sorted(java.util.Comparator.comparingLong(b -> b.group)).forEach(b -> {
+            if (b.durationMs > 0 && b.region == null) {
+                CharacterSave.SavedBuff x = new CharacterSave.SavedBuff();
+                x.group = b.group;
+                x.serial = b.serial;
+                x.buff = b.buff;
+                x.t = b.startTime;
+                x.dur = b.durationMs;
+                s.buffs.add(x);
+            }
+        });
+        extra.forEach(s::putExtra);
+        return s;
+    }
+
+    /** max HP / MP: the client's LevelInfo report at the current level (exact), else the server formula. */
+    public synchronized Progression.MaxHpMp statMax(Progression progression) {
+        if (maxHp != null && maxMp != null && maxHp > 0 && maxMp > 0 && maxLevel != null && maxLevel == level) {
+            return new Progression.MaxHpMp(maxHp, maxMp, "client LevelInfo L" + level);
+        }
+        return progression.playerMaxHpMp(job, level);
+    }
+
+    /**
+     * defender inputs of the client hit formula: the client's LevelInfo report, else rough defaults (pdef 210 = T1
+     * L9-13; pdod 6 x level + 40 - LIKELY scale only).
+     */
+    public synchronized Map<String, Double> combatInputs() {
+        Map<String, Double> m = new HashMap<>();
+        m.put("pdef", (double) (pdef != null ? pdef : 210));
+        m.put("pdod", combatStats.getOrDefault("pdod", 6.0 * level + 40));
+        m.put("pbc", combatStats.getOrDefault("pbc", 0.0));
+        m.put("pdcb", combatStats.getOrDefault("pdcb", 0.0));
+        return m;
+    }
+
+    // ---- accessors ----------------------------------------------------------------------------------------------------
+
+    public long charId() {
+        return charId;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized int job() {
+        return job;
+    }
+
+    public synchronized void setJob(int job) {
+        this.job = job;
+        inventory.setJob(job);
+    }
+
+    public int gender() {
+        return gender;
+    }
+
+    public synchronized int level() {
+        return level;
+    }
+
+    public synchronized long exp() {
+        return exp;
+    }
+
+    /** sets level and EXP together (EXP gain, replayed progress). */
+    public synchronized void setProgress(int level, long exp) {
+        this.level = level;
+        this.exp = exp;
+    }
+
+    public synchronized int usedSkillPoints() {
+        return usedSkillPoints;
+    }
+
+    public synchronized void addUsedSkillPoints(int n) {
+        usedSkillPoints += n;
+    }
+
+    public synchronized void setUsedSkillPoints(int n) {
+        usedSkillPoints = n;
+    }
+
+    public long vitality() {
+        return vitality;
+    }
+
+    public synchronized int skillLevel(long skill) {
+        return skills.getOrDefault(skill, 0);
+    }
+
+    public synchronized void setSkillLevel(long skill, int lvl) {
+        skills.put(skill, lvl);
+    }
+
+    public synchronized Map<Long, Integer> skills() {
+        return Map.copyOf(skills);
+    }
+
+    public synchronized int hp() {
+        return hp;
+    }
+
+    public synchronized int mp() {
+        return mp;
+    }
+
+    public synchronized void setHpMp(int hp, int mp) {
+        this.hp = hp;
+        this.mp = mp;
+    }
+
+    public synchronized void setHp(int hp) {
+        this.hp = hp;
+    }
+
+    public synchronized void setMp(int mp) {
+        this.mp = mp;
+    }
+
+    public synchronized Integer reportedMaxHp() {
+        return maxHp;
+    }
+
+    public synchronized Integer reportedMaxMp() {
+        return maxMp;
+    }
+
+    /** the client's own maxima (PuLeaveLog_LevelInfo mhp / mmp at level l). */
+    public synchronized void setReportedMax(int mhp, int mmp, int atLevel) {
+        maxHp = mhp;
+        maxMp = mmp;
+        maxLevel = atLevel;
+    }
+
+    public synchronized void setPdef(int pdef) {
+        this.pdef = pdef;
+    }
+
+    public synchronized Integer pdef() {
+        return pdef;
+    }
+
+    public synchronized void setCombatStat(String key, double value) {
+        combatStats.put(key, value);
+    }
+
+    public synchronized Double combatStat(String key) {
+        return combatStats.get(key);
+    }
+
+    public synchronized int loginHp() {
+        return loginHp;
+    }
+
+    public synchronized int loginMp() {
+        return loginMp;
+    }
+
+    public synchronized int fp() {
+        return fp;
+    }
+
+    public synchronized void setFp(int fp) {
+        this.fp = fp;
+    }
+
+    public synchronized CharacterSave.Death death() {
+        return death;
+    }
+
+    public synchronized boolean isDead() {
+        return death != null;
+    }
+
+    public synchronized void setDeath(CharacterSave.Death d) {
+        death = d;
+    }
+
+    public Inventory inventory() {
+        return inventory;
+    }
+
+    public QuestLog quests() {
+        return quests;
+    }
+
+    public synchronized List<long[]> quickSlots() {
+        return quickSlots;
+    }
+
+    public synchronized void setQuickSlot(int slot, long type, long id) {
+        if (slot >= 0 && slot < quickSlots.size()) {
+            quickSlots.set(slot, new long[] {type, id});
+        }
+    }
+
+    public synchronized Set<Long> vehicles() {
+        return Set.copyOf(vehicles);
+    }
+
+    public synchronized void addVehicle(long v) {
+        vehicles.add(v);
+    }
+
+    public synchronized boolean ownsVehicle(long v) {
+        return vehicles.contains(v);
+    }
+
+    public synchronized Long riding() {
+        return riding;
+    }
+
+    public synchronized double rideStart() {
+        return rideStart;
+    }
+
+    public synchronized void setRiding(Long vehicle, double since) {
+        riding = vehicle;
+        rideStart = since;
+    }
+
+    /** the live buff map (group -> buff); callers synchronize on this character while iterating. */
+    public Map<Long, ActiveBuff> buffs() {
+        return buffs;
+    }
+
+    public synchronized long nextBuffSerial() {
+        return ++buffSerial;
+    }
+
+    public synchronized Integer savedMap() {
+        return savedMap;
+    }
+
+    public synchronized void setSavedMap(Integer m) {
+        savedMap = m;
+    }
+
+    public synchronized double[] savedPos() {
+        return savedPos == null ? null : savedPos.clone();
+    }
+
+    public synchronized void setSavedPos(double[] p) {
+        savedPos = p == null ? null : p.clone();
+    }
+
+    public synchronized Integer hubOrigin() {
+        return hubOrigin;
+    }
+
+    public synchronized void setHubOrigin(Integer m) {
+        hubOrigin = m;
+    }
+
+    public synchronized Integer waypoint() {
+        return waypoint;
+    }
+
+    public synchronized void setWaypoint(Integer m) {
+        waypoint = m;
+    }
+
+    public synchronized int waypointUses() {
+        return waypointUses;
+    }
+
+    public synchronized void setWaypointUses(int n) {
+        waypointUses = n;
+    }
+
+    public synchronized int rebirthUses() {
+        return rebirthUses;
+    }
+
+    /** refills the 'revive nearby' uses once per local day (refill rule UNKNOWN: localhost choice). */
+    public synchronized void refreshRebirthUses(String today) {
+        if (!today.equals(rebirthDay)) {
+            rebirthDay = today;
+            rebirthUses = REBIRTH_USES_MAX;
+        }
+    }
+
+    public synchronized void useRebirth() {
+        rebirthUses = Math.max(0, rebirthUses - 1);
+    }
+
+    public synchronized Map<String, Object> planet() {
+        return planet;
+    }
+
+    public synchronized void setPlanet(Map<String, Object> p) {
+        planet = p;
+    }
+
+    public synchronized Map<String, Object> planetOrigin() {
+        return planetOrigin;
+    }
+
+    public synchronized void setPlanetOrigin(Map<String, Object> o) {
+        planetOrigin = o;
+    }
+
+    public synchronized long bankMoney() {
+        return bankMoney;
+    }
+
+    public synchronized void addBankMoney(long delta) {
+        bankMoney += delta;
+    }
+
+    public synchronized List<Map<String, Object>> planetBoard() {
+        return planetBoard;
+    }
+
+    public synchronized String planetWellDay() {
+        return planetWellDay;
+    }
+
+    public synchronized void setPlanetWellDay(String d) {
+        planetWellDay = d;
+    }
+
+    public synchronized Long title() {
+        return title;
+    }
+
+    public synchronized void setTitle(long t) {
+        title = t;
+    }
+}

@@ -1,0 +1,99 @@
+package dev.everplanet.server.character;
+
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * The character save file {@code saves/character-<id>.json} - the same JSON the Python reference writes
+ * (ep_server.Shared.to_save), so characters made with either server load in the other.
+ *
+ * <p>A plain data-transfer object with public fields: Jackson maps snake_case keys to these fields, and
+ * {@link #extra} keeps any key this version does not know, so saving never drops data written by the other server.
+ * Game logic does not work on this class directly - {@link PlayerCharacter} is the runtime model.
+ */
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+@JsonInclude(JsonInclude.Include.ALWAYS)
+public class CharacterSave {
+
+    public int version = 1;
+    public long charId;
+    public String name;
+    public Integer job;
+    public int level;
+    public long exp;
+    public int hp;
+    public int mp;
+    public int usedSp;
+    public long vitality;
+    public Map<String, Integer> skills = new TreeMap<>();
+    public long money;
+    public Map<String, String> records = new LinkedHashMap<>();
+    public List<Integer> completedQuests = new ArrayList<>();
+    public Map<String, List<Integer>> activeQuests = new TreeMap<>();
+    public List<List<Long>> quickslots = new ArrayList<>();
+    public List<Long> vehicles = new ArrayList<>();
+    public Integer map;
+    public List<Double> pos;
+    public Integer hubOrigin;
+    public Integer maxHp;
+    public Integer maxMp;
+    public Integer maxLevel;
+    public Integer pdef;
+    public Map<String, Double> cstats = new TreeMap<>();
+    public Death death;
+    public Integer hpModel;
+    public Map<String, Object> planet;
+    public Map<String, Object> planetOrigin;
+    public long bankMoney;
+    public List<Map<String, Object>> planetBoard = new ArrayList<>();
+    public String planetWellDay;
+    public Integer waypoint;
+    public int waypointUses = 5;
+    public Integer gender;
+    public Integer rebirthUses;
+    public String rebirthDay;
+    public List<Integer> listLook;
+    public Map<String, Integer> look;
+    public String created;
+    public List<SavedBuff> buffs = new ArrayList<>();
+
+    private final Map<String, Object> extra = new TreeMap<>();
+
+    /** death state: the map / position of a field death until the revive (PuCharRebirth). */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class Death {
+        public Integer map;
+        public List<Double> pos;
+        public String cause;
+        public double t;
+    }
+
+    /** a timed buff kept over a relog (start wall time t in seconds, duration ms). */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class SavedBuff {
+        public long group;
+        public long serial;
+        public long buff;
+        public double t;
+        public long dur;
+    }
+
+    @JsonAnySetter
+    public void putExtra(String key, Object value) {
+        extra.put(key, value);
+    }
+
+    @JsonAnyGetter
+    public Map<String, Object> extra() {
+        return extra;
+    }
+}
