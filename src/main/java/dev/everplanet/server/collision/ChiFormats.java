@@ -50,6 +50,11 @@ public final class ChiFormats {
         return new ChiFormats(t);
     }
 
+    /** the client keystream word of a counter (also the hit roll table of 0xa030f0: T0..T3 at 0xd18e98, identical bytes). */
+    public int keystream(int k) {
+        return ks(k);
+    }
+
     private int ks(int k) {
         return tab[0][k & 0xff] ^ tab[1][(k >>> 8) & 0xff] ^ tab[2][(k >>> 16) & 0xff] ^ tab[3][k >>> 24];
     }

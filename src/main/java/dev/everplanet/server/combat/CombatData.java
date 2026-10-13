@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Monster combat data from the Korean GameDb (Python reference world_state combat helpers):
@@ -114,6 +115,32 @@ public final class CombatData {
     public Map<String, String> presetRow(int level) {
         List<Map<String, String>> rows = presets.get().rows();
         return rows.get(Math.max(1, Math.min(level <= 0 ? 1 : level, rows.size())) - 1);
+    }
+
+    private static final Set<String> HIT_FIELDS = Set.of("maxHp", "maxMp", "physMeleeDamage", "physRangeDamage",
+            "mainWeaponDps", "mainWeaponVar", "mainWeaponSlowness", "subWeaponDps", "physHit", "physCrit", "physDodge", "physBlockChance",
+            "physDefense", "physHitChanceBonus", "physCritChanceBonus", "physDodgeChanceBonus", "physResileChanceBonus",
+            "physMeleeAbsorbBonus", "physRangeAbsorbBonus", "physCritDamageBonus", "physBlockAbsorbBonus");
+
+    /**
+     * a monster as the attacker of the client hit function (Python world_state.monster_hit_client): the DefaultPreset
+     * row of its level with physMelee / physRangeDamage x {@code damageMultiplier} (preset x rank, rounded half even).
+     */
+    public ClientHitFunction.Stats attackerStats(int level, double damageMultiplier) {
+        Map<String, Double> v = new HashMap<>();
+        presetRow(level).forEach((k, s) -> {
+            if (HIT_FIELDS.contains(k)) {
+                try {
+                    v.put(k, Double.parseDouble(s));
+                } catch (NumberFormatException e) {
+                    // not a number in the row: left out like the reference's missing keys
+                }
+            }
+        });
+        for (String k : List.of("physMeleeDamage", "physRangeDamage")) {
+            v.put(k, (double) Numbers.pyRound(Math.floor(v.getOrDefault(k, 0.0)) * damageMultiplier));
+        }
+        return ClientHitFunction.Stats.of(v);
     }
 
     public int presetRows() {

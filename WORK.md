@@ -60,7 +60,7 @@ K = 한국어 클라이언트.
 | 클라 계산 타격 (Dd) → 몬스터 HP · 사망 · 리스폰 | ✅ | ✅ | ✅ 빌더 golden + 소크 | 미검증 (Py K 실기 ✓) | | | |
 | 범위 스킬 서버 판정 · 피해 보정 (Dd 중앙값) | ✅ | ✅ | 빌더 golden | 미검증 | | 4.10 | |
 | 몬스터 AI (배회·경계·추격·공격·귀환·시야·무리 어그로) | ✅ | ✅ | 소크 (AI 켜고) | 미검증 (Py K 실기 ✓) | | Py 추정값 | |
-| 몬스터 → 플레이어 피해 (t1fit / original 모델) | ✅ | ✅ (원본 클라 함수 에뮬 제외) | 빌더 golden | 미검증 | | 5장 | 클라 함수 이식 |
+| 몬스터 → 플레이어 피해: **원본 클라 판정 함수 (명중·회피·막기·치명·피해)** / t1fit | ✅ (Unicorn 실행) | ✅ (기계어를 Java 로 이식) | ✅ 무작위 3,000건 + 연결 600건 Python 과 동일 | 미검증 | | | |
 | 몬스터 등급 2 숙련 · 3 우두머리 (지점 확률) | ✅ | ✅ | ✅ | 미검증 | | | |
 | **필드 보스 등급 4 미니보스 / 5 보스 (MonsterTable b5)** | ❌ | ✅ | ✅ RulesGoldenTest | 미검증 | T1 2/2, **T3 10/10** | 4.8 | T3 보스 HP 확인 |
 | 사망 · 부활 (마을/제자리/여행 거점/던전) · 내구도 페널티 | ✅ | ✅ | 소크 | 미검증 | **T3: 여행 거점 부활 → 1023001** | | |
@@ -143,7 +143,6 @@ K = 한국어 클라이언트.
 | 기능 | 이유 | 영향 |
 |---|---|---|
 | 충돌 진단 로그 (`collision_diag.py`) | 분석용 로그 | 없음 (플레이어 벽 통과 검사는 이식) |
-| 원본 클라 피해 함수 에뮬레이션 (Unicorn, T1 0xa030f0) | 에뮬레이터 의존 | `--damage-model original` 의 치명·막기 결과 없음 (공식 부분은 이식) |
 | GameConsole / 관리자 채널 (`admin_server.py`, 3399) | 테스트 도구, 서버 기능 아님 | 아이템 지급·이동 명령 없음 |
 | `--stat-config`, `--exp-set/find`, `--marble-*`, `--movespeed-*`, `--dur-set` | 캡처 재생 바이트 패치 실험 | 없음 |
 | `--ai-resync-on-hit`, `--idle-state-on-return`, `--heal-t2-cast` | Python 실험 옵션 | 없음 |
@@ -260,6 +259,7 @@ K = 한국어 클라이언트.
 | `EntryFlowReplayTest` | T1-1 실클라 요청 재생 (로그인~맵 진입~복귀~재진입), 응답 = 캡처/Python |
 | `ProfessionHandlersTest` | ProfessionDb·RecipeTable, T3 응답 바이트, T3 요청 소켓 재생 (세이브 캐릭터 899) |
 | `CraftHandlersTest` | T3 레코드 전후 재현, 강화/판별/장착/해제 응답 바이트, 비용식, GameConstDb 표 |
+| `ClientHitFunctionTest` | 원본 판정 함수 0xa030f0 Java 이식 ↔ Unicorn 실행 결과 3,000건 (결과·방어 전·최종 피해), 몬스터 프리셋 연결 600건 |
 | `CollisionGoldenTest` | 맵 257·263·513·516·2049 의 벽 수(종류별)·벽 표본·임의 이동 300건 ↔ Python `tools/collision/world.py` |
 | `CapturedRequestsSoakTest` | T1 캡처 11개 + T3 캡처 2개 세션의 게임 요청 142종 ~1,500개를 실제 세이브 캐릭터(899, L48)에 재생, 몬스터 AI 켬 → 핸들러·타이머 경고 0 |
 | `ConnectionRobustnessTest` | 빈 본문·잘린 요청·모르는 클래스·길이 초과·프레임 중간 종료 |
@@ -288,5 +288,4 @@ golden 재생성: `py -3.13 tools/export_python_golden.py` (기준 프로젝트�
 1. **K 실접속 (사용자)**: Python 서버를 끈 상태에서 `run-server.bat` → `F:\dev\EverPlanet\RunKShimClient.bat`.
    로그의 마일스톤으로 진행 단계 확인. 확인 순서 제안: 캐릭터 목록 → 맵 진입 → NPC 대화 → 몬스터 전투 → 포션 → 정렬 → 퀘스트 포기.
 2. T3 미구현 2.6 의 우선순위: 전문기술·경작 → 출석·우편·업적 → 강화·판별·보석·분해 → 캐시샵 → 모노레일.
-3. 원본 피해 함수 (치명·막기) — Python 은 클라 함수를 Unicorn 으로 실행.
 4. 4장 추측 항목을 T3 캡처로 확인 (정렬 순서, 합치기, 퀘스트 포기 아이템, 보스 HP).

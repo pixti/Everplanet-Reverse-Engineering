@@ -351,3 +351,53 @@ for m in (257, 263, 513, 516, 2049):
                         sample=[[w.kind, w.x0, w.y0, w.x1, w.y1, w.zmin, w.zmax, w.base_z, w.ent] for w in ws[::max(1, len(ws) // 60)]],
                         moves=moves)
 write('python-collision.json', {'source': 'python reference tools/collision/world.py', 'maps': coll}, compact=True)
+
+# ---- client hit function 0xa030f0 under Unicorn (tools/combat_emu.py) --------------------------------------------
+sys.path.insert(0, os.path.join(REF, 'tools'))
+import combat_emu as CEM                        # noqa: E402
+emu = CEM.Emu()
+rnd = random.Random(20261014)
+ATT_KEYS = ['maxHp', 'physMeleeDamage', 'physRangeDamage', 'mainWeaponDps', 'mainWeaponVar', 'mainWeaponSlowness', 'subWeaponDps',
+            'physHit', 'physCrit', 'physCritChanceBonus', 'physHitChanceBonus', 'physCritDamageBonus']
+DEF_KEYS = ['maxHp', 'physDefense', 'physDodge', 'physBlockChance', 'physDodgeChanceBonus', 'physResileChanceBonus',
+            'physMeleeAbsorbBonus', 'physRangeAbsorbBonus', 'physBlockAbsorbBonus']
+cases = []
+for n in range(3000):
+    al, dl = rnd.randint(1, 95), rnd.randint(1, 95)
+    att = dict(maxHp=rnd.randint(50, 30000), physMeleeDamage=rnd.randint(10, 400), physRangeDamage=rnd.randint(10, 400),
+               mainWeaponDps=rnd.randint(5, 600), mainWeaponVar=rnd.choice([0.0, 0.1, 0.15, 0.2, 0.995]), mainWeaponSlowness=rnd.choice([1.0, 1.4, 2.2, 3.0]),
+               subWeaponDps=rnd.randint(0, 80), physHit=rnd.randint(0, 900), physCrit=rnd.randint(0, 900),
+               physCritChanceBonus=rnd.choice([0.0, 0.02, 0.1]), physHitChanceBonus=rnd.choice([0.0, 0.03]),
+               physCritDamageBonus=rnd.choice([0.0, 0.25]))
+    dfn = dict(maxHp=rnd.randint(100, 20000), physDefense=rnd.randint(0, 900), physDodge=rnd.randint(0, 700),
+               physBlockChance=rnd.choice([0.0, 0.05, 0.2, 0.7]), physDodgeChanceBonus=rnd.choice([0.0, 0.04]),
+               physResileChanceBonus=rnd.choice([0.0, 0.03, -0.05]), physMeleeAbsorbBonus=rnd.choice([0.0, 0.1, 0.3]),
+               physRangeAbsorbBonus=rnd.choice([0.0, 0.2]), physBlockAbsorbBonus=rnd.choice([0.0, 0.2, 0.6]))
+    for k in ('mainWeaponVar', 'mainWeaponSlowness', 'physCritChanceBonus', 'physHitChanceBonus', 'physCritDamageBonus'):
+        att[k] = float(att[k])
+    kind = rnd.choice([0, 0, 1])
+    mult = rnd.choice([1.0, 1.5, 2.0, 0.8])
+    seed = rnd.getrandbits(32)
+    r = emu.run(al, att, dl, dfn, kind=kind, sr={8: mult}, seed=seed)
+    cases.append(dict(al=al, att=att, dl=dl, dfn=dfn, kind=kind, mult=mult, seed=seed, result=r['result'], pre=r['pre'], dmg=r['dmg']))
+write('python-hit.json', {'source': 'T1 GameClient.exe 0xa030f0 under Unicorn (tools/combat_emu.py)', 'cases': cases}, compact=True)
+
+# ---- monster -> player through world_state.monster_hit_client (preset row x damage multiplier) ----------------------
+class _Seed:
+    def __init__(self, v):
+        self.v = v
+
+    def getrandbits(self, n):
+        return self.v
+
+
+mhits = []
+for n in range(600):
+    ml, pl = rnd.randint(1, 95), rnd.randint(1, 95)
+    dm = rnd.choice([1.0, 1.3, 2.6, 0.75])
+    mult = rnd.choice([1.0, 1.5, 2.0])
+    st = dict(pdef=rnd.randint(0, 800), pdod=rnd.randint(0, 700), pbc=rnd.choice([0.0, 0.1]), pdcb=rnd.choice([0.0, 0.05]))
+    seed = rnd.getrandbits(32)
+    kind, dmg, out = W.monster_hit_client(ml, dm, dict(mult=mult), pl, st, _Seed(seed))
+    mhits.append(dict(ml=ml, dm=dm, mult=mult, pl=pl, st=st, seed=seed, kind=kind, dmg=dmg, out=out))
+write('python-monster-hit.json', {'source': 'world_state.monster_hit_client (Unicorn)', 'cases': mhits}, compact=True)

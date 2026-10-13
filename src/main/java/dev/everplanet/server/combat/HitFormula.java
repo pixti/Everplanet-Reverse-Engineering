@@ -12,9 +12,8 @@ import java.util.random.RandomGenerator;
  *            clamped to [-0.1, 0.7]  (cap 0.7 with the defender flag, player defender LIKELY)
  *   damage = trunc(pre x (1 - reduce)), at least 1
  * </pre>
- * Dodge: 16.7 % (T1 66 / 395 hits, all levels together). The reference also runs the client function itself under
- * Unicorn for hit / crit / block chances; that path is not available in Java - see WORK.md ("피해 판정") for the
- * remaining difference (crit x2 / block outcomes are not generated here: SUSPECTED effect = fewer big hits).
+ * Dodge: 16.7 % (T1 66 / 395 hits, all levels together). This is the fallback of {@code --damage-model original}
+ * when the client tables are missing; with them the whole client function is used ({@link ClientHitFunction}).
  * {@code t1fit} = the earlier fitted model (X = 5.34 L + 28).
  */
 public final class HitFormula {

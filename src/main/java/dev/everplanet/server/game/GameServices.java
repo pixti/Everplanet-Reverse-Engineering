@@ -4,6 +4,7 @@ import dev.everplanet.server.collision.ChiFormats;
 import dev.everplanet.server.collision.ModelLibrary;
 import dev.everplanet.server.collision.ServerCollision;
 import dev.everplanet.server.collision.WallBuilder;
+import dev.everplanet.server.combat.ClientHitFunction;
 import dev.everplanet.server.config.ServerConfig;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Lazy;
@@ -52,6 +53,7 @@ public final class GameServices {
     private final Lazy<Map<Long, List<ReactorMachine.State>>> reactorMachines;
     private final Lazy<WanderModel> wander;
     private final Collision collision;
+    private final ClientHitFunction clientHit;
 
     public GameServices(ServerConfig config, RandomGenerator rng) throws IOException {
         DataRoot root = new DataRoot(config.referenceRoot());
@@ -75,31 +77,42 @@ public final class GameServices {
             return m;
         });
         this.wander = Lazy.of(() -> WanderModel.load(root));
-        this.collision = collision(root, config.game().monsterCollision());
+        ChiFormats chi = chiFormats(root);
+        this.collision = chi == null ? Collision.NONE : collision(root, chi, config.game().monsterCollision());
+        this.clientHit = chi == null ? null : new ClientHitFunction(chi::keystream);
+    }
+
+    /** the client's file cipher / roll tables (tools/chi_keytab.bin of the reference), or null when absent. */
+    private static ChiFormats chiFormats(DataRoot root) {
+        Path keys = root.resolve("tools/chi_keytab.bin");
+        if (!Files.isRegularFile(keys)) {
+            LOG.warning("client key table " + keys + " not found: collision off, monster hits by the formula model");
+            return null;
+        }
+        try {
+            return ChiFormats.load(keys);
+        } catch (IOException e) {
+            LOG.warning("client key table: " + e.getMessage() + " - collision off, monster hits by the formula model");
+            return null;
+        }
     }
 
     /**
      * the server collision world (Python reference --no-monster-collision); without the client key table or the models
      * the server runs without collision, like the reference without numpy.
      */
-    private Collision collision(DataRoot root, boolean monsters) {
-        Path keys = root.resolve("tools/chi_keytab.bin");
-        if (!Files.isRegularFile(keys)) {
-            LOG.warning("COLLISION off: " + keys + " not found (monsters move through walls)");
-            return Collision.NONE;
-        }
-        try {
-            ChiFormats formats = ChiFormats.load(keys);
-            WallBuilder builder = new WallBuilder(new ModelLibrary(root.resolve("extracted/official"), formats));
-            return new ServerCollision(m -> {
-                var row = data.worldData().catalog().row(m);
-                String f = row == null ? null : row.path("sources").path("K_map_file").asText(null);
-                return f == null ? null : root.resolve(f);
-            }, builder, monsters);
-        } catch (IOException e) {
-            LOG.warning("COLLISION off: " + e.getMessage());
-            return Collision.NONE;
-        }
+    private Collision collision(DataRoot root, ChiFormats formats, boolean monsters) {
+        WallBuilder builder = new WallBuilder(new ModelLibrary(root.resolve("extracted/official"), formats));
+        return new ServerCollision(m -> {
+            var row = data.worldData().catalog().row(m);
+            String f = row == null ? null : row.path("sources").path("K_map_file").asText(null);
+            return f == null ? null : root.resolve(f);
+        }, builder, monsters);
+    }
+
+    /** the original client hit function (null without the client tables: the formula model is used). */
+    public ClientHitFunction clientHit() {
+        return clientHit;
     }
 
     /** the shared collision world of every map (monster moves, reactor gates, player step checks). */

@@ -1,6 +1,7 @@
 package dev.everplanet.server.game;
 
 import dev.everplanet.server.combat.CombatData;
+import dev.everplanet.server.combat.ClientHitFunction;
 import dev.everplanet.server.combat.HitFormula;
 import dev.everplanet.server.config.GameOptions;
 import dev.everplanet.server.monster.LiveMonster;
@@ -283,8 +284,26 @@ public final class MonsterAi {
         ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
         nextAny[0] = now + basic.cooldownMs() / 1000.0;
         var pc = s.player();
-        HitFormula.Hit h = HitFormula.monsterHit(prof.attack(), sk.mult(), m.level, pc.pdef(), s.rng(), pc.level(), prof.dps(),
-                s.options().originalDamageModel());
+        HitFormula.Hit h;
+        String outcome = "model";
+        ClientHitFunction client = s.services().clientHit();
+        if (s.options().originalDamageModel() && client != null) {
+            // the original client hit function (T1 0xa030f0): hit / crit / block / miss and the damage (reference: Unicorn)
+            Map<String, Double> in = pc.combatInputs();
+            ClientHitFunction.Stats defender = ClientHitFunction.Stats.of(Map.of("physDefense", in.get("pdef"), "physDodge", in.get("pdod"),
+                    "physBlockChance", in.get("pbc"), "physDodgeChanceBonus", in.get("pdcb")));
+            float mult = sk.mult() == null || sk.mult() == 0 ? 1f : sk.mult().floatValue();
+            ClientHitFunction.Result r = client.hit(m.level, s.data().combat().attackerStats(m.level, prof.attack() / Math.max(1, prof.melee())),
+                    pc.level(), defender, 0, ClientHitFunction.DamageRecord.multiplier(mult), 0f, 0, 0f, 0f, 1f, false, s.rng().nextInt());
+            h = r.result() == ClientHitFunction.MISS ? new HitFormula.Hit(StatArchive.HIT_DODGE, 0) : new HitFormula.Hit(0x22, Math.max(1, r.damage()));
+            outcome = switch (r.result()) {
+                case ClientHitFunction.CRIT -> "client formula CRIT";
+                case ClientHitFunction.BLOCK -> "client formula BLOCK";
+                default -> "client formula hit";
+            };
+        } else {
+            h = HitFormula.monsterHit(prof.attack(), sk.mult(), m.level, pc.pdef(), s.rng(), pc.level(), prof.dps(), s.options().originalDamageModel());
+        }
         long pid = s.playerId();
         s.quiet("PdSkillCast", GameMessages.skillCast(m.inst, sk.skill64(), 0xff, null));
         int lvl = (int) (sk.skill64() >>> 32);
@@ -295,7 +314,8 @@ public final class MonsterAi {
             return;
         }
         int dmg = h.damage();
-        s.vitals().damage(dmg, String.format("monster 0x%08X %d L%d skill %d dmg %d, server dist %.1f", m.inst, m.monsterId, m.level, sk.skill(), dmg, dist),
+        s.vitals().damage(dmg, String.format("monster 0x%08X %d L%d skill %d dmg %d (%s), server dist %.1f", m.inst, m.monsterId, m.level, sk.skill(),
+                        dmg, outcome, dist),
                 hp -> StatArchive.hitTaken(pid, hp, sk.hitMs(), -dmg, h.kind(), m.inst, sk.skill(), null, dmg, lvl, -1));
         // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
         // sent again after the record's hit time (localhost addition)
