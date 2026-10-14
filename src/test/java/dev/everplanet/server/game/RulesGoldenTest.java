@@ -279,6 +279,10 @@ class RulesGoldenTest {
         assertNull(cd.fixedRank(3010001));
         assertEquals(9.0, cd.rankMod("hp", 4));
         assertEquals(12.0, cd.rankMod("hp", 5));
+        // T3 2nd capture rank 4 appears, 7/7: 미호 at map A1 (spawn levels 85 / 90) and 3010045 L4
+        assertEquals(291618, cd.monsterMaxHp(3070007, 85, 4));
+        assertEquals(326016, cd.monsterMaxHp(3070007, 90, 4));
+        assertEquals(684, cd.monsterMaxHp(3010045, 4, 4));
     }
 
     @Test
