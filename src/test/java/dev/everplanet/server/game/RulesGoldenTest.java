@@ -281,6 +281,7 @@ class RulesGoldenTest {
         }
         assertEquals("89b234631460107020731f0001000000ff00000000",
                 java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.skillPrecast(0x70106014L, 2061088L | 1L << 32)));
+        assertEquals("0402083c1775f17f3e303d0058022801", java.util.HexFormat.of().formatHex(WorldScripts.npcCreated(0x7ff17517L, 4010046, 600, 296)));
         assertEquals("b2bdf56801d1112201ffff0000", java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.titleAcquired(19010001)));
         assertEquals(List.of(19010001L), services.quests().titles(44));
         assertEquals(List.of(19010002L), services.quests().titles(59));
