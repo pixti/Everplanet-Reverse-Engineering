@@ -28,12 +28,14 @@ import java.util.concurrent.atomic.AtomicLong;
  * PiMoneyDrop [amount][..]               money on the ground at the caller (PdItemSpawn item 0)
  * PiMonsterRemove [monster][f32 radius]  monsters of that id near the caller go (PcZoRemove)
  * PiBuffDetach [kind][buff]              the player's buff off
+ * PiPortalSpawn [map][dummy][life ms]..  a portal to the map's dummy (see spawnPortal)
  * </pre>
  * Placement / argument meanings beyond the names are read from the rows - LIKELY.
  */
 final class WorldScripts {
 
     private static final AtomicLong NPC_INST = new AtomicLong(0x7FF17000L);
+    private static final AtomicLong PORTAL_INST = new AtomicLong(0x7FF27000L);
 
     private WorldScripts() {
     }
@@ -138,6 +140,19 @@ final class WorldScripts {
                 }
                 return true;
             }
+            case "PiPortalSpawn" -> {
+                if (v.size() > b + 4 && v.get(b + 1).isTextual()) {
+                    long dest = Json.asLong(v.get(b));
+                    String dummy = v.get(b + 1).asText();
+                    long life = Json.asLong(v.get(b + 2));
+                    long region = Json.asLong(v.get(b + 4));
+                    double[] at = rx.place(r, region != 0 ? 0 : 1, region, 0);
+                    if (at != null) {
+                        spawnPortal(s, rx, dest, dummy, at, life);
+                    }
+                }
+                return true;
+            }
             case "PiBuffDetach" -> {
                 if (v.size() > b + 1) {
                     s.buffs().off(Json.asLong(v.get(b + 1)), "script PiBuffDetach");
@@ -187,6 +202,26 @@ final class WorldScripts {
         rx.scriptNpcs.remove(inst);
         s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(script NPC 0x%08X gone: %s)", inst, why));
         s.send("PdNpcRemovedNotify", PacketWriter.message("PdNpcRemovedNotify").u32(inst).toBytes(), "gen(NPC removed, T1 form)");
+    }
+
+    /**
+     * PiPortalSpawn [map][dummy][life ms, -1 = while the zone lasts][?][region][?] -> PdPortalAppear like a field portal
+     * (target code 0, no model) at the region's circle / the caller; PuEnterPortal on it -> the map's dummy.
+     * Instances 0x7FF27000+ (GUESS: no spawned portal was captured).
+     */
+    static void spawnPortal(GameSession s, Reactors rx, long dest, String dummy, double[] at, long life) {
+        long inst = PORTAL_INST.incrementAndGet();
+        rx.scriptPortals.put(inst, new Object[] {dest, dummy});
+        s.send("PdPortalAppear", WorldMessages.portalAppear(inst, new double[] {at[0] / 4, at[1] / 4, at[2]}, null, 0, 0, ""),
+                String.format("gen(script portal 0x%08X -> map %d %s for %d ms)", inst, dest, dummy, life));
+        if (life > 0) {
+            int gen = s.zoneGen();
+            s.after(life / 1000.0, () -> {
+                if (s.atZone(gen) && rx.scriptPortals.remove(inst) != null) {
+                    s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(script portal 0x%08X expired)", inst));
+                }
+            });
+        }
     }
 
     /** a monster appearing where a reactor was (PiChangeToMonster): appears and attacks like a summon. */

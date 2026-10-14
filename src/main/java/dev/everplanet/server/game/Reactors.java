@@ -101,10 +101,13 @@ public final class Reactors {
 
     /** NPCs created by scripts in this zone: instance -> {npc id, x, y} (packet units). */
     final Map<Long, long[]> scriptNpcs = new LinkedHashMap<>();
+    /** portals created by scripts in this zone: instance -> (destination map, dummy). */
+    final Map<Long, Object[]> scriptPortals = new LinkedHashMap<>();
 
     void reset(Map<Long, Spawns.Reactor> zone) {
         live.clear();
         scriptNpcs.clear();
+        scriptPortals.clear();
         zone.forEach((i, r) -> live.put(i, new Live(i, r.reactorId(), r, null)));
     }
 

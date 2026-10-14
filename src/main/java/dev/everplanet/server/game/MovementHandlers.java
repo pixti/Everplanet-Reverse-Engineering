@@ -134,6 +134,19 @@ public final class MovementHandlers {
         if (s.dungeons().portal(inst)) {
             return;
         }
+        Object[] sp = s.reactors().scriptPortals.get(inst);
+        if (sp != null) {
+            long dest = (Long) sp[0];
+            MapState dm = s.services().world().map(dest);
+            double[] at = dm == null ? null : dm.dummyPos((String) sp[1]);
+            Navigation.Move mv = s.services().navigation().buildMoveZone(dest, s.curMap(), false, at, s.playerId(), 0);
+            if (mv.moveZone() == null) {
+                s.log(String.format("PuEnterPortal 0x%08X (script portal) -> map %d: %s", inst, dest, mv.how()));
+                return;
+            }
+            s.sendMoveZone(mv.moveZone(), true, String.format("gen(script portal 0x%08X -> map %d %s)", inst, dest, sp[1]));
+            return;
+        }
         Navigation nav = s.services().navigation();
         World world = s.services().world();
         Long src = s.curMap() != null ? s.curMap() : nav.portalSrc(inst);
