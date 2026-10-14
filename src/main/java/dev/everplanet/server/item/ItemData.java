@@ -155,14 +155,35 @@ public final class ItemData {
         if (r == null) {
             return null;
         }
-        JsonNode jobs = r.get("b40");
-        byte[] jl = null;
-        if (jobs != null && jobs.isArray() && jobs.size() > 1 && jobs.get(1).isTextual()) {
-            jl = HexFormat.of().parseHex(jobs.get(1).asText());
-        }
+        byte[] jl = jobList(r.get("b40"));
         Integer cls = Json.isInt(r.get("b45")) ? (int) Json.asLong(r.get("b45")) : null;
         return new EquipInfo(cls, Json.truthy(r.get("b19")), (int) Json.intOr(r.get("b38"), 0),
                 (int) Json.intOr(r.get("b39"), 0), jl, (int) Json.intOr(r.get("b41"), 0));
+    }
+
+    /**
+     * b40 [n, job bytes]: the table JSON keeps 1 / 2 / 4 / 8 byte lists as a little-endian integer (T1 810 items), longer
+     * ones as hex. LE CONFIRMED by the class job table: 5642 = 0a 16 (fighter 10, 22), 437849613 = 0d 0e 19 1a (archer).
+     * Before 2026-10-14 the integer form was read as "no job list" (as in the Python reference).
+     */
+    static byte[] jobList(JsonNode jobs) {
+        if (jobs == null || !jobs.isArray() || jobs.size() < 2) {
+            return null;
+        }
+        JsonNode v = jobs.get(1);
+        if (v.isTextual()) {
+            return HexFormat.of().parseHex(v.asText());
+        }
+        if (!v.isIntegralNumber()) {
+            return null;
+        }
+        int n = jobs.get(0).asInt();
+        byte[] be = v.bigIntegerValue().toByteArray();          // big-endian, maybe with a leading sign byte
+        byte[] out = new byte[n];
+        for (int k = 0; k < n && k < be.length; k++) {
+            out[k] = be[be.length - 1 - k];
+        }
+        return out;
     }
 
     // ---- use scripts --------------------------------------------------------------------------------------------------

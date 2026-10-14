@@ -233,31 +233,67 @@ public final class Inventory {
     }
 
     /**
-     * sorts one bag without merging: order by ItemClass then item id (stable), packed from the first slot. Returns the
-     * moves of the T3 PrInvenSort pair list (T3 16/16: a permutation applied at once, e.g. 402 <-> 403).
-     * The order rule is the localhost rule - the original order is UNKNOWN.
+     * sorts one bag without merging -> the moves of the T3 PrInvenSort pair list, ordered by destination.
+     * T3 form (16/16): a permutation of the slots bag .. last occupied slot, empty slots included - the items packed from
+     * the first slot, the empty slots after them in their old order (tab 0: 24 pairs over 200..224 holding 18 items).
+     * T3 order (reconstructed from the tab 0 / 2 sorts and the relog's PrChaSelect, docs WORK.md 4.6): equipment the
+     * current job may wear first (b40 job list empty or holding the job), ItemClass, equipment by item level (b44) high
+     * first, item id. Stable for equal items. T3 is a re-implementation - the original order stays UNKNOWN.
      */
     public synchronized List<Move> sortMoves(int bag) {
         record Old(int slot, Stack stack) {
         }
-        List<Old> old = new ArrayList<>();
-        slots.subMap(bag, bag + bagSize).forEach((s, e) -> old.add(new Old(s, e)));
-        old.sort(Comparator.comparingInt((Old o) -> {
-            Integer c = data.itemClass(o.stack.item);
-            return c == null || c == 0 ? 999 : c;
-        }).thenComparingLong(o -> o.stack.item));
-        List<Move> moves = new ArrayList<>();
-        for (int k = 0; k < old.size(); k++) {
-            slots.remove(old.get(k).slot);
+        if (slots.subMap(bag, bag + bagSize).isEmpty()) {
+            return List.of();
         }
-        for (int k = 0; k < old.size(); k++) {
-            Old o = old.get(k);
-            slots.put(bag + k, o.stack);
-            if (o.slot != bag + k) {
-                moves.add(new Move(o.slot, bag + k));
+        int last = slots.subMap(bag, bag + bagSize).lastKey();
+        List<Old> items = new ArrayList<>();
+        List<Integer> empty = new ArrayList<>();
+        for (int s = bag; s <= last; s++) {
+            Stack e = slots.get(s);
+            if (e == null) {
+                empty.add(s);
+            } else {
+                items.add(new Old(s, e));
+            }
+        }
+        items.sort(Comparator.comparingInt((Old o) -> wearable(o.stack.item) ? 0 : 1)
+                .thenComparingInt(o -> {
+                    Integer c = data.itemClass(o.stack.item);
+                    return c == null || c == 0 ? 999 : c;
+                })
+                .thenComparingInt(o -> bagFor(o.stack.item) == 200 ? -data.itemLevel(o.stack.item) : 0)
+                .thenComparingLong(o -> o.stack.item));
+        List<Integer> from = new ArrayList<>();
+        items.forEach(o -> from.add(o.slot));
+        from.addAll(empty);
+        List<Move> moves = new ArrayList<>();
+        for (Old o : items) {
+            slots.remove(o.slot);
+        }
+        for (int k = 0; k < from.size(); k++) {
+            if (k < items.size()) {
+                slots.put(bag + k, items.get(k).stack);
+            }
+            if (from.get(k) != bag + k) {
+                moves.add(new Move(from.get(k), bag + k));
             }
         }
         return moves;
+    }
+
+    /** true unless the item has a job list (b40) without the current job. */
+    private boolean wearable(long item) {
+        ItemData.EquipInfo info = data.equipInfo(item);
+        if (info == null || info.jobs() == null || info.jobs().length == 0 || job == null) {
+            return true;
+        }
+        for (byte b : info.jobs()) {
+            if ((b & 0xff) == job) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

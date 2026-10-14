@@ -177,4 +177,34 @@ class CharacterGoldenTest {
         golden.path("questJobChange").properties().forEach(e ->
                 assertEquals(e.getValue().isNull() ? null : e.getValue().asInt(), p.questJobChange(Long.parseLong(e.getKey())), "quest " + e.getKey()));
     }
+
+    /**
+     * T3 2nd capture, tab 0 sort at wall 8828 (job 13 사냥꾼, bag of 30): the bag before the sort = the relog
+     * PrChaSelect (wall 10257, no bag 200 change in between) run back through the captured pairs. The 24 pairs must come
+     * out exactly, empty slots included.
+     */
+    @Test
+    void inventorySortMatchesT3() {
+        ItemData items = data48.items();
+        assertEquals("0d0e191a", HexFormat.of().formatHex(items.equipInfo(201333608).jobs()));
+        Inventory inv = new Inventory(items, 30);
+        inv.setJob(13);
+        long[][] before = {{200, 201026002}, {201, 201041010}, {202, 201032003}, {203, 201033001}, {205, 201074004},
+                {207, 201537003}, {208, 201024003}, {210, 201074004}, {211, 201022002}, {215, 201414003}, {216, 201381004},
+                {217, 201016003}, {218, 201031003}, {220, 201044003}, {221, 201321001}, {222, 201515007}, {223, 201333608},
+                {224, 201470001}};
+        for (long[] e : before) {
+            inv.put((int) e[0], e[1], 1, null);
+        }
+        int[] t3 = {223, 200, 224, 201, 203, 202, 221, 203, 216, 204, 215, 205, 222, 206, 217, 208, 208, 209, 211, 210, 200, 211,
+                218, 212, 202, 213, 201, 214, 220, 215, 205, 216, 210, 217, 204, 218, 206, 219, 209, 220, 212, 221, 213, 222, 214,
+                223, 219, 224};
+        List<Integer> got = new ArrayList<>();
+        inv.sortMoves(200).forEach(m -> {
+            got.add(m.from());
+            got.add(m.to());
+        });
+        assertEquals(java.util.Arrays.stream(t3).boxed().toList(), got);
+        assertEquals(List.of(), inv.sortMoves(200), "a sorted bag answers no pairs (T3 8861)");
+    }
 }
