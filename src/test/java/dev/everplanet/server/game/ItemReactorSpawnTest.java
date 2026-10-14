@@ -76,6 +76,9 @@ class ItemReactorSpawnTest {
             }
             assertTrue(slot > 0, "item slot");
             List<byte[]> got = game.exchange(PacketWriter.message("PqInvenUse").u32(slot).toBytes());
+            byte[] use = got.stream().filter(m -> ClassHash.ofBody(m) == ClassHash.of("PrInvenUse")).findFirst().orElseThrow();
+            assertEquals(java.util.HexFormat.of().formatHex(PacketWriter.message("PrInvenUse").u8(1).u32(slot).u8(1).zeros(16).toBytes()),
+                    java.util.HexFormat.of().formatHex(use), "reusable (b18): not consumed, empty archive (T1 8219 form)");
             byte[] spawn = got.stream().filter(m -> ClassHash.ofBody(m) == ClassHash.of("PdReactorSpawn")).findFirst().orElseThrow();
             PacketReader r = new PacketReader(spawn, 8);
             assertEquals(5010007L, r.u32());

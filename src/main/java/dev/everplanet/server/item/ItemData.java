@@ -100,6 +100,12 @@ public final class ItemData {
         return out;
     }
 
+    /** b18 isReusable (field name CONFIRMED by the client XML loader): using it does not consume it (T1 231005600). */
+    public boolean reusable(long item) {
+        Long v = t1Field(item, "b18");
+        return v != null && v != 0;
+    }
+
     public boolean known(long item) {
         return catalog.get().containsKey(item);
     }

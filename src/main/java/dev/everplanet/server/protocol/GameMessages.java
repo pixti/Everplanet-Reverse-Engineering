@@ -238,6 +238,10 @@ public final class GameMessages {
 
     /** PrInvenUse [u8 1][u32 slot][u8 1][inventory]. */
     public static byte[] invenUse(long slot, List<byte[]> entries) {
+        if (entries.isEmpty()) {
+            // nothing changed (a reusable item): an empty archive, mask all zero (T1 8219)
+            return PacketWriter.message("PrInvenUse").u8(1).u32(slot).u8(1).zeros(15).u8(0).toBytes();
+        }
         return StatArchive.inventoryBlock(PacketWriter.message("PrInvenUse").u8(1).u32(slot).u8(1), entries, null).toBytes();
     }
 

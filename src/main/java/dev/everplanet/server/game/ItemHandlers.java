@@ -123,7 +123,7 @@ public final class ItemHandlers {
                 skipped.add(name);
             }
         }
-        List<byte[]> all = new ArrayList<>(inv.remove(slot, 1).entries());
+        List<byte[]> all = new ArrayList<>(s.data().items().reusable(item) ? List.of() : inv.remove(slot, 1).entries());
         all.addAll(ents);
         s.send("PrInvenUse", GameMessages.invenUse(slot, all), "gen(item use slot " + slot + " item " + item + ")");
         // reactor / monster scripts of quest items run through the reactor engine after the answer (T1 231005600:
