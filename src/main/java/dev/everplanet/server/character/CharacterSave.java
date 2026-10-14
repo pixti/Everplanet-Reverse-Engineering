@@ -80,6 +80,10 @@ public class CharacterSave {
     /** Java only: achievements whose reward was taken. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> achievements = new ArrayList<>();
+    /** Java only: consignment listings (EsaleHandlers). */
+    public long saleNext;
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<SavedSale> sales = new ArrayList<>();
     /** Java only: cash shop wallet (CashWallet). */
     public Long cash;
     public Long ep;
@@ -104,6 +108,14 @@ public class CharacterSave {
 
     /** a timed buff kept over a relog (start wall time t in seconds, duration ms). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class SavedSale {
+        public long id;
+        public String record;
+        public long price;
+        public long unit;
+        public long time;
+    }
+
     public static class SavedCashBox {
         public long id;
         public long product;

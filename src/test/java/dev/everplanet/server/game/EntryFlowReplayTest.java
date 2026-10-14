@@ -194,8 +194,10 @@ class EntryFlowReplayTest {
                         assertEquals(0, new PacketReader(u, 8).u32() | new PacketReader(u, 12).u32());
                     }
                 }
-                case "PqEsaleQueryMySales" -> expect(got, fx.s2c(GAME, "PrEsaleQueryMySales", 0));
-                // PqEsaleSearch, PuNpcMapPosNotify: no answer (T1-1 / Python reference)
+                // consignment: generated (T3 form) - no listings of this character, T1 listed its live market
+                case "PqEsaleQueryMySales" -> assertEquals("426e723600000000", java.util.HexFormat.of().formatHex(got.get(0)));
+                case "PqEsaleSearch" -> assertEquals("b23e612f", java.util.HexFormat.of().formatHex(got.get(0), 0, 4));
+                // PuNpcMapPosNotify: no answer (T1-1 / Python reference)
                 default -> assertEquals(0, got.size(), req.className() + " must not be answered");
             }
             if (stopAfter.contains(req.className())) {

@@ -1,6 +1,7 @@
 package dev.everplanet.server.protocol;
 
 import dev.everplanet.server.character.CashWallet;
+import dev.everplanet.server.character.Consignments;
 import dev.everplanet.server.game.CashShopHandlersAccess;
 import dev.everplanet.server.item.InventoryEntry;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,24 @@ class T3FormsTest {
         assertEquals("5b2cc07e000029fdc02b05060000000000000000000000000001000000",
                 hex(CashShopHandlersAccess.dungeonRanking(HexFormat.of().parseHex("5a93f439000029fdc02b050600000000"))));
         assertEquals("e2a4461d000000000000000000000000000000000800000001000000050101", hex(CashShopHandlersAccess.cardDeckSlot(1)));
+    }
+
+    /** consignment answers of the T3 2nd capture (wall 4493 .. 5403). */
+    @Test
+    void consignment() {
+        var s1 = new Consignments.Sale(0x0100000000000001L, HexFormat.of().parseHex("03e3d6190c0d"), 1170, 90, 0x0289b4dfL);
+        String sale1 = "0100000000000001" + "03000000acc0e5b0bcaf" + "03e3d6190c0d" + "92040000" + "5a000000" + "dfb48902";
+        assertEquals("b23e612f04000000000100000001000000" + sale1, hex(CashShopHandlersAccess.esaleSearch(4, "사냥꾼", List.of(s1))));
+        assertEquals("b23e612f07000000000000000000000000", hex(CashShopHandlersAccess.esaleSearch(7, "사냥꾼", List.of())));
+        assertEquals("ad23ad5b00000000" + sale1 + "000000000000000000000000040000000100000005970120",
+                hex(CashShopHandlersAccess.esaleRegister("사냥꾼", s1, List.of(InventoryEntry.remove(407, -1)))));
+        var s2 = new Consignments.Sale(0x0100000000000002L, HexFormat.of().parseHex("05831dfc0b1d014b7b89001e00000007031b051b011b"), 200, 200, 0x02aeb4dfL);
+        var s3 = new Consignments.Sale(0x0100000000000003L, HexFormat.of().parseHex("0519c3ff0b04001e00"), 120, 120, 0x02b3b4dfL);
+        assertEquals("426e723602000000020000000000000103000000acc0e5b0bcaf05831dfc0b1d014b7b89001e00000007031b051b011bc8000000c8000000dfb4ae02"
+                        + "030000000000000103000000acc0e5b0bcaf0519c3ff0b04001e007800000078000000dfb4b302",
+                hex(CashShopHandlersAccess.esaleMySales("사냥꾼", List.of(s2, s3))));
+        assertEquals("2ae5be7ffb010000020000000000000100000000000000000000000000000000", hex(CashShopHandlersAccess.esaleRefused(0x0100000000000002L)));
+        assertEquals(6, CashShopHandlersAccess.esaleCancelFee(1170));
     }
 
     /** pets and decoys (T3 2030125 황제 독수리, 2040004 허수아비): appear, follow, server-run hits. */

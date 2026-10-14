@@ -560,6 +560,18 @@ public final class Inventory {
         return e == null || e.record == null ? null : e.record.clone();
     }
 
+    /** puts a whole stack with its record into the first free slot of its bag; null when the bag is full. */
+    public synchronized Integer putFirstFree(long item, int count, byte[] record) {
+        int bag = bagFor(item);
+        for (int s = bag; s < bag + bagSize; s++) {
+            if (!slots.containsKey(s)) {
+                slots.put(s, new Stack(item, count, record));
+                return s;
+            }
+        }
+        return null;
+    }
+
     /** places a full record into a slot (character creation, captured replies). */
     public synchronized void put(int slot, long item, int count, byte[] record) {
         slots.put(slot, new Stack(item, count, record));

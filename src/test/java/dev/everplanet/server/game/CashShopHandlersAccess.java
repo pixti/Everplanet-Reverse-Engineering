@@ -61,6 +61,26 @@ public final class CashShopHandlersAccess {
         return SocialHandlers.cardDeckSlot(slot);
     }
 
+    public static byte[] esaleSearch(int page, String seller, List<dev.everplanet.server.character.Consignments.Sale> sales) {
+        return EsaleHandlers.searchAnswer(page, seller, sales);
+    }
+
+    public static byte[] esaleMySales(String seller, List<dev.everplanet.server.character.Consignments.Sale> sales) {
+        return EsaleHandlers.mySales(seller, sales);
+    }
+
+    public static byte[] esaleRegister(String seller, dev.everplanet.server.character.Consignments.Sale s, List<byte[]> entries) {
+        return EsaleHandlers.registerAnswer(seller, s, entries);
+    }
+
+    public static byte[] esaleRefused(long id) {
+        return EsaleHandlers.refused(id);
+    }
+
+    public static long esaleCancelFee(long price) {
+        return EsaleHandlers.cancelFee(price);
+    }
+
     public static byte[] epPurchase(byte[] body, byte[] entry, long ep) {
         return StatArchive.inventoryBlock(CashShopHandlers.echo("PrCsPurchaseItemByEp", body, 0), List.of(entry), null).u32(ep).toBytes();
     }
