@@ -77,10 +77,15 @@ public final class ItemHandlers {
         return s.player();
     }
 
+    /** item script actions handed to the reactor engine (Reactors.action). */
+    static final java.util.Set<String> ITEM_WORLD_ACTIONS = java.util.Set.of("PiReactorCall", "PiReactorSpawn", "PiMonsterSpawn",
+            "PiMonsterAwake", "PiZoneEffect");
+
     /**
      * PqInvenUse [slot] -> PrInvenUse (slot -1, given items) + PdQuestUpdateMission for PiQuestAchieve (T1-1 quest 20
      * rebuilt byte-identical). Use script = K ItemTable b32 first, T1 for items K lacks.
      */
+
     void use(GameSession s, byte[] body) {
         Integer slot = body.length >= 8 ? (int) new PacketReader(body, 4).u32() : null;
         Inventory inv = pc(s).inventory();
@@ -93,6 +98,7 @@ public final class ItemHandlers {
         List<byte[]> ents = new ArrayList<>();
         List<long[]> missions = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
+        List<JsonNode> world = new ArrayList<>();
         for (JsonNode a : use == null ? List.<JsonNode>of() : use.actions()) {
             String name = Json.action(a);
             JsonNode v = Json.values(a);
@@ -111,6 +117,8 @@ public final class ItemHandlers {
             } else if ("PiItemGive".equals(name) && v.size() > 4 && Json.truthy(v.get(3))) {
                 long n = Json.intOr(v.get(4), 0);
                 ents.addAll(inv.add(Json.asLong(v.get(3)), (int) (n == 0 ? 1 : n)).entries());
+            } else if (ITEM_WORLD_ACTIONS.contains(name)) {
+                world.add(a);
             } else if (!"PiRegionCheck".equals(name) && !"PiQuestFilter".equals(name)) {
                 skipped.add(name);
             }
@@ -118,6 +126,11 @@ public final class ItemHandlers {
         List<byte[]> all = new ArrayList<>(inv.remove(slot, 1).entries());
         all.addAll(ents);
         s.send("PrInvenUse", GameMessages.invenUse(slot, all), "gen(item use slot " + slot + " item " + item + ")");
+        // reactor / monster scripts of quest items run through the reactor engine after the answer (T1 231005600:
+        // PrInvenUse, then the called reactor's change + its monster, then PdReactorSpawn)
+        for (JsonNode a : world) {
+            s.reactors().action(null, a);
+        }
         AchievementHandlers.itemConsumed(s, item);
         for (long[] m : missions) {
             long q = m[0];

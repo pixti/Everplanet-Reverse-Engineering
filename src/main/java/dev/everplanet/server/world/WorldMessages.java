@@ -85,7 +85,16 @@ public final class WorldMessages {
      * [u32 clock][wstr ""][u32 0][u8 0][u8 0]; clock = server tick at sending. CONFIRMED 144/144.
      */
     public static byte[] reactorAppear(long inst, long reactorId, int ordinal, double[] pos, float[] orient, float scale, long clock) {
-        PacketWriter w = PacketWriter.message("PdReactorAppear").u32(inst).u32(reactorId).u32(ordinal).i32(-1)
+        return reactorBody("PdReactorAppear", inst, reactorId, ordinal, pos, orient, scale, clock);
+    }
+
+    /** PdReactorSpawn: the PdReactorAppear body for a reactor created now (T3 29 spawns, T1 1 by a quest item). */
+    public static byte[] reactorSpawn(long inst, long reactorId, double[] pos, long clock) {
+        return reactorBody("PdReactorSpawn", inst, reactorId, 0, pos, null, 1f, clock);
+    }
+
+    private static byte[] reactorBody(String cls, long inst, long reactorId, int ordinal, double[] pos, float[] orient, float scale, long clock) {
+        PacketWriter w = PacketWriter.message(cls).u32(inst).u32(reactorId).u32(ordinal).i32(-1)
                 .f32((float) pos[0]).f32((float) pos[1]).f32((float) pos[2]);
         for (float f : orient != null ? orient : ORIENT_IDENTITY) {
             w.f32(f);

@@ -35,6 +35,18 @@ public final class MoveZone {
         return out;
     }
 
+    /** arrival position (world units) of the form without a buff list ([u32 0] at 32, f32 x, y, z at 36), else null. */
+    public static double[] pos(byte[] moveZone) {
+        if (moveZone == null || moveZone.length < 48 || new PacketReader(moveZone, 32).u32() != 0) {
+            return null;
+        }
+        PacketReader r = new PacketReader(moveZone, 36);
+        double x = r.f32();
+        double y = r.f32();
+        double z = r.f32();
+        return Double.isFinite(x) && Double.isFinite(y) && Math.abs(x) < 10000 && Math.abs(y) < 10000 ? new double[] {x, y, z} : null;
+    }
+
     public static long field2(byte[] moveZone) {
         return new PacketReader(moveZone, 24).u32();
     }

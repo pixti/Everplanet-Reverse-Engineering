@@ -86,6 +86,8 @@ public final class Reactors {
         }
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong SPAWNED = new java.util.concurrent.atomic.AtomicLong(0x58000000L);
+
     private final GameSession s;
     private final Map<Long, Live> live = new LinkedHashMap<>();
 
@@ -518,6 +520,8 @@ public final class Reactors {
         double[] src = null;
         if (radius != null && radius > 0 && live.containsKey(srcInst)) {
             src = pos(live.get(srcInst));
+        } else if (radius != null && radius > 0 && srcInst == 0 && s.playerPos() != null) {
+            src = s.playerPos();                      // an item script: around the player
         }
         for (Live r : new ArrayList<>(live.values())) {
             if (r.reactorId != rid || r.gone) {
@@ -640,12 +644,14 @@ public final class Reactors {
                 s.monsters().awake(Json.asLong(v.get(3)), p[0], p[1], rad);
             }
             case "PiReactorCall" -> {
-                if (v.size() > 4) {
-                    Double rad = Json.intOr(v.get(1), -1) == 0 && v.size() > 6 && Json.isInt(v.get(6)) ? Numbers.f32Bits(Json.asLong(v.get(6))) : null;
-                    signal(Json.asLong(v.get(3)), v.get(4).asText(), r == null ? 0 : r.inst, rad);
+                int b = argBase(v);           // [reactor][signal][?][f32 radius] after the refusal codes
+                if (v.size() > b + 1) {
+                    Double rad = v.size() > b + 3 && Json.isInt(v.get(b + 3)) ? Numbers.f32Bits(Json.asLong(v.get(b + 3))) : null;
+                    signal(Json.asLong(v.get(b)), v.get(b + 1).asText(), r == null ? 0 : r.inst, rad);
                 }
             }
             case "PiWarpZone", "PiWarpPos" -> warp(n, v);
+            case "PiReactorSpawn" -> spawnReactor(r, v);
             case "PiBuffAttach" -> {
                 if (v.size() > 4) {
                     long buff = Json.asLong(v.get(4));
@@ -660,6 +666,89 @@ public final class Reactors {
                 String t = String.valueOf(v);
                 s.log(String.format("reactor 0x%08X action %s not generated (UNKNOWN packets) %s", r == null ? 0 : r.inst, n, t.substring(0, Math.min(80, t.length()))));
             }
+        }
+    }
+
+    /** first argument of a Pi action: after [text][n][(code, text) x n][0]. */
+    static int argBase(JsonNode v) {
+        int n = v.size() > 1 && Json.isInt(v.get(1)) ? (int) Json.asLong(v.get(1)) : 0;
+        return 3 + 2 * n;
+    }
+
+    /**
+     * PiReactorSpawn [reactor][life ms, -1 = while the zone lasts][place][region][i64 offset = 2 x f32][fx][?][f32 radius][?]
+     * -> PdReactorSpawn (T1: quest item 231005600 -> 5010007 at its region 6010010 for 40 s). Place 0 = the region's
+     * circle nearest the player, 1 = the caller, 2 = the player + offset (world units, LIKELY). A refusal code (393 'already one near') = no
+     * second one of the id within the radius. z = the region's / the nearest map reactor's (GUESS: no terrain height).
+     */
+    void spawnReactor(Live caller, JsonNode v) {
+        int b = argBase(v);
+        if (v.size() <= b + 4) {
+            return;
+        }
+        long rid = Json.asLong(v.get(b));
+        long life = Json.asLong(v.get(b + 1));
+        int place = (int) Json.asLong(v.get(b + 2));
+        long region = Json.asLong(v.get(b + 3));
+        long off = Json.isInt(v.get(b + 4)) ? Json.asLong(v.get(b + 4)) : 0;
+        double radius = v.size() > b + 7 && Json.isInt(v.get(b + 7)) ? Numbers.f32Bits(Json.asLong(v.get(b + 7))) : 5.0;
+        double[] p = null;
+        double z = 0;
+        if (place == 0 && region != 0 && s.curMap() != null) {
+            // a region is many circles (6010010: 12); the one nearest the player (T1: (359, 404) of Evergreen T2)
+            MapState ms = s.services().world().map(s.curMap());
+            double[] pp = s.playerPos();
+            double near = Double.MAX_VALUE;
+            for (var rg : ms == null ? List.<dev.everplanet.server.world.MapFile.Region>of() : ms.regions()) {
+                if (rg.region() != region) {
+                    continue;
+                }
+                double d = pp == null ? 0 : Math.hypot(rg.pos()[0] * 4 - pp[0], rg.pos()[1] * 4 - pp[1]);
+                if (d < near) {
+                    near = d;
+                    p = new double[] {rg.pos()[0] * 4, rg.pos()[1] * 4};
+                    z = rg.pos()[2];
+                }
+            }
+        }
+        if (p == null && place == 1 && caller != null) {
+            p = pos(caller);
+        }
+        if (p == null && s.playerPos() != null) {
+            double[] pp = s.playerPos();
+            p = new double[] {pp[0] + 4 * Numbers.f32Bits(off & 0xffffffffL), pp[1] + 4 * Numbers.f32Bits(off >>> 32)};
+        }
+        if (p == null) {
+            s.log("PiReactorSpawn " + rid + ": no position (region " + region + " not in the map)");
+            return;
+        }
+        int codes = v.size() > 1 && Json.isInt(v.get(1)) ? (int) Json.asLong(v.get(1)) : 0;
+        double best = Double.MAX_VALUE;
+        for (Live r : live.values()) {
+            double[] q = pos(r);
+            double d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+            if (codes > 0 && r.reactorId == rid && !r.gone && d <= radius * 4) {
+                s.log("PiReactorSpawn " + rid + ": one already within " + radius + " - refused (code " + v.get(2) + ")");
+                return;
+            }
+            if (z == 0 && r.spawn != null && d < best) {
+                best = d;
+                z = r.spawn.pos()[2];
+            }
+        }
+        long inst = SPAWNED.incrementAndGet();
+        byte[] app = WorldMessages.reactorSpawn(inst, rid, new double[] {p[0] / 4, p[1] / 4, z}, s.ctx().clock().tickMs());
+        put(inst, rid, app);
+        s.send("PdReactorSpawn", app, String.format("gen(reactor %d spawned 0x%08X at %.0f,%.0f for %d ms, T3 body)", rid, inst, p[0], p[1], life));
+        if (life > 0) {
+            int gen = s.zoneGen();
+            s.after(life / 1000.0, () -> {
+                Live r = live.get(inst);
+                if (s.atZone(gen) && r != null) {
+                    live.remove(inst);
+                    s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(spawned reactor 0x%08X expired)", inst));
+                }
+            });
         }
     }
 

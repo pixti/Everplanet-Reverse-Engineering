@@ -336,6 +336,10 @@ public final class EntryHandlers {
         s.ground().clear();                       // the client drops the previous map's ground items
         s.setCurMap(m);
         s.setPlayerTrack(null);
+        double[] arrive = MoveZone.pos(mz);
+        if (arrive != null) {
+            s.setPlayerPos(new double[] {arrive[0] * 4, arrive[1] * 4});   // until the client's first position report
+        }
         s.monsters().collision().resetEntities(m);
         int walls = 0;
         for (Reactors.Live r : s.reactors().all().values()) {
