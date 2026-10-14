@@ -38,6 +38,7 @@ final class WorldScripts {
 
     private static final AtomicLong NPC_INST = new AtomicLong(0x7FF17000L);
     private static final AtomicLong PORTAL_INST = new AtomicLong(0x7FF27000L);
+    private static final AtomicLong BREAKABLE_INST = new AtomicLong(0x7FF37000L);
 
     private WorldScripts() {
     }
@@ -165,6 +166,25 @@ final class WorldScripts {
             case "PiBuffDetachToZone" -> {
                 if (v.size() > b) {
                     s.buffs().off(Json.asLong(v.get(b)), "script " + n);
+                }
+                return true;
+            }
+            case "PiBreakableSpawn" -> {
+                // [breakable][place 2][spread 24][life -1][count 1][..] (ReactorTable 23): around the caller, no regen - GUESS
+                if (v.size() > b + 4) {
+                    long id = Json.asLong(v.get(b));
+                    double spread = Json.asLong(v.get(b + 2));
+                    int cnt = (int) Math.max(1, Json.asLong(v.get(b + 4)));
+                    double[] c = rx.place(r, 1, 0, 0);
+                    for (int k = 0; c != null && k < cnt; k++) {
+                        double a = s.rng().nextDouble() * Math.PI * 2;
+                        double d = s.rng().nextDouble() * spread;
+                        long inst = BREAKABLE_INST.incrementAndGet();
+                        var sp = new dev.everplanet.server.world.Spawns.Breakable(inst, -1, id,
+                                new double[] {(c[0] + Math.cos(a) * d) / 4, (c[1] + Math.sin(a) * d) / 4, c[2]}, null, null, 1f);
+                        s.breakables().put(inst, new GameSession.Breakable(sp));
+                        s.send("PdBreakableAppear", sp.appear(), String.format("gen(script breakable %d 0x%08X)", id, inst));
+                    }
                 }
                 return true;
             }

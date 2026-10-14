@@ -92,7 +92,7 @@ public final class GameSession {
         public final Spawns.Breakable spawn;
         public boolean alive = true;
 
-        Breakable(Spawns.Breakable spawn) {
+        public Breakable(Spawns.Breakable spawn) {
             this.spawn = spawn;
         }
     }
