@@ -2,6 +2,7 @@ package dev.everplanet.server.game;
 
 import dev.everplanet.server.achievement.AchievementData;
 import dev.everplanet.server.cashshop.CashShopData;
+import dev.everplanet.server.room.RoomData;
 import dev.everplanet.server.character.ChaSelectSerializer;
 import dev.everplanet.server.character.CharacterFactory;
 import dev.everplanet.server.character.Progression;
@@ -46,6 +47,7 @@ public final class GameData {
     private final AttendanceData attendance;
     private final AchievementData achievements;
     private final CashShopData cashShop;
+    private final RoomData rooms;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -71,6 +73,7 @@ public final class GameData {
         this.attendance = new AttendanceData(root);
         this.achievements = new AchievementData(root);
         this.cashShop = new CashShopData(root);
+        this.rooms = new RoomData(root);
     }
 
     public AchievementData achievements() {
@@ -79,6 +82,10 @@ public final class GameData {
 
     public CashShopData cashShop() {
         return cashShop;
+    }
+
+    public RoomData rooms() {
+        return rooms;
     }
 
     public AttendanceData attendance() {

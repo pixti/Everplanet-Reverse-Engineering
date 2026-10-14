@@ -301,6 +301,10 @@ public final class EntryHandlers {
             s.planets().ack();
             return;
         }
+        if (s.rooms().pending() && body.length >= 8 && new PacketReader(body, 4).u32() == 5) {
+            s.rooms().ack();
+            return;
+        }
         s.setInPlanet(false);
         byte[] mz = s.moveZone() != null ? s.moveZone() : profile.reply("PdChaMoveZone");
         byte[] key = body.length >= 20 ? Arrays.copyOfRange(body, 4, 20) : new byte[0];

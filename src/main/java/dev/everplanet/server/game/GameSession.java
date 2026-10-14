@@ -50,6 +50,7 @@ public final class GameSession {
     private final Loot loot;
     private final Dungeons dungeons;
     private final Planets planets;
+    private final Rooms rooms;
     private final Minions minions;
     private final NpcWalkers npcWalkers;
 
@@ -151,6 +152,7 @@ public final class GameSession {
         this.loot = new Loot(this);
         this.dungeons = new Dungeons(this);
         this.planets = new Planets(this);
+        this.rooms = new Rooms(this);
         this.minions = new Minions(this);
         this.npcWalkers = new NpcWalkers(this);
     }
@@ -495,6 +497,10 @@ public final class GameSession {
 
     public Dungeons dungeons() {
         return dungeons;
+    }
+
+    public Rooms rooms() {
+        return rooms;
     }
 
     public Planets planets() {

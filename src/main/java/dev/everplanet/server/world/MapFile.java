@@ -27,6 +27,11 @@ public final class MapFile {
     private final Path path;
     private final Lazy<XmlFile> xml;
 
+    /** a map file by path (event / room maps that have no map number). */
+    public static MapFile of(Path path) {
+        return new MapFile(path);
+    }
+
     MapFile(Path path) {
         this.path = path;
         this.xml = Lazy.of(() -> XmlFile.load(path));
