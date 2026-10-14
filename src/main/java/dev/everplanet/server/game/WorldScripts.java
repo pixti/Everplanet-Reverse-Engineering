@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * PiMonsterRemove [monster][f32 radius]  monsters of that id near the caller go (PcZoRemove)
  * PiBuffDetach [kind][buff]              the player's buff off
  * PiPortalSpawn [map][dummy][life ms]..  a portal to the map's dummy (see spawnPortal)
+ * PiBuffAttachToZone / ToAll [buff], PiBuffDetachToZone [buff]   the player's buff (a single-player zone)
+ * PiBookOpen [book]                      PdBookOpen (form GUESS, see bookOpen)
  * </pre>
  * Placement / argument meanings beyond the names are read from the rows - LIKELY.
  */
@@ -153,6 +155,25 @@ final class WorldScripts {
                 }
                 return true;
             }
+            case "PiBuffAttachToZone", "PiBuffAttachToAll" -> {
+                // everyone in the zone / world = the one player here; the notice text is not sent (its form is UNKNOWN)
+                if (v.size() > b) {
+                    s.buffs().on(Json.asLong(v.get(b)), "script " + n);
+                }
+                return true;
+            }
+            case "PiBuffDetachToZone" -> {
+                if (v.size() > b) {
+                    s.buffs().off(Json.asLong(v.get(b)), "script " + n);
+                }
+                return true;
+            }
+            case "PiBookOpen" -> {
+                if (v.size() > b) {
+                    s.send("PdBookOpen", bookOpen(s.playerId(), Json.asLong(v.get(b))), "gen(book " + v.get(b) + " open - GUESS form)");
+                }
+                return true;
+            }
             case "PiBuffDetach" -> {
                 if (v.size() > b + 1) {
                     s.buffs().off(Json.asLong(v.get(b + 1)), "script PiBuffDetach");
@@ -168,6 +189,14 @@ final class WorldScripts {
     /** the caller's position, else the player's (packet units). */
     private static double[] center(GameSession s, Reactors rx, Reactors.Live r) {
         return r != null ? rx.pos(r) : s.playerPos();
+    }
+
+    /**
+     * PdBookOpen [u64] (catalog skeleton; no capture): book << 32 | player, the layout of PdChaEmotion (emotion << 32 |
+     * player, T1 CONFIRMED) - GUESS.
+     */
+    static byte[] bookOpen(long player, long book) {
+        return PacketWriter.message("PdBookOpen").u64(book << 32 | (player & 0xffffffffL)).toBytes();
     }
 
     static byte[] npcCreated(long inst, long npc, int x, int y) {
