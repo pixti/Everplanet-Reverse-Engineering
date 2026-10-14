@@ -159,6 +159,10 @@ public final class MovementHandlers {
             String hubHow = "";
             if ("hubSave".equals(wp.portalType())) {
                 s.player().setHubOrigin(src == null ? null : src.intValue());
+                if (src != null) {
+                    // T3 3/3: the town to come back to, right after the hub portal request
+                    s.send("PdHubReturnMapId", PacketWriter.message("PdHubReturnMapId").u32(src).toBytes(), "gen(hub return map " + src + ", T3 form)");
+                }
                 MapState hm = dest == null ? null : world.map(dest);
                 Spawns.Portal hp = hm == null ? null : hm.hubPortal("hubLoad");
                 if (hp != null) {

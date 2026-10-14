@@ -129,6 +129,18 @@ public final class GameMessages {
         return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
     }
 
+    private static final byte[] SKILL_MASK = java.util.HexFormat.of().parseHex("000000000000000000002001000000");
+
+    /** PdChangeLevel skill entry [mask 0x20 0x01][u8 0][n 1][u32 skill][u32 level][u32 0][u8 0] (T3 3/3 free skills). */
+    public static byte[] skillLearned(long skill, int level) {
+        return PacketWriter.message("PdChangeLevel").bytes(SKILL_MASK).u8(0).u32(1).u32(skill).u32(level).u32(0).u8(0).toBytes();
+    }
+
+    /** PdHaveLearnedSkill [u32 skill] (T3 3/3, after the skill entry). */
+    public static byte[] haveLearnedSkill(long skill) {
+        return PacketWriter.message("PdHaveLearnedSkill").u32(skill).toBytes();
+    }
+
     /** PdTitleAcquired [u8 1][u32 title][u16 0xffff][u16 0] (T1 2/2, after the quest report that gives it). */
     public static byte[] titleAcquired(long title) {
         return PacketWriter.message("PdTitleAcquired").u8(1).u32(title).u16(0xffff).u16(0).toBytes();

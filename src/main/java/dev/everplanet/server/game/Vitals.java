@@ -177,6 +177,19 @@ public final class Vitals {
         pc().setHpMp(m.hp(), m.mp());
         s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), m.hp(), m.mp(), null),
                 String.format("gen(level-up refill L%d HP %d MP %d, %s; %s)", pc().level(), m.hp(), m.mp(), m.how(), why));
+        freeSkills();
+    }
+
+    /** JobClassDb skills that cost 0 points and the new level reaches (T3 form; see JobSkills). */
+    void freeSkills() {
+        var pc = pc();
+        for (long sk : s.data().jobSkills().freeUpTo(pc.job(), pc.level())) {
+            if (pc.skillLevel(sk) == 0) {
+                pc.setSkillLevel(sk, 1);
+                s.send("PdChangeLevel", GameMessages.skillLearned(sk, 1), "gen(free skill " + sk + " at L" + pc.level() + ", T3 form)");
+                s.send("PdHaveLearnedSkill", GameMessages.haveLearnedSkill(sk), "gen(skill learned notice)");
+            }
+        }
     }
 
     /** sends the server HP again (the K client applies a hit record only when it plays the monster's attack). */
