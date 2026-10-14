@@ -63,6 +63,7 @@ public final class PlayerCharacter {
     private final QuestLog quests = new QuestLog();
     private final Professions professions = new Professions();
     private final Mailbox mailbox = new Mailbox();
+    private final CashWallet wallet = new CashWallet();
     private final Set<Long> achievementsRewarded = new TreeSet<>();
     private final Map<String, Long> achievementCounters = new TreeMap<>();
     private final List<long[]> quickSlots = new ArrayList<>();
@@ -182,6 +183,7 @@ public final class PlayerCharacter {
         c.rebirthDay = s.rebirthDay;
         c.professions.load(s.professions, s.recipes, s.professionPractice);
         c.mailbox.load(s.posts, s.attendance);
+        c.wallet.load(s);
         if (s.achievements != null) {
             c.achievementsRewarded.addAll(s.achievements);
         }
@@ -253,6 +255,7 @@ public final class PlayerCharacter {
         s.professionPractice = professions.savedPractice();
         s.posts = mailbox.savedPosts();
         s.attendance = mailbox.savedDays();
+        wallet.save(s);
         s.achievements = new ArrayList<>(achievementsRewarded);
         s.achievementCounters = new TreeMap<>(achievementCounters);
         extra.forEach(s::putExtra);
@@ -439,6 +442,10 @@ public final class PlayerCharacter {
 
     public Mailbox mailbox() {
         return mailbox;
+    }
+
+    public CashWallet wallet() {
+        return wallet;
     }
 
     /** marks an achievement's reward as taken; false when it already was. */

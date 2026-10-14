@@ -90,8 +90,25 @@ public final class GameAdmin {
                     a.getOrDefault("text", "").toString());
             case "save" -> save();
             case "job" -> changeJob(intArg(a, "job"));
+            case "cash" -> setCash(longOrNull(a, "cash"), longOrNull(a, "ep"));
             default -> throw new IllegalArgumentException("알 수 없는 op '" + op + "'");
         };
+    }
+
+    /** TEST: sets the cash shop balance / EP (null = unchanged) and refreshes an open cash shop window. */
+    private Object setCash(Long cash, Long ep) {
+        var w = s.player().wallet();
+        if (cash != null) {
+            w.setCash(cash);
+        }
+        if (ep != null) {
+            w.setEp(ep);
+        }
+        s.send("PrCsGetBalance", CashShopHandlers.balanceAnswer(w.cash()), "gen(console cash " + w.cash() + ")");
+        s.send("PdCsEpRefresh", CashShopHandlers.epRefresh(w.ep()), "gen(console EP " + w.ep() + ")");
+        s.save("console cash");
+        say("캐시 " + w.cash() + " / EP " + w.ep());
+        return Map.of("cash", w.cash(), "ep", w.ep());
     }
 
     /**

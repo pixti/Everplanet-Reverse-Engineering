@@ -80,6 +80,13 @@ public class CharacterSave {
     /** Java only: achievements whose reward was taken. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> achievements = new ArrayList<>();
+    /** Java only: cash shop wallet (CashWallet). */
+    public Long cash;
+    public Long ep;
+    public long cashSerial;
+    public long cashBoxNext;
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<SavedCashBox> cashBoxes = new ArrayList<>();
     /** Java only: server-counted achievement stats, "kind:param" -> total (AchvTable b9 kinds, WORK.md 4.29). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public Map<String, Long> achievementCounters = new TreeMap<>();
@@ -97,6 +104,13 @@ public class CharacterSave {
 
     /** a timed buff kept over a relog (start wall time t in seconds, duration ms). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public static class SavedCashBox {
+        public long id;
+        public long product;
+        public long paid;
+        public List<Long> items;
+    }
+
     public static class SavedPost {
         public int id;
         public String sender;

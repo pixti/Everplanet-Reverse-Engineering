@@ -1,5 +1,7 @@
 package dev.everplanet.server.protocol;
 
+import dev.everplanet.server.character.CashWallet;
+import dev.everplanet.server.game.CashShopHandlersAccess;
 import dev.everplanet.server.item.InventoryEntry;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +46,40 @@ class T3FormsTest {
                         + "940100009701000097010000980100009601000099010000980100009a0100009a0100009b0100009b0100009c0100000100000001000000",
                 hex(GameMessages.invenSortMoves(List.of(t3), 1)));
         assertEquals("d6e901400000000000000000000000000000000000000000000000000100000001000000", hex(GameMessages.invenSortMoves(List.of(), 1)));
+    }
+
+    /** cash shop answers of the T3 2nd capture (wall 6012 .. 9199), rebuilt from their values. */
+    @Test
+    void cashShop() {
+        assertEquals("faa2da7c01000000010000000a7e0400717d544700000000", hex(CashShopHandlersAccess.check(true)));
+        assertEquals("faa2da7c00000000010000000a7e0400717d544700000000", hex(CashShopHandlersAccess.check(false)));
+        assertEquals("984cfd5a0000000080c3c90100000000", hex(CashShopHandlersAccess.balance(30_000_000)));
+        assertEquals("0c359c1ee8030000", hex(CashShopHandlersAccess.ep(1000)));
+        assertEquals("98233c440000000000000000", hex(CashShopHandlersAccess.inventory("사냥꾼", List.of())));
+        assertEquals("98233c440000000001000000e1000000a9bb0d000003000000acc0e5b0bcaf04000000000000000000000000000000000000000000000000000002000000"
+                        + "d11bf60e000000000100000009000000320035003100300031003000300030003100000000000000000000e142f60e0000000001000000090000003200"
+                        + "35003100300032003000300030003100000000000000000000",
+                hex(CashShopHandlersAccess.inventory("사냥꾼", List.of(new CashWallet.Box(225, 900009, 1500, List.of(251010001L, 251020001L))))));
+        assertEquals("98233c440000000001000000e20000006902b24a0003000000acc0e5b0bcaf0100000009000000320035003300310038003000300030003900000000"
+                        + "00000000000000000000000000000000010000006938170f000000000100000009000000320035003300310038003000300030003900000000000000000000",
+                hex(CashShopHandlersAccess.inventory("사냥꾼", List.of(new CashWallet.Box(226, 1253180009L, 500, List.of(253180009L))))));
+        long s1 = 1L << 48 | 0xd5;
+        long s2 = 1L << 48 | 0xd6;
+        assertEquals("6fbd461c0000000000000000000000000000000000000000040000000200000003b2048dd11bf60e18000000d500000000000100440303b3048de142f60e"
+                        + "18000000d6000000000001004403",
+                hex(CashShopHandlersAccess.pickUp(List.of(InventoryEntry.setRecord(1202, CashShopHandlersAccess.record(true, 251010001, s1, false)),
+                        InventoryEntry.setRecord(1203, CashShopHandlersAccess.record(true, 251020001, s2, false))))));
+        assertEquals("6fbd461c0000000000000000000000000000000000000000040000000100000003b204095111170fe800000000000100",
+                hex(CashShopHandlersAccess.pickUp(List.of(InventoryEntry.setRecord(1202, CashShopHandlersAccess.record(false, 253170001, 1L << 48 | 0xe8, false))))));
+        assertEquals("9478742700000000b3040000d600000000000100000000000000000000000000040000000100000007b304cde142f60e18000000d6000000000001000100"
+                        + "00004403",
+                hex(CashShopHandlersAccess.unseal(1203, s2, InventoryEntry.update(1203, CashShopHandlersAccess.record(true, 251020001, s2, true)))));
+        assertEquals("a9e2717000000000000000000000000000000000040000000100000005b3042064000000", hex(CashShopHandlersAccess.swap(1203, 100)));
+        assertEquals("8665a35201000000a9bb0d0001000000000000000000", hex(CashShopHandlersAccess.echo("PrCsPurchaseItem",
+                HexFormat.of().parseHex("05b9db0101000000a9bb0d00010000000000"), 0)));
+        assertEquals("2856745901000000a8bb0d0001000000000000000000000000000000000000000000040000000100000003b40449115e050fd70000000000010001000000f4010000",
+                hex(CashShopHandlersAccess.epPurchase(HexFormat.of().parseHex("a7cabc2501000000a8bb0d00010000000000"),
+                        InventoryEntry.setRecord(1204, CashShopHandlersAccess.record(false, 252010001, 1L << 48 | 0xd7, true)), 500)));
     }
 
     /** pets and decoys (T3 2030125 황제 독수리, 2040004 허수아비): appear, follow, server-run hits. */
