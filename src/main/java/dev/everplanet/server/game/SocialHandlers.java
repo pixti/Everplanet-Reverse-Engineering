@@ -39,6 +39,13 @@ public final class SocialHandlers {
                 .register("PuPartyInviteMember1", (c, b) -> c.game().log("PuPartyInviteMember1: no other players - not answered"))
                 .register("PuPartyAcceptInvite", (c, b) -> c.game().log("PuPartyAcceptInvite: no invitation - not answered"))
                 .register("PqInviteTrade", (c, b) -> c.game().log("PqInviteTrade: no other players - not answered"));
+        // lists of other players' rooms / party ads: empty (T3 forms 3/3 and 1/1; T1 replayed its live lists before)
+        d.register("PqQueryRoomList", (c, b) -> {
+            long type = b.length >= 8 ? new PacketReader(b, 4).u32() : 1;
+            c.game().send("PrQueryRoomList", PacketWriter.message("PrQueryRoomList").u32(type).zeros(12).toBytes(), "gen(room list " + type + ": empty, T3 form)");
+            c.game().mark("ROOM_LIST");
+        }).register("PqPartyWantedGetItems", (c, b) -> c.game().send("PrPartyWantedGetItems",
+                PacketWriter.message("PrPartyWantedGetItems").u32(0).u32(1).zeros(5).toBytes(), "gen(party ads: empty, T3 form)"));
         // follow-ups of a trade / a zombie game that cannot start on a single-player server
         for (String n : java.util.List.of("PqSetTradeSlot", "PqSetTradeMoney", "PuLockTrade", "PuConfirmTrade", "PqGetRoomReward")) {
             d.register(n, (c, b) -> c.game().log(n + ": no trade / zombie game running - not answered"));

@@ -89,7 +89,6 @@ public final class NpcHandlers {
         // requests without a generator: the captured T1 answer of the same request (fixtures/T1-pairs.json)
         String[][] replays = {{"PqMonsterCardBookOpen", "cardbook", "PrMonsterCardBookOpen", "CARDBOOK"},
                 {"PqChannelInfo", "channel_info", "PrChannelInfo", "CHANNEL_INFO"}, {"PuTransferChannel", "channel_move", "PdTransferChannelError", "CHANNEL_MOVE"},
-                {"PqQueryRoomList", "room_list", "PrQueryRoomList", "ROOM_LIST"}, {"PqPartyWantedGetItems", "party_wanted", "PrPartyWantedGetItems", "PARTY_WANTED"},
                 {"PqWhoIs", "whois", "PrWhoIs", "WHOIS"}};
         for (String[] r : replays) {
             d.register(r[0], (c, b) -> replay(c, r[1], b, r[2], r[3]));
