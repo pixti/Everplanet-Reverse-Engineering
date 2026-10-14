@@ -384,6 +384,11 @@ public final class NpcHandlers {
                         up ? ", LEVEL UP L" + xr.level() : ""));
         s.mark("QUEST_REPORT");
         AchievementHandlers.count(s, AchievementHandlers.QUEST_COMPLETE_COUNT, 0, pc.quests().completedIds().size(), true);
+        for (long t : s.services().quests().titles(q)) {
+            if (pc.acquireTitle(t)) {
+                s.send("PdTitleAcquired", GameMessages.titleAcquired(t), "gen(title " + t + " from quest " + q + ", T1 form)");
+            }
+        }
         if (up) {
             s.vitals().levelUpRefill("quest report");
         }

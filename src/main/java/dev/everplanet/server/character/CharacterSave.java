@@ -80,6 +80,9 @@ public class CharacterSave {
     /** Java only: achievements whose reward was taken. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> achievements = new ArrayList<>();
+    /** Java only: titles acquired (PdTitleAcquired). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<Long> titles = new ArrayList<>();
     /** Java only: consignment listings (EsaleHandlers). */
     public long saleNext;
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

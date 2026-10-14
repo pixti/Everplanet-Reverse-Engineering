@@ -129,6 +129,16 @@ public final class GameMessages {
         return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
     }
 
+    /** PdTitleAcquired [u8 1][u32 title][u16 0xffff][u16 0] (T1 2/2, after the quest report that gives it). */
+    public static byte[] titleAcquired(long title) {
+        return PacketWriter.message("PdTitleAcquired").u8(1).u32(title).u16(0xffff).u16(0).toBytes();
+    }
+
+    /** PrSwapQuickSlot [u8 1]([u32 slot][u8 type][u32 id]) x 2 = the two slots after the swap (T1 3/3, T3 1/1). */
+    public static byte[] swapQuickSlot(int a, int ta, long ia, int b, int tb, long ib) {
+        return PacketWriter.message("PrSwapQuickSlot").u8(1).u32(a).u8(ta).u32(ia).u32(b).u8(tb).u32(ib).toBytes();
+    }
+
     /** PdUnitActivity_SkillPrecast [u32 unit][u64 skill | level << 32][u8 0xff][u32 0] (T1 11 monster precasts). */
     public static byte[] skillPrecast(long unit, long skill64) {
         return PacketWriter.message("PdUnitActivity_SkillPrecast").u32(unit).u64(skill64).u8(0xff).u32(0).toBytes();

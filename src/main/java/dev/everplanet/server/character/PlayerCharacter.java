@@ -67,6 +67,7 @@ public final class PlayerCharacter {
     private final Consignments consignments = new Consignments();
     private final Set<Long> achievementsRewarded = new TreeSet<>();
     private final Map<String, Long> achievementCounters = new TreeMap<>();
+    private final Set<Long> titlesOwned = new TreeSet<>();
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -189,6 +190,9 @@ public final class PlayerCharacter {
         if (s.achievements != null) {
             c.achievementsRewarded.addAll(s.achievements);
         }
+        if (s.titles != null) {
+            c.titlesOwned.addAll(s.titles);
+        }
         if (s.achievementCounters != null) {
             c.achievementCounters.putAll(s.achievementCounters);
         }
@@ -261,6 +265,7 @@ public final class PlayerCharacter {
         consignments.save(s);
         s.achievements = new ArrayList<>(achievementsRewarded);
         s.achievementCounters = new TreeMap<>(achievementCounters);
+        s.titles = new ArrayList<>(titlesOwned);
         extra.forEach(s::putExtra);
         return s;
     }
@@ -458,6 +463,11 @@ public final class PlayerCharacter {
     /** marks an achievement's reward as taken; false when it already was. */
     public synchronized boolean takeAchievementReward(long achv) {
         return achievementsRewarded.add(achv);
+    }
+
+    /** records a title; false when it was owned already. */
+    public synchronized boolean acquireTitle(long title) {
+        return titlesOwned.add(title);
     }
 
     public synchronized boolean achievementRewarded(long achv) {

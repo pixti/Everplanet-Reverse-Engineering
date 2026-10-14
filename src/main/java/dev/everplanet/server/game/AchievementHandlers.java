@@ -201,6 +201,12 @@ public final class AchievementHandlers {
             }
         }
         s.send("PrAchvReceiveReward", rewardAnswer(achv, ents), "gen(achievement " + achv + " reward, " + ents.size() + " entries)");
+        for (long t : data.titles(achv)) {
+            if (pc.acquireTitle(t)) {
+                s.send("PdTitleAcquired", dev.everplanet.server.protocol.GameMessages.titleAcquired(t), "gen(title " + t + " from achievement " + achv
+                        + ", T1 form of the quest titles - GUESS for achievements)");
+            }
+        }
         for (long next : data.next(achv)) {
             long v = value(pc, data.mission(next));
             s.send("PdAchvUpdateMission", update(next, 0, v), "gen(next achievement " + next + " value " + v + ")");

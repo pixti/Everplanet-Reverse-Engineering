@@ -55,9 +55,11 @@ public final class ItemHandlers {
                         int bb = (int) r.u32();
                         int tb = r.u8();
                         long ib = r.u32();
-                        c.game().player().setQuickSlot(a, ta, ia);
-                        c.game().player().setQuickSlot(bb, tb, ib);
-                        c.game().log("PqSwapQuickSlot stored; no answer (PrSwapQuickSlot never captured)");
+                        // the request carries both slots as they are; the server swaps them (T1 3/3, T3 1/1)
+                        c.game().player().setQuickSlot(a, tb, ib);
+                        c.game().player().setQuickSlot(bb, ta, ia);
+                        c.game().send("PrSwapQuickSlot", GameMessages.swapQuickSlot(a, tb, ib, bb, ta, ia),
+                                "gen(quick slots " + a + " <-> " + bb + " swapped, T1 form)");
                     }
                 })
                 .register("PqSchoolSkillLearn", (c, b) -> learn(c.game(), b))

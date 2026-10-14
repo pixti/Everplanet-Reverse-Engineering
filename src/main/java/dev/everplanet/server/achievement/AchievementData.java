@@ -45,10 +45,12 @@ public final class AchievementData {
 
     private final Lazy<DttbTable> table;
     private final Lazy<Map<Integer, List<MissionDef>>> byKind;
+    private final Lazy<Map<Long, List<Long>>> titles;
 
     public AchievementData(DataRoot root) {
         this.table = Lazy.of(() -> root.kTable("AchvTable"));
         this.byKind = Lazy.of(this::indexKinds);
+        this.titles = Lazy.of(() -> dev.everplanet.server.quest.QuestData.titleLists(table.get().rows(), "b11"));
     }
 
     /** the missions of an achievement row; empty when b9 does not parse. */
@@ -152,6 +154,11 @@ public final class AchievementData {
         }
         out.sort(null);
         return out;
+    }
+
+    /** reward titles of an achievement (b11 [n, (title, 0) x n], e.g. 16110009 -> 19001067). */
+    public List<Long> titles(long achv) {
+        return titles.get().getOrDefault(achv, List.of());
     }
 
     /** achievements whose b5 (previous in the chain) is {@code achv}. */

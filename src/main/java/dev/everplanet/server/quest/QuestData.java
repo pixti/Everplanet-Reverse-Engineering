@@ -38,9 +38,11 @@ public final class QuestData {
 
     private final Lazy<Map<Long, Rule>> rules;
     private final Lazy<Map<Long, List<Mission>>> missions;
+    private final Lazy<Map<Long, List<Long>>> titles;
 
     public QuestData(DataRoot root) {
         this.rules = Lazy.of(() -> loadRules(root));
+        this.titles = Lazy.of(() -> titleLists(root.t1Table("QuestTable").rows(), "b40"));
         this.missions = Lazy.of(() -> loadMissions(root.resolve(DataRoot.CATALOG + "quest-catalog.json")));
     }
 
@@ -70,6 +72,31 @@ public final class QuestData {
             out.add(new ItemCount(item, c));
         }
         return out;
+    }
+
+    /** reward titles: [n, (title, 0) x n] (QuestTable b40 / AchvTable b11; T1 quests 44 and 59 -> PdTitleAcquired 2/2). */
+    public static Map<Long, List<Long>> titleLists(Iterable<JsonNode> rows, String field) {
+        Map<Long, List<Long>> out = new HashMap<>();
+        for (JsonNode r : rows) {
+            JsonNode v = r.get(field);
+            if (Json.size(v) < 2 || !Json.isInt(v.get(0))) {
+                continue;
+            }
+            List<Long> t = new ArrayList<>();
+            for (int i = 1; i < v.size(); i += 2) {
+                if (Json.isInt(v.get(i)) && Json.asLong(v.get(i)) >= 19000000L && Json.asLong(v.get(i)) < 20000000L) {
+                    t.add(Json.asLong(v.get(i)));
+                }
+            }
+            if (!t.isEmpty()) {
+                out.put(Json.asLong(r.get("id")), List.copyOf(t));
+            }
+        }
+        return out;
+    }
+
+    public List<Long> titles(long quest) {
+        return titles.get().getOrDefault(quest, List.of());
     }
 
     private static Map<Long, Rule> loadRules(DataRoot root) {
