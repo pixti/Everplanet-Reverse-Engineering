@@ -286,6 +286,7 @@ class RulesGoldenTest {
         assertEquals("aa33ce28f2201f00", java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.haveLearnedSkill(2040050)));
         org.junit.jupiter.api.Assertions.assertTrue(services.data().jobSkills().freeUpTo(4, 3).contains(2040050L), "cadetRogue L3");
         org.junit.jupiter.api.Assertions.assertFalse(services.data().jobSkills().freeUpTo(4, 2).contains(2040050L));
+        assertEquals("1244226a0600000063006f00750070006c00650000000000", java.util.HexFormat.of().formatHex(WorldScripts.uiOpen("couple", "")));
         assertEquals("0402083c1775f17f3e303d0058022801", java.util.HexFormat.of().formatHex(WorldScripts.npcCreated(0x7ff17517L, 4010046, 600, 296)));
         assertEquals("b2bdf56801d1112201ffff0000", java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.titleAcquired(19010001)));
         assertEquals(List.of(19010001L), services.quests().titles(44));

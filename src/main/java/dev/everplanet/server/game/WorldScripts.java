@@ -168,6 +168,13 @@ final class WorldScripts {
                 }
                 return true;
             }
+            case "PiUiOpen" -> {
+                if (v.size() > b && v.get(b).isTextual()) {
+                    String arg = v.size() > b + 1 && v.get(b + 1).isTextual() ? v.get(b + 1).asText() : "";
+                    s.send("PdUiOpen", uiOpen(v.get(b).asText(), arg), "gen(UI " + v.get(b).asText() + " " + arg + ", T3 form)");
+                }
+                return true;
+            }
             case "PiBookOpen" -> {
                 if (v.size() > b) {
                     s.send("PdBookOpen", bookOpen(s.playerId(), Json.asLong(v.get(b))), "gen(book " + v.get(b) + " open - GUESS form)");
@@ -197,6 +204,11 @@ final class WorldScripts {
      */
     static byte[] bookOpen(long player, long book) {
         return PacketWriter.message("PdBookOpen").u64(book << 32 | (player & 0xffffffffL)).toBytes();
+    }
+
+    /** PdUiOpen [wstr window][wstr argument] (T3 3/3: 'couple' / '', 'roomLobby' / 'zombie'; T2 'monsterCardBook'). */
+    static byte[] uiOpen(String ui, String arg) {
+        return PacketWriter.message("PdUiOpen").wstr(ui).wstr(arg).toBytes();
     }
 
     static byte[] npcCreated(long inst, long npc, int x, int y) {
