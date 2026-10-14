@@ -129,6 +129,19 @@ public final class GameMessages {
         return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
     }
 
+    /** PdUnitActivity_SkillPrecast [u32 unit][u64 skill | level << 32][u8 0xff][u32 0] (T1 11 monster precasts). */
+    public static byte[] skillPrecast(long unit, long skill64) {
+        return PacketWriter.message("PdUnitActivity_SkillPrecast").u32(unit).u64(skill64).u8(0xff).u32(0).toBytes();
+    }
+
+    /**
+     * PcIntelMoveStop [u32 inst][u32 0][u16 x][u16 y][u8 0]: a moving monster stops where it is (T1 53: before the alert
+     * state of a wandering / returning monster, and when a player's skill holds it).
+     */
+    public static byte[] moveStop(long inst, int x, int y) {
+        return PacketWriter.message("PcIntelMoveStop").u32(inst).u32(0).u16(x).u16(y).u8(0).toBytes();
+    }
+
     /** PdCombatCondition [u32 player][u32 1 in combat / 0 out]. */
     public static byte[] combatCondition(long player, boolean on) {
         return PacketWriter.message("PdCombatCondition").u32(player).u32(on ? 1 : 0).toBytes();

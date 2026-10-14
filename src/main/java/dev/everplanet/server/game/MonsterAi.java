@@ -187,7 +187,11 @@ public final class MonsterAi {
         if (m.hp <= 0 || m.engaged()) {
             return;
         }
-        m.settle(now());
+        boolean moving = m.seg != null || m.homing != null;
+        double[] at = m.settle(now());
+        if (moving && at != null) {
+            s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, (int) at[0], (int) at[1]));
+        }
         m.state = LiveMonster.State.ALERT;
         m.alertTime = now();
         s.minions().assist(m);
@@ -338,6 +342,25 @@ public final class MonsterAi {
                 .filter(k -> k != basic && ready.get(k.skill()) <= now && inRange(k, dist)).findFirst().orElse(basic);
         ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
         nextAny[0] = now + basic.cooldownMs() / 1000.0;
+        long pre = s.data().skills().precastMs(sk.skill());
+        if (pre > 0) {
+            // T1: PdUnitActivity_SkillPrecast, the cast about the precast time later (1,550 ms -> 2.0 s, 3,000 -> 2.7 s)
+            s.send("PdUnitActivity_SkillPrecast", GameMessages.skillPrecast(m.inst, sk.skill64()),
+                    String.format("gen(monster 0x%08X precast %d, %d ms, T1 form)", m.inst, sk.skill(), pre));
+            nextAny[0] = Math.max(nextAny[0], now + pre / 1000.0 + basic.cooldownMs() / 1000.0);
+            int gen = s.zoneGen();
+            s.after(pre / 1000.0, () -> {
+                double t = now();
+                if (s.atZone(gen) && m.hp > 0 && m.engaged() && !m.stunned(t) && !s.player().isDead()) {
+                    perform(m, prof, sk, dist);
+                }
+            });
+            return;
+        }
+        perform(m, prof, sk, dist);
+    }
+
+    private void perform(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill sk, double dist) {
         if (m.taunt != null) {
             hitTaunter(m, prof, sk);
             return;
@@ -429,9 +452,8 @@ public final class MonsterAi {
 
     /**
      * a debuff from the player's attack: stun / sleep stops moves and attacks, immobile stops moves, a move speed
-     * debuff slows the next moves (BuffData.control). A moving monster is stopped with a zero-length PcIntelMoveTo at
-     * its current position (GUESS: the client's own reaction to the buff element was never captured; the zero move
-     * keeps the client's and the server's positions equal).
+     * debuff slows the next moves (BuffData.control). A moving monster is stopped with PcIntelMoveStop at its current
+     * position (T1 form: 17 stops right after a player's hit record; before 2026-10-14 a zero-length PcIntelMoveTo).
      */
     public void debuff(LiveMonster m, long buff, long durMs) {
         BuffData.Control c = s.data().buffs().control(buff);
@@ -448,8 +470,7 @@ public final class MonsterAi {
             }
             double[] p = m.settle(now);
             if (moving) {
-                double sp = m.walk == null ? 1 : m.walk;
-                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, (int) p[0], (int) p[1], (int) p[0], (int) p[1], sp));
+                s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, (int) p[0], (int) p[1]));
             }
         }
         if (c.moveFactor() < 1.0) {

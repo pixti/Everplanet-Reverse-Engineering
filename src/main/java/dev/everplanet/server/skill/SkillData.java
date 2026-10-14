@@ -448,6 +448,29 @@ public final class SkillData {
     }
 
     /**
+     * precast ms of a monster skill: in the b17 'Skill' values the 0 after the hit ms (or right after the mask when there
+     * is none) is followed by a flag word; flag 1 -> the next value = precast ms. T1: 2061088 / 2061453 1,550 and
+     * 2061112 3,000 are the only cast skills with it and the only ones sent with PdUnitActivity_SkillPrecast (3 / 3; 13
+     * skills without it never were). 0 = none.
+     */
+    public long precastMs(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b17 = r == null ? null : r.get("b17");
+        if (Json.size(b17) < 2 || !b17.get(1).isObject()) {
+            return 0;
+        }
+        JsonNode v = Json.values(b17.get(1));
+        if (Json.size(v) < 5 || !Json.isInt(v.get(1))) {
+            return 0;
+        }
+        int i = Json.asLong(v.get(1)) == 0 ? 1 : 2;
+        if (!Json.isInt(v.get(i)) || Json.asLong(v.get(i)) != 0 || !Json.isInt(v.get(i + 1)) || !Json.isInt(v.get(i + 2))) {
+            return 0;
+        }
+        return (Json.asLong(v.get(i + 1)) & 1) != 0 ? Json.asLong(v.get(i + 2)) : 0;
+    }
+
+    /**
      * SkillTable b17 'Skill' of a monster skill: hit ms = the first integer after the first field (CONFIRMED 400/400
      * T1 hit records), projectile flag 0x4 [flag][f32 speed][cast ms] -> cast ms; mult = SrDamage float (a 64-bit value
      * = two f32 [low][high]: HIGH is the multiplier - low 24 DISPROVEN, high 2.0 LIKELY).

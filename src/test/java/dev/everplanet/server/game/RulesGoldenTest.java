@@ -269,6 +269,22 @@ class RulesGoldenTest {
         });
     }
 
+    /** T1 monster forms: precast (11 monster precasts) and move stop (53). */
+    @Test
+    void monsterPrecastAndStop() {
+        var sd = services.data().skills();
+        assertEquals(1550, sd.precastMs(2061088));
+        assertEquals(1550, sd.precastMs(2061453));
+        assertEquals(3000, sd.precastMs(2061112));
+        for (long plain : new long[] {2061022, 2061023, 2061010, 2061345, 2061309, 2061468}) {
+            assertEquals(0, sd.precastMs(plain), "no precast " + plain);
+        }
+        assertEquals("89b234631460107020731f0001000000ff00000000",
+                java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.skillPrecast(0x70106014L, 2061088L | 1L << 32)));
+        assertEquals("b6c5da3a0c201070000000002301fc0000",
+                java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.moveStop(0x7010200cL, 0x123, 0xfc)));
+    }
+
     /** MonsterTable b5 -> fixed rank (T1 2/2 and T3 10/10 captured appears) with the GameConstDb HP rates 9 / 12. */
     @Test
     void fieldBossRanks() {

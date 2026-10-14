@@ -39,6 +39,10 @@ public final class SocialHandlers {
                 .register("PuPartyInviteMember1", (c, b) -> c.game().log("PuPartyInviteMember1: no other players - not answered"))
                 .register("PuPartyAcceptInvite", (c, b) -> c.game().log("PuPartyAcceptInvite: no invitation - not answered"))
                 .register("PqInviteTrade", (c, b) -> c.game().log("PqInviteTrade: no other players - not answered"));
+        // follow-ups of a trade / a zombie game that cannot start on a single-player server
+        for (String n : java.util.List.of("PqSetTradeSlot", "PqSetTradeMoney", "PuLockTrade", "PuConfirmTrade", "PqGetRoomReward")) {
+            d.register(n, (c, b) -> c.game().log(n + ": no trade / zombie game running - not answered"));
+        }
     }
 
     static byte[] guildSearch(long page) {
