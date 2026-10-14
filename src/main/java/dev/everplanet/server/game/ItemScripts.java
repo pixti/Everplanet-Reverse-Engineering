@@ -41,6 +41,11 @@ final class ItemScripts {
 
     /** the first failing check, or null. */
     static String check(GameSession s, List<JsonNode> acts) {
+        return check(s, acts, true);
+    }
+
+    /** ... monsterCheck false for reactor transitions (their PiMonsterRemove is centred on the reactor). */
+    static String check(GameSession s, List<JsonNode> acts, boolean monsterCheck) {
         for (JsonNode a : acts) {
             String n = Json.action(a);
             JsonNode v = Json.values(a);
@@ -66,7 +71,7 @@ final class ItemScripts {
                     }
                 }
                 case "PiMonsterRemove" -> {
-                    if (v.size() > b + 1 && nearest(s, Json.asLong(v.get(b)), Numbers.f32Bits(Json.asLong(v.get(b + 1)))) == null) {
+                    if (monsterCheck && v.size() > b + 1 && nearest(s, Json.asLong(v.get(b)), Numbers.f32Bits(Json.asLong(v.get(b + 1)))) == null) {
                         return "PiMonsterRemove: no " + v.get(b) + " near";
                     }
                 }

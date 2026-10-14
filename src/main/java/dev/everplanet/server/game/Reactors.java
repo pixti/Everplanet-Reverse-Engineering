@@ -293,6 +293,12 @@ public final class Reactors {
     }
 
     private void apply(Live r, List<ReactorMachine.State> states, ReactorMachine.Transition tr) {
+        String fail = ItemScripts.check(s, tr.actions(), false);
+        if (fail != null) {
+            // the transition's own checks (item / region / map) hold it (GUESS: the refusal text's packet is UNKNOWN)
+            s.log(String.format("reactor 0x%08X %d: transition held by %s", r.inst, r.reactorId, fail));
+            return;
+        }
         String next = tr.next();
         int gen = s.zoneGen();
         boolean[] afterGift = {tr.actions().stream().anyMatch(a -> "PiPlanetDailyGift".equals(Json.action(a)))};
