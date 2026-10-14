@@ -8,7 +8,9 @@ import dev.everplanet.server.data.Json;
 import dev.everplanet.server.data.Lazy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Korean AchvTable (533 achievements): b5 = the achievement before this one in a chain, b9 = the mission
@@ -30,10 +32,72 @@ public final class AchievementData {
     public record Mission(String stat, long target) {
     }
 
+    /** one (stat name, parameter) of a mission. */
+    public record Stat(String name, long param) {
+    }
+
+    /**
+     * one mission of b9: [n] then per mission [u32 flags][text][u32 kind], flags 2 -> [count][(stat, param) x count],
+     * 4 -> [u32 need], 8 -> [u32 target], 16 -> [u32], 32 -> [u32] (flag bits read from the rows, see WORK.md 4.29).
+     */
+    public record MissionDef(long achv, int index, int kind, List<Stat> stats, Long need, Long target) {
+    }
+
     private final Lazy<DttbTable> table;
+    private final Lazy<Map<Integer, List<MissionDef>>> byKind;
 
     public AchievementData(DataRoot root) {
         this.table = Lazy.of(() -> root.kTable("AchvTable"));
+        this.byKind = Lazy.of(this::indexKinds);
+    }
+
+    /** the missions of an achievement row; empty when b9 does not parse. */
+    static List<MissionDef> parseMissions(long achv, JsonNode b9) {
+        List<MissionDef> out = new ArrayList<>();
+        if (b9 == null || !b9.isArray() || b9.isEmpty()) {
+            return out;
+        }
+        try {
+            int n = b9.get(0).asInt();
+            int p = 1;
+            for (int i = 0; i < n; i++) {
+                int fl = b9.get(p).asInt();
+                int kind = b9.get(p + 2).asInt();
+                p += 3;
+                List<Stat> stats = new ArrayList<>();
+                if ((fl & 2) != 0) {
+                    int c = b9.get(p++).asInt();
+                    for (int k = 0; k < c; k++, p += 2) {
+                        if (!b9.get(p).isTextual()) {
+                            return List.of();
+                        }
+                        stats.add(new Stat(b9.get(p).asText(), b9.get(p + 1).asLong()));
+                    }
+                }
+                Long need = (fl & 4) != 0 ? b9.get(p++).asLong() : null;
+                Long target = (fl & 8) != 0 ? b9.get(p++).asLong() : null;
+                p += ((fl & 16) != 0 ? 1 : 0) + ((fl & 32) != 0 ? 1 : 0);
+                out.add(new MissionDef(achv, i, kind, List.copyOf(stats), need, target));
+            }
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+        return out;
+    }
+
+    private Map<Integer, List<MissionDef>> indexKinds() {
+        Map<Integer, List<MissionDef>> out = new HashMap<>();
+        for (JsonNode r : table.get().rows()) {
+            for (MissionDef m : parseMissions(r.path("id").asLong(), r.get("b9"))) {
+                out.computeIfAbsent(m.kind(), k -> new ArrayList<>()).add(m);
+            }
+        }
+        return out;
+    }
+
+    /** every mission of a kind (b9 kind number), all achievements of a chain included. */
+    public List<MissionDef> missionsOfKind(int kind) {
+        return byKind.get().getOrDefault(kind, List.of());
     }
 
     public boolean known(long achv) {
@@ -71,6 +135,22 @@ public final class AchievementData {
                 p += 3;
             }
         }
+        return out;
+    }
+
+    /** achievements without a previous step (b5) having a mission of one of these kinds, in id order. */
+    public List<Long> chainHeads(java.util.Set<Integer> kinds) {
+        List<Long> out = new ArrayList<>();
+        for (JsonNode r : table.get().rows()) {
+            if (r.path("b5").asLong() != 0) {
+                continue;
+            }
+            long id = r.path("id").asLong();
+            if (parseMissions(id, r.get("b9")).stream().anyMatch(m -> kinds.contains(m.kind()))) {
+                out.add(id);
+            }
+        }
+        out.sort(null);
         return out;
     }
 

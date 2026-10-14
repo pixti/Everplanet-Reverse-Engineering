@@ -116,6 +116,7 @@ public final class ItemHandlers {
         List<byte[]> all = new ArrayList<>(inv.remove(slot, 1).entries());
         all.addAll(ents);
         s.send("PrInvenUse", GameMessages.invenUse(slot, all), "gen(item use slot " + slot + " item " + item + ")");
+        AchievementHandlers.itemConsumed(s, item);
         for (long[] m : missions) {
             long q = m[0];
             int idx = (int) m[1];
@@ -334,6 +335,7 @@ public final class ItemHandlers {
             return;
         }
         s.send("PdStatArchive", StatArchive.inventory(s.playerId(), inv.remove(slot, 1).entries()), "gen(capsule " + item + " slot " + slot + " -1)");
+        AchievementHandlers.itemConsumed(s, item);
         s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vid), "gen(vehicle " + vid + " from capsule " + item + ")");
         pc(s).addVehicle(vid);
         s.mark("FUNC_ITEM");

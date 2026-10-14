@@ -316,6 +316,7 @@ public final class MovementHandlers {
                 "gen(route scene " + from + " -> " + to + " dir " + rt.dir() + ")");
         s.setTransport(new GameSession.Transport(from, to, rt.dir(), dt.mapId(), dt.pos(), st.pos()));
         s.mark("TRANSPORT");
+        AchievementHandlers.count(s, AchievementHandlers.SCENE_MOVE, 0, 1, false);
     }
 
     /** PuChaMoveSceneProgress [f32 x, y, z][f32 progress]: at 1.0 the ride leaves, then lands in the destination map. */

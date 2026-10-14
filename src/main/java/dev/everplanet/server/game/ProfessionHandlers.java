@@ -166,6 +166,7 @@ public final class ProfessionHandlers {
                 "gen(produced " + item + " x" + ar.added() + (great ? " GREAT" : "") + " from recipe " + id + ", GUESS form)");
         s.loot().itemMissions(item);
         s.reactors().practice(r.profession());
+        AchievementHandlers.count(s, AchievementHandlers.PRODUCE_FROM_RECIPE, r.profession(), 1, false);
         s.save("crafting");
     }
 }

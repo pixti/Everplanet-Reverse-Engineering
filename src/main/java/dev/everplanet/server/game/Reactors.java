@@ -790,6 +790,7 @@ public final class Reactors {
             float speed = Float.intBitsToFloat((int) Json.asLong(v.get(8)));
             s.setSceneRide(new GameSession.SceneRide(path, pos));
             s.send("PdChaMoveScene", GameMessages.sceneRide(s.playerId(), model, path, dir, speed), "gen(scene ride " + path + " dir " + dir + " -> " + dummy + ", T3 form)");
+            AchievementHandlers.count(s, AchievementHandlers.SCENE_MOVE, 0, 1, false);
             return;
         }
         if (pos == null || !s.services().navigation().enterable(dest)) {

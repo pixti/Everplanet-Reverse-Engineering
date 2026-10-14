@@ -194,6 +194,7 @@ public final class Dungeons {
         s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 1), "gen(dungeon " + run.id + " clear)");
         s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 0), "gen(dungeon " + run.id + " clear, second form)");
         s.send("PdDunNormalResult", DungeonData.result(), "gen(dungeon result, T1 values - meaning UNKNOWN)");
+        AchievementHandlers.count(s, AchievementHandlers.DUNGEON_NORMAL_COUNT, run.id, 1, false);
         s.send("PdDungeonRankUpdate", DungeonData.rankUpdate(), "gen(dungeon rank, T1 value - meaning UNKNOWN)");
         // 'clear' goes to the reactors with a 'clear' trigger, except those another reactor calls by PiReactorCall
         // (i1: the guide arrows wait for the reward chest) - T1 9/9 at the clear, arrows 5/5 after the chest (LIKELY)

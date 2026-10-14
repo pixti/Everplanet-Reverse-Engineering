@@ -64,6 +64,7 @@ public final class PlayerCharacter {
     private final Professions professions = new Professions();
     private final Mailbox mailbox = new Mailbox();
     private final Set<Long> achievementsRewarded = new TreeSet<>();
+    private final Map<String, Long> achievementCounters = new TreeMap<>();
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -184,6 +185,9 @@ public final class PlayerCharacter {
         if (s.achievements != null) {
             c.achievementsRewarded.addAll(s.achievements);
         }
+        if (s.achievementCounters != null) {
+            c.achievementCounters.putAll(s.achievementCounters);
+        }
         c.extra.putAll(s.extra());
         return c;
     }
@@ -250,6 +254,7 @@ public final class PlayerCharacter {
         s.posts = mailbox.savedPosts();
         s.attendance = mailbox.savedDays();
         s.achievements = new ArrayList<>(achievementsRewarded);
+        s.achievementCounters = new TreeMap<>(achievementCounters);
         extra.forEach(s::putExtra);
         return s;
     }
@@ -439,6 +444,24 @@ public final class PlayerCharacter {
     /** marks an achievement's reward as taken; false when it already was. */
     public synchronized boolean takeAchievementReward(long achv) {
         return achievementsRewarded.add(achv);
+    }
+
+    public synchronized boolean achievementRewarded(long achv) {
+        return achievementsRewarded.contains(achv);
+    }
+
+    /** a server-counted achievement stat ("kind:param"), 0 when never counted. */
+    public synchronized long achievementCounter(String key) {
+        return achievementCounters.getOrDefault(key, 0L);
+    }
+
+    /** adds to a counter (delta) or sets it (absolute) and returns the new value. */
+    public synchronized long updateAchievementCounter(String key, long value, boolean absolute) {
+        return achievementCounters.merge(key, value, (a, b) -> absolute ? b : a + b);
+    }
+
+    public synchronized Map<String, Long> achievementCounters() {
+        return new TreeMap<>(achievementCounters);
     }
 
     public synchronized List<long[]> quickSlots() {

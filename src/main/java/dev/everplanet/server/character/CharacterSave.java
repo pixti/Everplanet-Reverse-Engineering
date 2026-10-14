@@ -80,6 +80,9 @@ public class CharacterSave {
     /** Java only: achievements whose reward was taken. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> achievements = new ArrayList<>();
+    /** Java only: server-counted achievement stats, "kind:param" -> total (AchvTable b9 kinds, WORK.md 4.29). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, Long> achievementCounters = new TreeMap<>();
 
     private final Map<String, Object> extra = new TreeMap<>();
 

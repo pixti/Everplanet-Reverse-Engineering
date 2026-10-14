@@ -53,6 +53,7 @@ public final class NpcHandlers {
                         long e = new PacketReader(b, 4).u32();
                         c.game().send("PdChaEmotion", GameMessages.emotion(e, c.game().playerId()), "gen(emotion " + e + ", T1-2 form)");
                         c.game().mark("EMOTION");
+                        AchievementHandlers.count(c.game(), AchievementHandlers.EMOTION, e, 1, false);
                     }
                 })
                 .register("PuChangeTitle", (c, b) -> {
@@ -141,6 +142,7 @@ public final class NpcHandlers {
         }
         s.setDialogNpc(inst);
         s.setDialog(null);
+        AchievementHandlers.count(s, AchievementHandlers.NPC_HELLO, r.npcId(), 1, true);
         NpcData.Dialog dl = npcs.dialog(r.npcId());
         NpcDialog.State st = dl == null || dl.states() == null ? null : dl.state("start");
         if (st != null && (!st.choices().isEmpty() || st.script() != null) && s.options().npcDialog()) {
@@ -382,6 +384,7 @@ public final class NpcHandlers {
                 String.format("gen(quest %d reported: +%d EXP (base %d), money %d, items %s (choice %d)%s)", q, gained, base, rule.money(), reward, choice,
                         up ? ", LEVEL UP L" + xr.level() : ""));
         s.mark("QUEST_REPORT");
+        AchievementHandlers.count(s, AchievementHandlers.QUEST_COMPLETE_COUNT, 0, pc.quests().completedIds().size(), true);
         if (up) {
             s.vitals().levelUpRefill("quest report");
         }

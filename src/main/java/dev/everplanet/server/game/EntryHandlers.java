@@ -75,7 +75,12 @@ public final class EntryHandlers {
                 .register("PqEsaleSearch", (c, b) -> c.game().log("PqEsaleSearch: no answer (T1-1: the client moves to the game server without one)"))
                 .register("PuChaEnterServer", this::onEnterServer)
                 .register("PuChaMoveZoneAck", (c, b) -> onZoneAck(c.game(), b))
-                .register("PqAchvInit", (c, b) -> reply(c, "PrAchvInit"))
+                .register("PqAchvInit", (c, b) -> {
+                    reply(c, "PrAchvInit");
+                    if (c.game() != null) {
+                        AchievementHandlers.sendCounters(c.game());
+                    }
+                })
                 .register("PqEsaleQueryMySales", (c, b) -> reply(c, "PrEsaleQueryMySales"))
                 .register("PqChaOut", (c, b) -> {
                     c.game().save("return to character select");

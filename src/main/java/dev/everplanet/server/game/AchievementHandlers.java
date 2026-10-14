@@ -19,9 +19,31 @@ import java.util.List;
  * PqAchvReceiveReward [u32 achievement] -> PrAchvReceiveReward [achievement][u32 0][inventory block] (T3 7, empty block)
  *        then PdAchvUpdateMission of the next achievements of the chain (AchvTable b5)
  * </pre>
- * Server-counted missions (kills, dungeon clears, items...) are not tracked - see EverPlanet docs/java-server/WORK.md 4.18.
+ * Server-counted missions: {@link #count} (official T1 day-2 session, docs/java-server/WORK.md 4.29) - every mission of
+ * the kind gets PdAchvUpdateMission [achievement][mission index][total], all steps of a chain at once
+ * (questCompleteCount 12, 13, .. to 7 achievements per report; hunt +1 per kill; itemClassConsume running total).
+ * PqAchvInit: PrAchvInit (empty, T1 / T3) then the non-zero counted values (T3 form; T1 sent a zero list instead).
  */
 public final class AchievementHandlers {
+
+    /**
+     * kinds the client judges itself (PuAchvCompleteStMission: T1 level 15/15, T3 level / money / professionLearn(Count));
+     * T1 sends their chain heads with value 0 after PrAchvInit (98 of these 102 heads; the other 4 = play time kind 55).
+     */
+    static final java.util.Set<Integer> CLIENT_KINDS = java.util.Set.of(1, 10, 18, 19, 20, 25, 26, 34, 55);
+
+    /** AchvTable b9 kinds counted by the server (names = the b9 stat names). */
+    public static final int HUNT = 2;
+    public static final int ITEM_CONSUME = 6;
+    public static final int ITEM_CLASS_CONSUME = 7;
+    public static final int DUNGEON_NORMAL_COUNT = 13;
+    public static final int PRODUCE_FROM_RECIPE = 22;
+    public static final int QUEST_COMPLETE_COUNT = 23;
+    public static final int NPC_HELLO = 27;
+    public static final int SCENE_MOVE = 29;
+    public static final int EMOTION = 52;
+    public static final int DECOMPOSE = 53;
+    public static final int SOCKET_GEM = 54;
 
     public void register(MessageDispatcher d) {
         d.register("PuAchvCompleteStMission", (c, b) -> complete(c.game(), b))
@@ -43,6 +65,105 @@ public final class AchievementHandlers {
             return pc.level();
         }
         return m.target();
+    }
+
+    /**
+     * counts a server-side achievement stat: {@code kind:param} += amount (or = amount when absolute), and the
+     * "any" counter {@code kind:0} with it for a non-zero param (T1: dungeonNormalCount 0 / questCompleteCount 0 rise
+     * on every clear / report). Then every mission of the kind that names this param (or 0, or no stat) is sent:
+     * one stat -> its counter, several stats -> how many of them are non-zero (emotion 1..8, mapOpen lists).
+     */
+    public static void count(GameSession s, int kind, long param, long amount, boolean absolute) {
+        PlayerCharacter pc = s.player();
+        if (pc == null) {
+            return;
+        }
+        pc.updateAchievementCounter(kind + ":" + param, amount, absolute);
+        if (param != 0 && !absolute) {
+            pc.updateAchievementCounter(kind + ":0", amount, false);
+        }
+        int sent = 0;
+        for (AchievementData.MissionDef m : s.data().achievements().missionsOfKind(kind)) {
+            Long v = missionValue(pc, m, param);
+            if (v != null) {
+                s.quiet("PdAchvUpdateMission", update(m.achv(), m.index(), v));
+                sent++;
+            }
+        }
+        if (sent > 0) {
+            s.log("achievement kind " + kind + " param " + param + (absolute ? " = " : " + ") + amount + ": " + sent + " missions updated (T1 form)");
+        }
+    }
+
+    /** an item used up by the player: itemConsume (item id) and itemClassConsume (ItemClass, T1 3 potions -> 3). */
+    public static void itemConsumed(GameSession s, long item) {
+        count(s, ITEM_CONSUME, item, 1, false);
+        Integer c = s.data().items().itemClass(item);
+        if (c != null && c != 0) {
+            count(s, ITEM_CLASS_CONSUME, c, 1, false);
+        }
+    }
+
+    /** value of a counted mission for an event on {@code param} (null = the event does not touch it; -1 = any). */
+    static Long missionValue(PlayerCharacter pc, AchievementData.MissionDef m, long param) {
+        int kind = m.kind();
+        List<AchievementData.Stat> st = m.stats();
+        if (st.isEmpty()) {
+            return pc.achievementCounter(kind + ":0");
+        }
+        if (st.size() == 1) {
+            long p = st.get(0).param();
+            return param == -1 || p == param || p == 0 ? pc.achievementCounter(kind + ":" + p) : null;
+        }
+        boolean touched = param == -1;
+        long n = 0;
+        for (AchievementData.Stat x : st) {
+            touched |= x.param() == param;
+            n += pc.achievementCounter(kind + ":" + x.param()) > 0 ? 1 : 0;
+        }
+        return touched ? n : null;
+    }
+
+    /**
+     * after PrAchvInit: (1) T1 form - the client-judged achievements to watch, value 0: each chain of a client kind
+     * from its head (no b5) to the first step whose reward is not taken; (2) T3 form - every counted mission with a
+     * non-zero value.
+     */
+    static void sendCounters(GameSession s) {
+        PlayerCharacter pc = s.player();
+        if (pc == null) {
+            return;
+        }
+        AchievementData data = s.data().achievements();
+        int watched = 0;
+        for (long head : data.chainHeads(CLIENT_KINDS)) {
+            long a = head;
+            for (int guard = 0; guard < 64 && pc.achievementRewarded(a); guard++) {
+                List<Long> nx = data.next(a);
+                if (nx.isEmpty()) {
+                    a = -1;
+                    break;
+                }
+                a = nx.get(0);
+            }
+            if (a > 0) {
+                s.quiet("PdAchvUpdateMission", update(a, 0, 0));
+                watched++;
+            }
+        }
+        java.util.Set<Integer> kinds = new java.util.TreeSet<>();
+        pc.achievementCounters().keySet().forEach(k -> kinds.add(Integer.parseInt(k.substring(0, k.indexOf(':')))));
+        int sent = 0;
+        for (int kind : kinds) {
+            for (AchievementData.MissionDef m : s.data().achievements().missionsOfKind(kind)) {
+                Long v = missionValue(pc, m, -1);
+                if (v != null && v > 0) {
+                    s.quiet("PdAchvUpdateMission", update(m.achv(), m.index(), v));
+                    sent++;
+                }
+            }
+        }
+        s.log("PqAchvInit: " + watched + " client-judged achievements (value 0, T1 form) + " + sent + " counted missions (T3 form) after PrAchvInit");
     }
 
     void complete(GameSession s, byte[] body) {

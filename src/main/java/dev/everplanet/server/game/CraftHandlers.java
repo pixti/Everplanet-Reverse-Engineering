@@ -213,6 +213,7 @@ public final class CraftHandlers {
         e.inv().put(slot, e.item(), 1, rec);
         ents.add(InventoryEntry.update(slot, rec));
         s.send("PrGemAttach", gemAnswer("PrGemAttach", 0, ents), "gen(gem " + gem + " attached to slot " + slot + ", T3 form)");
+        AchievementHandlers.count(s, AchievementHandlers.SOCKET_GEM, 0, 1, false);
         s.save("gem attach");
     }
 
@@ -273,6 +274,7 @@ public final class CraftHandlers {
         List<byte[]> ents = new ArrayList<>(inv.remove(slot, 1).entries());
         ents.addAll(inv.add(CraftData.STAR_DUST, (int) dust).entries());
         s.send("PrDecomposeItem", decomposeAnswer(ents), "gen(decompose " + item + " slot " + slot + ": star dust +" + dust + (luck ? " (luck x2, GUESS)" : "") + ", T3 form)");
+        AchievementHandlers.count(s, AchievementHandlers.DECOMPOSE, 0, 1, false);
         s.save("decompose");
     }
 

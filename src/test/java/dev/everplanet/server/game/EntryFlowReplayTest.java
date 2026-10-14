@@ -185,7 +185,15 @@ class EntryFlowReplayTest {
                 }
                 case "PuChaEnterServer" -> assertEquals(62, single(got, "PdChaMoveZone").length);
                 case "PuChaMoveZoneAck" -> assertEntryBatch(got, true);
-                case "PqAchvInit" -> expect(got, fx.s2c(GAME, "PrAchvInit", 0));
+                case "PqAchvInit" -> {
+                    // T1-1: PrAchvInit, then 98 PdAchvUpdateMission [head][0][0]; Java sends all 102 client-judged heads
+                    assertArrayEquals(fx.s2c(GAME, "PrAchvInit", 0), got.get(0));
+                    assertEquals(102, got.size() - 1);
+                    for (byte[] u : got.subList(1, got.size())) {
+                        assertEquals("ff4b8318", java.util.HexFormat.of().formatHex(u, 0, 4));
+                        assertEquals(0, new PacketReader(u, 8).u32() | new PacketReader(u, 12).u32());
+                    }
+                }
                 case "PqEsaleQueryMySales" -> expect(got, fx.s2c(GAME, "PrEsaleQueryMySales", 0));
                 // PqEsaleSearch, PuNpcMapPosNotify: no answer (T1-1 / Python reference)
                 default -> assertEquals(0, got.size(), req.className() + " must not be answered");

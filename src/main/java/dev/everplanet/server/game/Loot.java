@@ -44,6 +44,7 @@ public final class Loot {
     }
 
     public void onKill(LiveMonster m) {
+        AchievementHandlers.count(s, AchievementHandlers.HUNT, m.monsterId, 1, false);
         PlayerCharacter c = pc();
         long pid = s.playerId();
         int lvl = m.level <= 0 ? 1 : m.level;

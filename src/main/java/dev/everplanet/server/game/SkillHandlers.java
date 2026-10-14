@@ -560,6 +560,7 @@ public final class SkillHandlers {
         }
         s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(consumable " + item + " skill " + sk + " seq " + seq + ")");
         s.send("PdStatArchive", StatArchive.inventory(pid, pc.inventory().remove(slot, 1).entries()), "gen(item " + item + " slot " + slot + " -1)");
+        AchievementHandlers.itemConsumed(s, item);
         s.mark("ITEM_USE");
         BuffData.Tick bt = buff == null ? null : s.data().buffs().tick(buff);
         if (bt != null && bt.perTick() > 0) {
@@ -626,6 +627,7 @@ public final class SkillHandlers {
             long ticks = (am.mpOverTime() - am.mpPerTick() + am.mpPerTick() - 1) / am.mpPerTick();
             s.vitals().startTicks("mp", (int) am.mpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null);
         }
+        AchievementHandlers.itemConsumed(s, item);
         s.mark("ITEM_USE");
     }
 
