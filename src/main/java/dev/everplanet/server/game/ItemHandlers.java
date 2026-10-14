@@ -134,6 +134,13 @@ public final class ItemHandlers {
                 if (m > 0) {
                     ents.add(inv.moneyDelta(m));
                 }
+            } else if ("PiPlanetCommand".equals(name) && v.size() > b && v.get(b).isTextual()) {
+                String why = s.planets().itemCommand(v.get(b).asText(), v.size() > b + 1 ? Json.asLong(v.get(b + 1)) : 0);
+                if (why != null) {
+                    s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                            "gen(item use slot " + slot + " item " + item + " refused: " + why + ", T3 form)");
+                    return;
+                }
             } else if (ITEM_WORLD_ACTIONS.contains(name)) {
                 world.add(a);
             } else if (ItemScripts.AFTER.contains(name)) {

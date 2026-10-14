@@ -65,6 +65,11 @@ final class ItemScripts {
                         }
                     }
                 }
+                case "PiPlanetCheck" -> {
+                    if (v.size() > b && Json.asLong(v.get(b)) == 2 && !s.inPlanet()) {
+                        return "PiPlanetCheck: not on the own planet";
+                    }
+                }
                 case "PiZoneFilter" -> {
                     if (v.size() > b + 1 && s.curMap() != null && s.curMap() != Json.asLong(v.get(b + 1))) {
                         return "PiZoneFilter map " + v.get(b + 1);

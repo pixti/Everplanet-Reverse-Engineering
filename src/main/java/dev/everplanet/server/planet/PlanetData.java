@@ -142,6 +142,19 @@ public final class PlanetData {
         return planetOp(0x0800).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
     }
 
+    /** the field soil of a new planet (T3 entry block: e8 03). */
+    public static final int FIELD_SOIL = 1000;
+
+    /**
+     * op 0x8000: the field [u8 3][u8 3][u16 0][u8 5][u8 0x1b][u8 2][u32 crop][u32 wire time][u32 watered wire time]
+     * [u32 0][u32 0][u16 soil][u16 0][u16 0] (T3 3/3: planted, watered, harvested; the leading bytes as T3 sent them -
+     * field number 3 of a level 1 planet LIKELY, the others UNKNOWN).
+     */
+    public static byte[] fieldOp(long crop, long time, long watered, int soil) {
+        return planetOp(0x8000).u8(3).u8(3).u16(0).u8(5).u8(0x1b).u8(2).u32(crop).u32(time).u32(watered).u32(0).u32(0)
+                .u16(soil).u16(0).u16(0).toBytes();
+    }
+
     /** the captured spring appear with this server's clock. */
     public static byte[] springAppear(long clock) {
         byte[] b = T1_SPRING_APPEAR.clone();

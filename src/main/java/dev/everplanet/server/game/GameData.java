@@ -48,6 +48,7 @@ public final class GameData {
     private final AchievementData achievements;
     private final CashShopData cashShop;
     private final RoomData rooms;
+    private final dev.everplanet.server.planet.CropData crops;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -74,6 +75,7 @@ public final class GameData {
         this.achievements = new AchievementData(root);
         this.cashShop = new CashShopData(root);
         this.rooms = new RoomData(root);
+        this.crops = new dev.everplanet.server.planet.CropData(root);
     }
 
     public AchievementData achievements() {
@@ -86,6 +88,10 @@ public final class GameData {
 
     public RoomData rooms() {
         return rooms;
+    }
+
+    public dev.everplanet.server.planet.CropData crops() {
+        return crops;
     }
 
     public AttendanceData attendance() {

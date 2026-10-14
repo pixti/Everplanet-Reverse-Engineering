@@ -291,6 +291,17 @@ class RulesGoldenTest {
                 java.util.HexFormat.of().formatHex(dev.everplanet.server.protocol.GameMessages.moveStop(0x7010200cL, 0x123, 0xfc)));
     }
 
+    /** CropTable: the T3 rose (seed 304009005, soil 250, 3 x 10 min, Superb 3..6 x 3 items). */
+    @Test
+    void crops() {
+        var c = services.data().crops().bySeed(304009005);
+        assertEquals(10015014, c.id());
+        assertEquals(250, c.soil());
+        assertEquals(30 * 60_000, c.growMs());
+        assertEquals(3, c.superb().size());
+        assertEquals(new dev.everplanet.server.planet.CropData.Result(304009003, 3, 6, 1.0), c.superb().get(1));
+    }
+
     /** MonsterTable b5 -> fixed rank (T1 2/2 and T3 10/10 captured appears) with the GameConstDb HP rates 9 / 12. */
     @Test
     void fieldBossRanks() {
