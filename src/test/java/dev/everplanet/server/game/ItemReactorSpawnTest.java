@@ -51,6 +51,15 @@ class ItemReactorSpawnTest {
     }
 
     @Test
+    void scriptArgumentBase() throws IOException {
+        ObjectMapper m = new ObjectMapper();
+        assertEquals(3, Reactors.argBase(m.readTree("[\"\", 0, 0, 2, 1019008, 0]")));
+        assertEquals(4, Reactors.argBase(m.readTree("[\"\", 0, 1, 118, 1, 1117313, 1]")));
+        assertEquals(5, Reactors.argBase(m.readTree("[\"\", 1, 393, \"*\", 0, 15000019, 120000]")));
+        assertEquals(7, Reactors.argBase(m.readTree("[\"\", 2, 418, \"*\", 419, \"*\", 0, 5060230, \"cold\"]")));
+    }
+
+    @Test
     void questItemSpawnsItsReactor() throws IOException {
         ReferenceData.require("extracted/official/Map/Evergreen/T2.bml.xml");
         ServerConfig.Builder b = TestServers.config(saves);
@@ -87,6 +96,20 @@ class ItemReactorSpawnTest {
             float x = r.f32();
             float y = r.f32();
             assertTrue(Math.abs(x * 4 - 359) < 2 && Math.abs(y * 4 - 404) < 2, "region circle nearest the player: " + x * 4 + "," + y * 4);
+
+            // 231021800 needs region 6020003 (PiRegionCheck .., 1): not on this map -> refused, T3 form, the item stays
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": 231021800, \"count\": 1}}");
+            byte[] arch2 = game.barrier().get(0);
+            int slot2 = -1;
+            for (int i = 0; i + 7 < arch2.length; i++) {
+                if (arch2[i] == 3 && arch2[i + 3] == 1 && new PacketReader(arch2, i + 4).u32() == 231021800L) {
+                    slot2 = new PacketReader(arch2, i + 1).u16();
+                }
+            }
+            List<byte[]> refused = game.exchange(PacketWriter.message("PqInvenUse").u32(slot2).toBytes());
+            assertEquals(java.util.HexFormat.of().formatHex(PacketWriter.message("PrInvenUse").u8(0).u32(slot2).u8(1).zeros(16).toBytes()),
+                    java.util.HexFormat.of().formatHex(refused.get(0)));
+            assertEquals(1, refused.size(), "nothing else happens");
         }
     }
 }

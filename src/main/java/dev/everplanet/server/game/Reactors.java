@@ -653,8 +653,8 @@ public final class Reactors {
             case "PiWarpZone", "PiWarpPos" -> warp(n, v);
             case "PiReactorSpawn" -> spawnReactor(r, v);
             case "PiBuffAttach" -> {
-                if (v.size() > 4) {
-                    long buff = Json.asLong(v.get(4));
+                if (v.size() > argBase(v) + 1) {
+                    long buff = Json.asLong(v.get(argBase(v) + 1));
                     var bt = s.data().buffs().tick(buff);
                     if (bt != null && bt.perTick() > 0) {
                         s.vitals().startTicks(bt.stat(), bt.perTick(), bt.durationMs() / bt.tickMs(), bt.tickMs() / 1000.0, "buff " + buff, null);
@@ -669,10 +669,15 @@ public final class Reactors {
         }
     }
 
-    /** first argument of a Pi action: after [text][n][(code, text) x n][0]. */
+    /**
+     * first argument of a Pi action: [text][n][(code, text) x n][m][code x m] then the arguments (ItemTable b32: PiBuffAttach
+     * ["", 0, 1, 118, 1, 1117313, 1] = n 0, m 1; PiReactorCall ["", 2, 418, "*", 419, "*", 0, 5060230, ..] = n 2, m 0).
+     */
     static int argBase(JsonNode v) {
         int n = v.size() > 1 && Json.isInt(v.get(1)) ? (int) Json.asLong(v.get(1)) : 0;
-        return 3 + 2 * n;
+        int p = 2 + 2 * n;
+        int m = v.size() > p && Json.isInt(v.get(p)) ? (int) Json.asLong(v.get(p)) : 0;
+        return p + 1 + m;
     }
 
     /**

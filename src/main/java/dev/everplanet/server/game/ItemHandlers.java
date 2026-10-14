@@ -95,16 +95,26 @@ public final class ItemHandlers {
             return;
         }
         ItemData.UseData use = s.data().items().use(item);
+        List<JsonNode> acts = use == null ? List.of() : use.actions();
+        String refusal = ItemScripts.check(s, acts);
+        if (refusal != null) {
+            // T3 form of a refused use: [u8 0][slot][u8 1][empty archive], the item stays (T3 3/3)
+            s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                    "gen(item use slot " + slot + " item " + item + " refused: " + refusal + ", T3 form)");
+            return;
+        }
         List<byte[]> ents = new ArrayList<>();
         List<long[]> missions = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         List<JsonNode> world = new ArrayList<>();
-        for (JsonNode a : use == null ? List.<JsonNode>of() : use.actions()) {
+        List<JsonNode> after = new ArrayList<>();
+        for (JsonNode a : acts) {
             String name = Json.action(a);
             JsonNode v = Json.values(a);
-            if ("PiQuestAchieve".equals(name) && v.size() > 5) {
-                long q = Json.asLong(v.get(4));
-                long idx = Json.asLong(v.get(5));
+            int b = Reactors.argBase(v);
+            if ("PiQuestAchieve".equals(name) && v.size() > b + 2) {
+                long q = Json.asLong(v.get(b + 1));
+                long idx = Json.asLong(v.get(b + 2));
                 if (pc(s).quests().isActive(q)) {
                     missions.add(new long[] {q, idx});
                 } else {
@@ -114,12 +124,21 @@ public final class ItemHandlers {
                 for (long[] g : RandomItems.gives(v, s.rng())) {
                     ents.addAll(inv.add(g[0], (int) g[1]).entries());
                 }
-            } else if ("PiItemGive".equals(name) && v.size() > 4 && Json.truthy(v.get(3))) {
-                long n = Json.intOr(v.get(4), 0);
-                ents.addAll(inv.add(Json.asLong(v.get(3)), (int) (n == 0 ? 1 : n)).entries());
+            } else if ("PiItemGive".equals(name) && v.size() > b + 1 && Json.truthy(v.get(b))) {
+                long n = Json.intOr(v.get(b + 1), 0);
+                ents.addAll(inv.add(Json.asLong(v.get(b)), (int) (n == 0 ? 1 : n)).entries());
+            } else if ("PiItemTake".equals(name) && v.size() > b + 1) {
+                ents.addAll(inv.removeItem(Json.asLong(v.get(b)), (int) Math.max(1, Json.asLong(v.get(b + 1)))));
+            } else if ("PiRandomMoneyGive".equals(name)) {
+                long m = ItemScripts.randomMoney(v, s.rng());
+                if (m > 0) {
+                    ents.add(inv.moneyDelta(m));
+                }
             } else if (ITEM_WORLD_ACTIONS.contains(name)) {
                 world.add(a);
-            } else if (!"PiRegionCheck".equals(name) && !"PiQuestFilter".equals(name)) {
+            } else if (ItemScripts.AFTER.contains(name)) {
+                after.add(a);
+            } else if (!ItemScripts.CHECKS.contains(name)) {
                 skipped.add(name);
             }
         }
@@ -130,6 +149,9 @@ public final class ItemHandlers {
         // PrInvenUse, then the called reactor's change + its monster, then PdReactorSpawn)
         for (JsonNode a : world) {
             s.reactors().action(null, a);
+        }
+        for (JsonNode a : after) {
+            ItemScripts.apply(s, a);
         }
         AchievementHandlers.itemConsumed(s, item);
         for (long[] m : missions) {
