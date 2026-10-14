@@ -118,11 +118,28 @@ public final class PlanetData {
 
     /** the PdChaMoveZone into an owner's planet. */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2) {
-        byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(SETTINGS).toBytes();
+        return enterMoveZone(owner, ownerName, planetName, player, field2, 0);
+    }
+
+    /** ... with the planet flag (PqPlanetChangeFlag; settings byte 2: T1 0, T3 03 / 20 after its flag changes). */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag) {
+        byte[] settings = SETTINGS.clone();
+        settings[2] = (byte) flag;
+        byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(settings).toBytes();
         return PacketWriter.message("PdChaMoveZone").u32(3).u32(owner).zeros(8).u32(0).u32(field2).u32(player).u32(0)
                 .f32((float) ENTER_POS[0]).f32((float) ENTER_POS[1]).f32((float) ENTER_POS[2])
                 .bytes(Arrays.copyOfRange(T1_ENTER, 48, BLOCK_AT - 4)).u32(block.length).bytes(block)
                 .bytes(Arrays.copyOfRange(T1_ENTER, BLOCK_AT + BLOCK_LEN, T1_ENTER.length)).toBytes();
+    }
+
+    /** PdPlanetOp [u32 1][u32 1][u32 op] + payload (T3: op 16 flag [u8], 0x0800 furniture, 0x8000 field, 0x400 [u8 0]). */
+    public static PacketWriter planetOp(long op) {
+        return PacketWriter.message("PdPlanetOp").u32(1).u32(1).u32(op);
+    }
+
+    /** op 0x0800: furniture [u16 index][u32 item][16 B 0][u16 x][u16 y][u16 0][u16 dir] (T3 2/2). */
+    public static byte[] furnitureOp(int index, long item, int x, int y, int dir) {
+        return planetOp(0x0800).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
     }
 
     /** the captured spring appear with this server's clock. */

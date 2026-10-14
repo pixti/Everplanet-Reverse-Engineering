@@ -4,6 +4,7 @@ import dev.everplanet.server.character.CashWallet;
 import dev.everplanet.server.character.Consignments;
 import dev.everplanet.server.game.CashShopHandlersAccess;
 import dev.everplanet.server.item.InventoryEntry;
+import dev.everplanet.server.planet.PlanetData;
 import org.junit.jupiter.api.Test;
 
 import java.util.HexFormat;
@@ -108,6 +109,20 @@ class T3FormsTest {
                 hex(CashShopHandlersAccess.esaleMySales("사냥꾼", List.of(s2, s3))));
         assertEquals("2ae5be7ffb010000020000000000000100000000000000000000000000000000", hex(CashShopHandlersAccess.esaleRefused(0x0100000000000002L)));
         assertEquals(6, CashShopHandlersAccess.esaleCancelFee(1170));
+    }
+
+    /** my planet commands of the T3 2nd capture (flag 471.8 .., furniture 2292.5 / 2298.9). */
+    @Test
+    void planetCommands() {
+        assertEquals("2d37cf5b01000000010000001000000003", hex(PlanetData.planetOp(16).u8(3).toBytes()));
+        assertEquals("2d37cf5b01000000010000000008000001009a787d010000000000000000000000000000000062003f0000000b01",
+                hex(PlanetData.furnitureOp(1, 25000090, 0x62, 0x3f, 0x010b)));
+        assertEquals("2d37cf5b010000000100000000080000020044787d010000000000000000000000000000000069004a0000000100",
+                hex(PlanetData.furnitureOp(2, 25000004, 0x69, 0x4a, 0x0001)));
+        assertEquals("1d43413700000000000000000000000000000000040000000100000005ed0301",
+                hex(StatArchive.inventoryBlock(PacketWriter.message("PrPlanetFurniAdd").u32(0), List.of(InventoryEntry.remove(1005, 1)), null).toBytes()));
+        assertEquals("0dbdba7e1b01000000000000040000004cd1a4c2b8d23100", hex(PacketWriter.message("PrPlanetMemberAdd").u32(283).u32(0).wstr("테스트1").toBytes()));
+        assertEquals("e4660a6a3101000000000000000000000000000000000000", hex(PacketWriter.message("PrPlanetAreaCommand").u32(305).zeros(16).toBytes()));
     }
 
     /** pets and decoys (T3 2030125 황제 독수리, 2040004 허수아비): appear, follow, server-run hits. */
