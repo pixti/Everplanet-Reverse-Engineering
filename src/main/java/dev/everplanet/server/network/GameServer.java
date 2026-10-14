@@ -6,6 +6,7 @@ import dev.everplanet.server.config.ServerConfig;
 import dev.everplanet.server.game.AchievementHandlers;
 import dev.everplanet.server.game.ActiveCharacter;
 import dev.everplanet.server.game.CashShopHandlers;
+import dev.everplanet.server.game.SocialHandlers;
 import dev.everplanet.server.game.CraftHandlers;
 import dev.everplanet.server.game.EntryHandlers;
 import dev.everplanet.server.game.GameServices;
@@ -97,9 +98,10 @@ public final class GameServer implements AutoCloseable {
             new SkillHandlers().register(dispatcher);
             new ProfessionHandlers().register(dispatcher);
             new CraftHandlers().register(dispatcher);
-            new MailHandlers().register(dispatcher);
+            new MailHandlers(ctx).register(dispatcher);
             new AchievementHandlers().register(dispatcher);
             new CashShopHandlers(ctx).register(dispatcher);
+            new SocialHandlers().register(dispatcher);
             dispatcher.freeze();
             MessageNames names = Files.isRegularFile(config.protoCatalog())
                     ? MessageNames.load(config.protoCatalog(), dispatcher.handledNames())

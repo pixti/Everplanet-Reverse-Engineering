@@ -1,7 +1,6 @@
 package dev.everplanet.server.game;
 
 import dev.everplanet.server.cashshop.CashShopData;
-import dev.everplanet.server.character.Account;
 import dev.everplanet.server.character.CashWallet;
 import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.PlayerCharacter;
@@ -293,20 +292,7 @@ public final class CashShopHandlers {
 
     /** another character of this account by name (the only possible gift receivers on a single-player server). */
     private CharacterSave receiver(GameSession s, String name) {
-        Account acc = ctx.character().account();
-        if (acc == null) {
-            return null;
-        }
-        for (Account.Entry e : acc.characters()) {
-            if (e.charId == s.player().charId()) {
-                continue;
-            }
-            CharacterSave cs = ctx.character().store().read(e.charId);
-            if (cs != null && name.equals(cs.name)) {
-                return cs;
-            }
-        }
-        return null;
+        return ctx.character().otherByName(s.player().charId(), name);
     }
 
     void giftTarget(GameSession s, byte[] body) {

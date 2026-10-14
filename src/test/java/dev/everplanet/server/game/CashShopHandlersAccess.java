@@ -7,7 +7,7 @@ import dev.everplanet.server.item.InventoryEntry;
 
 import java.util.List;
 
-/** test access to the package-private cash shop answer builders (T3FormsTest). */
+/** test access to the package-private cash shop / social answer builders (T3FormsTest). */
 public final class CashShopHandlersAccess {
 
     private CashShopHandlersAccess() {
@@ -47,6 +47,18 @@ public final class CashShopHandlersAccess {
 
     public static byte[] echo(String cls, byte[] body, int result) {
         return CashShopHandlers.echo(cls, body, result).toBytes();
+    }
+
+    public static byte[] guildSearch(long page) {
+        return SocialHandlers.guildSearch(page);
+    }
+
+    public static byte[] dungeonRanking(byte[] request) {
+        return SocialHandlers.dungeonRanking(request);
+    }
+
+    public static byte[] cardDeckSlot(int slot) {
+        return SocialHandlers.cardDeckSlot(slot);
     }
 
     public static byte[] epPurchase(byte[] body, byte[] entry, long ep) {

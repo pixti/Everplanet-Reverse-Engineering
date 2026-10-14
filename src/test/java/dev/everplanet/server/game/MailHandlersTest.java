@@ -43,6 +43,21 @@ class MailHandlersTest {
         assertEquals(0x43c0b4daL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 5, 9, 38, 8)));
     }
 
+    /** PrPostSend of the T3 2nd capture: money split into 2,000,000 entries, then the sent slots. */
+    @Test
+    void postSendAnswersMatchT3() {
+        List<byte[]> e1 = new java.util.ArrayList<>(MailHandlers.moneyEntries(-35_925_310));
+        e1.add(InventoryEntry.remove(411, 1));
+        e1.add(InventoryEntry.remove(412, 1));
+        assertEquals("cae8a24300000000000000000000000000000000040000001400000001bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bf23f4"
+                        + "01bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bf23f401bd05eb059b0101059c0101",
+                hex(dev.everplanet.server.protocol.StatArchive.inventoryBlock(PacketWriter.message("PrPostSend").u32(0), e1, null).toBytes()));
+        List<byte[]> e2 = new java.util.ArrayList<>(MailHandlers.moneyEntries(-(454_543 + MailHandlers.fee(454_543))));
+        e2.add(InventoryEntry.remove(1203, 1));
+        assertEquals("cae8a24300000000000000000000000000000000040000000200000001b00a3805b30401",
+                hex(dev.everplanet.server.protocol.StatArchive.inventoryBlock(PacketWriter.message("PrPostSend").u32(0), e2, null).toBytes()));
+    }
+
     @Test
     void answersMatchT3() {
         Mailbox.Post p1 = new Mailbox.Post(1, SENDER, TITLE, BODY, 0x52a5b4ddL, 0x52a5b4fbL, false, 203069296L, 1);

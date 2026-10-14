@@ -1,13 +1,16 @@
 package dev.everplanet.server.game;
 
+import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.Mailbox;
 import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.item.InventoryEntry;
 import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.session.ServerContext;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -25,10 +28,24 @@ import java.util.List;
  * PdPostUnreadList [n] ([u8 id][wstr sender][wstr title][u32 sent]) x n
  * PqAttendanceReward [u8 kind][3 B] -> PrAttendanceReward [u32 0][15 B 0][u8 0]   (T3 4/4), the reward comes by post
  * </pre>
- * Kind 3 of a post box element (T3 1 post, no payload) is not generated. Sending posts (PqPostSend) is not answered:
- * there is no receiver on a single-player server.
+ * Kind 3 of a post box element (T3 1 post, no payload) is not generated.
+ * <pre>
+ * PqPostSend [wstr to][wstr title][wstr body][u32 money][n][u32 slot x n] -> PrPostSend [u32 0][inventory block:
+ *        money -(money + fee) in entries of at most 2,000,000 (T3 2/2), kind 5 [slot][count] per sent slot]
+ * </pre>
+ * Receivers = the account's other characters (single-player server): each item becomes one post, the money goes
+ * straight to the receiver's marble with a post naming it. Fee = 1% rounded up (T3 454,543 -> 4,546; the other T3
+ * sample charged 4% - rule UNKNOWN). Unknown receiver / short money: [u32 1] (GUESS, T3 had no failure).
  */
 public final class MailHandlers {
+
+    static final long MONEY_ENTRY_MAX = 2_000_000;
+
+    private final ServerContext ctx;
+
+    public MailHandlers(ServerContext ctx) {
+        this.ctx = ctx;
+    }
 
     static final String ATTENDANCE_SENDER = "출석 체크";
     static final String ATTENDANCE_TITLE = "출석 보상";
@@ -39,7 +56,8 @@ public final class MailHandlers {
         d.register("PqAttendanceReward", (c, b) -> attendance(c.game(), LocalDateTime.now()))
                 .register("PqPostRead", (c, b) -> read(c.game(), b))
                 .register("PqPostGetAllAttachments", (c, b) -> takeAttachment(c.game(), b))
-                .register("PqPostDiscardAll", (c, b) -> discardAll(c.game()));
+                .register("PqPostDiscardAll", (c, b) -> discardAll(c.game()))
+                .register("PqPostSend", (c, b) -> send(c.game(), b, LocalDateTime.now()));
     }
 
     private static PacketWriter header(PacketWriter w, Mailbox.Post p) {
@@ -153,6 +171,68 @@ public final class MailHandlers {
         Mailbox.Post taken = pc.mailbox().takeAttachment(id, added.added());
         s.send("PrPostChanged", changedAnswer(taken, added.entries()), "gen(post " + id + " attachment " + p.item() + " x" + added.added() + ", T3 form)");
         s.save("post attachment");
+    }
+
+    /** money entries of at most 2,000,000 each (T3 split 35,925,310 into 17 x 2,000,000 + 1,925,310). */
+    static List<byte[]> moneyEntries(long delta) {
+        List<byte[]> out = new ArrayList<>();
+        long left = delta;
+        while (left != 0) {
+            long part = Math.max(-MONEY_ENTRY_MAX, Math.min(MONEY_ENTRY_MAX, left));
+            out.add(InventoryEntry.money(part));
+            left -= part;
+        }
+        return out;
+    }
+
+    static long fee(long money) {
+        return (money + 99) / 100;
+    }
+
+    void send(GameSession s, byte[] body, LocalDateTime now) {
+        PacketReader r = new PacketReader(body, 4);
+        String to = r.wstr();
+        String title = r.wstr();
+        String text = r.wstr();
+        long money = r.u32();
+        int n = (int) r.u32();
+        List<Integer> slots = new ArrayList<>();
+        for (int i = 0; i < n && r.remaining() >= 4; i++) {
+            slots.add((int) r.u32());
+        }
+        PlayerCharacter pc = s.player();
+        CharacterSave target = ctx.character().otherByName(pc.charId(), to);
+        long cost = money + (money > 0 ? fee(money) : 0);
+        String refusal = target == null ? "'" + to + "' is not another character of this account"
+                : cost > pc.inventory().money() ? "money " + pc.inventory().money() + " < " + cost
+                : slots.stream().anyMatch(sl -> pc.inventory().itemAt(sl) == null) ? "empty slot in " + slots : null;
+        if (refusal != null) {
+            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(1).toBytes(), "gen(post send refused: " + refusal + ", result 1 GUESS)");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>();
+        if (cost > 0) {
+            pc.inventory().moneyDelta(-cost);
+            ents.addAll(moneyEntries(-cost));
+        }
+        String sender = pc.name();
+        for (int sl : slots) {
+            long item = pc.inventory().itemAt(sl);
+            int cnt = pc.inventory().countAt(sl);
+            ents.addAll(pc.inventory().remove(sl, cnt).entries());
+            Mailbox.deliver(target, sender, title, text, item, cnt, now);
+        }
+        if (money > 0) {
+            target.money += money;
+            Mailbox.deliver(target, sender, title, text + " (" + money + " 마블)", 0, 0, now);
+        } else if (slots.isEmpty()) {
+            Mailbox.deliver(target, sender, title, text, 0, 0, now);
+        }
+        ctx.character().store().save(target, "post from " + sender);
+        s.send("PrPostSend", StatArchive.inventoryBlock(PacketWriter.message("PrPostSend").u32(0), ents, null).toBytes(),
+                "gen(post to " + target.charId + " '" + to + "': money " + money + " fee " + (cost - money) + ", slots " + slots + ", T3 form)");
+        AchievementHandlers.count(s, 39, 0, 1, false);
+        s.save("post send");
     }
 
     void discardAll(GameSession s) {

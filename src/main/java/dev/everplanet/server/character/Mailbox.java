@@ -96,6 +96,15 @@ public final class Mailbox {
         return (int) attended.stream().filter(d -> d.startsWith(prefix)).count();
     }
 
+    /** a post into another character's save (sending to the account's other characters). False when its box is full. */
+    public static boolean deliver(CharacterSave s, String sender, String title, String body, long item, int count, LocalDateTime now) {
+        Mailbox m = new Mailbox();
+        m.load(s.posts, s.attendance);
+        Post p = m.add(sender, title, body, item, count, now);
+        s.posts = m.savedPosts();
+        return p != null;
+    }
+
     synchronized void load(List<CharacterSave.SavedPost> saved, List<String> days) {
         posts.clear();
         attended.clear();

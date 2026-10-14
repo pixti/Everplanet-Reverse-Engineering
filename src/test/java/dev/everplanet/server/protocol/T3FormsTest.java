@@ -82,6 +82,15 @@ class T3FormsTest {
                         InventoryEntry.setRecord(1204, CashShopHandlersAccess.record(false, 252010001, 1L << 48 | 0xd7, true)), 500)));
     }
 
+    /** guild search (T3 empty list), dungeon ranking (T3 empty), card book deck slot (T1). */
+    @Test
+    void socialAnswers() {
+        assertEquals("b95fe32101000000000000000000000000", hex(CashShopHandlersAccess.guildSearch(1)));
+        assertEquals("5b2cc07e000029fdc02b05060000000000000000000000000001000000",
+                hex(CashShopHandlersAccess.dungeonRanking(HexFormat.of().parseHex("5a93f439000029fdc02b050600000000"))));
+        assertEquals("e2a4461d000000000000000000000000000000000800000001000000050101", hex(CashShopHandlersAccess.cardDeckSlot(1)));
+    }
+
     /** pets and decoys (T3 2030125 황제 독수리, 2040004 허수아비): appear, follow, server-run hits. */
     @Test
     void minionAndDecoy() {

@@ -59,6 +59,23 @@ public final class ActiveCharacter {
         return store;
     }
 
+    /** the save of another character of this account by name (gift / post receivers), or null. */
+    public CharacterSave otherByName(long exceptId, String name) {
+        if (account == null || name == null || name.isEmpty()) {
+            return null;
+        }
+        for (Account.Entry e : account.characters()) {
+            if (e.charId == exceptId) {
+                continue;
+            }
+            CharacterSave cs = store.read(e.charId);
+            if (cs != null && name.equals(cs.name)) {
+                return cs;
+            }
+        }
+        return null;
+    }
+
     /** saves the current character, then loads another roster character. */
     public synchronized void switchTo(long charId) {
         save("character switch");
