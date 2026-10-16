@@ -398,7 +398,7 @@ public final class MonsterAi {
         int dmg = h.damage();
         s.vitals().damage(dmg, String.format("monster 0x%08X %d L%d skill %d dmg %d (%s), server dist %.1f", m.inst, m.monsterId, m.level, sk.skill(),
                         dmg, outcome, dist),
-                hp -> StatArchive.hitTaken(pid, hp, sk.hitMs(), -dmg, h.kind(), m.inst, sk.skill(), null, dmg, lvl, -1));
+                hp -> StatArchive.hitTaken(pid, hp, sk.hitMs(), -dmg, h.kind(), m.inst, sk.skill(), null, dmg, lvl, -1, sk.knockback()));
         // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
         // sent again after the record's hit time (localhost addition)
         s.after(sk.hitMs() / 1000.0 + HP_SYNC_S, () -> s.vitals().hpSync("after monster hit"));

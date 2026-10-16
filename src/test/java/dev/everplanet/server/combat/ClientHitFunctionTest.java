@@ -4,11 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.ReferenceData;
 import dev.everplanet.server.collision.ChiFormats;
 import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.skill.SkillData;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,5 +67,25 @@ class ClientHitFunctionTest {
             }
         }
         assertEquals(600, n);
+    }
+
+    /**
+     * knockback hits: the SkillTable SrForceMove distance and hit ms rebuild the T1 records byte for byte
+     * (T1-20261004-013539 t 7346954 / 8778805, player 2303).
+     */
+    @Test
+    void knockbackRecordsMatchT1() {
+        SkillData skills = new SkillData(new DataRoot(ReferenceData.root()));
+        SkillData.MonsterSkill whirl = skills.monsterSkill(2061085);
+        SkillData.MonsterSkill stomp = skills.monsterSkill(2061112);
+        assertEquals(3.0, whirl.knockback());
+        assertEquals(2.0, stomp.knockback());
+        assertEquals(0.0, skills.monsterSkill(2061022).knockback());
+        assertEquals("5a72f02802000000000000000000020060000000ff0800005c104001000067020000013a0001221b00ffff10501070001d731f0001ffff0000404000000000",
+                HexFormat.of().formatHex(StatArchive.hitTaken(2303, 540, whirl.hitMs(), -27, 0x22, 0x70105010L, 2061085, null, 27, 1, -1,
+                        whirl.knockback())));
+        assertEquals("5a72f02802000000000000000000020060000000ff0800005f0f0000000067020000012e0001220f00ffff1e0010700038731f0001ffff0000004000000000",
+                HexFormat.of().formatHex(StatArchive.hitTaken(2303, 511, stomp.hitMs(), -15, 0x22, 0x7010001eL, 2061112, null, 15, 1, -1,
+                        stomp.knockback())));
     }
 }

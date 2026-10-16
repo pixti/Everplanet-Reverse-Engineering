@@ -39,8 +39,8 @@ public final class SkillData {
     public record DamageCoef(double d, double base, double r) {
     }
 
-    /** a monster skill: hit ms of its record and the SrDamage multiplier (null when absent). */
-    public record MonsterSkill(long skill, long hitMs, Double mult, double minRange, double maxRange) {
+    /** a monster skill: hit ms of its record, the SrDamage multiplier (null when absent), range and knockback in metres. */
+    public record MonsterSkill(long skill, long hitMs, Double mult, double minRange, double maxRange, double knockback) {
     }
 
     public static final int COST_MP = 4;
@@ -496,6 +496,7 @@ public final class SkillData {
             }
         }
         Double mult = null;
+        double knockback = 0;
         for (JsonNode x : v) {
             if ("SrDamage".equals(Json.action(x)) && Json.size(Json.values(x)) > 1) {
                 JsonNode raw = Json.values(x).get(1);
@@ -504,16 +505,35 @@ public final class SkillData {
                     boolean wide = raw.isBigInteger() || bits > 0xffffffffL || bits < 0;
                     mult = Numbers.f32Bits(wide ? bits >>> 32 : bits);
                 }
+                knockback = forceMove(Json.values(x));
             }
         }
         double[] range = targetRange(v);
-        return new MonsterSkill(skill, hitMs, mult, range[0], range[1]);
+        return new MonsterSkill(skill, hitMs, mult, range[0], range[1], knockback);
+    }
+
+    /**
+     * SrForceMove [1, f32 metres] inside an SrDamage (mask byte 1 0x20, "012000"): the knockback distance, 0 when absent
+     * (CONFIRMED: the T1 hit records of 2061085 / 2061112 / 2061304 carry the same 3.0 / 2.0 / 3.0).
+     */
+    private static double forceMove(JsonNode srValues) {
+        for (JsonNode y : srValues) {
+            if ("SrForceMove".equals(Json.action(y))) {
+                JsonNode fv = Json.values(y);
+                if (Json.size(fv) > 1 && isFloatBits(fv.get(1))) {
+                    return Numbers.f32Bits(Json.asLong(fv.get(1)));
+                }
+            }
+        }
+        return 0;
     }
 
     /**
      * the target block of a monster skill entry: [10, n, flags, (f32 min if flags & 1), (f32 max if flags & 2)] in metres
-     * (LIKELY: 2,520 of 2,999 monster skills; flags 2 '2.0' = 1,162 melee hits, flags 3 '3.0..8.0' = 380 bombs / arrows;
-     * flags 4 / 8 = area kinds, not modelled). {0, 0} when absent.
+     * (LIKELY: 2,520 of 2,999 monster skills; flags 2 '2.0' = 1,162 melee hits, flags 3 '3.0..8.0' = 380 bombs / arrows).
+     * flags 4 adds [u32 shape] and 8 [f32 size] after them (all 2,868 blocks parse; shape by names LIKELY 0 single, 1 circle,
+     * 2 line). Not modelled: T1 decides an area hit at the cast like a single one, so only the max range matters here.
+     * {0, 0} when absent.
      */
     private static double[] targetRange(JsonNode v) {
         for (int i = 0; i + 3 < Json.size(v); i++) {

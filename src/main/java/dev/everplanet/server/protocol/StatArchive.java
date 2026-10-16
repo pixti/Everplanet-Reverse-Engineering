@@ -124,7 +124,18 @@ public final class StatArchive {
      */
     public static byte[] hitTaken(long player, int hp, long hitMs, int change, int kind, long attacker, long skill, Integer a,
                                   Integer b, int level, int c) {
-        PacketWriter w = archive(HIT_MASK).u32(player).vint(hp).u32(hitMs).u32(103).u8(1).vint(change).u8(0).u8(1).u8(kind);
+        return hitTaken(player, hp, hitMs, change, kind, attacker, skill, a, b, level, c, 0);
+    }
+
+    /**
+     * the same with a knockback (the skill's SrForceMove distance in metres, 0 = none): u32 103 | 0x200 and a tail
+     * [u8 ff][f32 distance][u32 0] (CONFIRMED T1 5/5: 2061085 / 2061304 3.0, 2061112 2.0; the client moves itself and
+     * reports the slide as PuChaPosNotify state 33 - no server position).
+     */
+    public static byte[] hitTaken(long player, int hp, long hitMs, int change, int kind, long attacker, long skill, Integer a,
+                                  Integer b, int level, int c, double knockback) {
+        boolean push = knockback > 0;
+        PacketWriter w = archive(HIT_MASK).u32(player).vint(hp).u32(hitMs).u32(push ? 103 | 0x200 : 103).u8(1).vint(change).u8(0).u8(1).u8(kind);
         if ((kind & 1) != 0) {
             w.u8(a == null ? 0 : a);
         }
@@ -134,7 +145,11 @@ public final class StatArchive {
         if ((kind & 0x20) != 0) {
             w.u16(c);
         }
-        return w.u32(attacker).u8(0).u32(skill).u8(level).u8(0xff).toBytes();
+        w.u32(attacker).u8(0).u32(skill).u8(level).u8(0xff);
+        if (push) {
+            w.u8(0xff).f32((float) knockback).u32(0);
+        }
+        return w.toBytes();
     }
 
     /** server-judged player area hit on a monster (T1 51 B): [target][vint HP][u32 0][u32 103][u8 2][vint -dmg]... */
