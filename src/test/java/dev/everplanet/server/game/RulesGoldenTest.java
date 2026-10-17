@@ -148,6 +148,17 @@ class RulesGoldenTest {
         assertEquals(List.of(new SkillData.HitBuff(1071219, 1.0)), sd.skillBuffs(2020119, 5));
     }
 
+    /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
+    @Test
+    void jobHeal() {
+        SkillData sd = services.data().skills();
+        SkillData.Heal h = sd.heal(2020122, 1);
+        assertEquals(240, SkillData.healAmounts(h, 1000, 1000).hp());
+        assertEquals(Float.intBitsToFloat(1050253722), sd.healAttrRatio(2020122, 1), 1e-7);
+        assertEquals(0.0, sd.healAttrRatio(2111105, 1));
+        assertEquals(9, services.data().progression().baseAttr(5, 1, "itl"));
+    }
+
     /** RecipeTable decoding: 10152001 힘 증가 보약 I (2 kinds of materials, 5 % great success x2), 10136012 five materials. */
     @Test
     void recipes() {

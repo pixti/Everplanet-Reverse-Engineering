@@ -245,6 +245,16 @@ public final class Progression {
         return out;
     }
 
+    /** a base attribute (AttrTable str / itl / dex / agi / sta) of a job's class at a level, 0 when unknown. */
+    public int baseAttr(int job, int level, String name) {
+        String cls = jobClass(job);
+        Attr a = attrs.get().get(cls == null ? "fighter" : cls);
+        if (a == null || level < 1 || level > a.rows().size()) {
+            return 0;
+        }
+        return a.rows().get(level - 1).getOrDefault(name, 0);
+    }
+
     /**
      * max HP / MP from the base attributes of the job's AttrTable (equipment, buffs, titles NOT counted: the client's
      * own LevelInfo report wins when there is one).

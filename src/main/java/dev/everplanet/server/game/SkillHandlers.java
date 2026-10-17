@@ -653,7 +653,7 @@ public final class SkillHandlers {
     void heal(GameSession s, byte[] body) {
         int slot = body.length >= 20 ? new PacketReader(body, 16).i32() : -1;
         if (slot < 0) {
-            s.log("PuCharUseSkill_Heal without item slot - not answered (skill heal UNKNOWN)");
+            skillHeal(s, body);
             return;
         }
         PlayerCharacter pc = s.player();
@@ -702,6 +702,53 @@ public final class SkillHandlers {
         }
         AchievementHandlers.itemConsumed(s, item);
         s.mark("ITEM_USE");
+    }
+
+    /**
+     * a job heal (PuCharUseSkill_Heal [skill64][tick][slot -1][n][targets][u8], 2020122 평온): never captured. GUESS
+     * (WORK.md 4.54): amount = SrHeal (healAmounts) + base 지능 x the bit 7 ratio (T3 #370: '지능 × 비율', the
+     * equipment's 지능 is not known here), answered like a potion without the slot: cooldown, heal record (T3 form),
+     * PdSkillCast, HP / MP archive, MP cost. Targets other than the player are not healed (no other players).
+     */
+    private void skillHeal(GameSession s, byte[] body) {
+        PlayerCharacter pc = s.player();
+        if (body.length < 12 || pc.isDead()) {
+            s.log("PuCharUseSkill_Heal (skill) while dead / short - not answered");
+            return;
+        }
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        int lvl = (int) Math.max(1, skill64 >>> 32);
+        SkillData.Heal h = s.data().skills().heal(sk, lvl);
+        if (h == null) {
+            acknowledge(s, body, "Heal");
+            return;
+        }
+        long cd = s.data().skills().levelCooldownMs(sk, lvl);
+        if (cd > 0) {
+            s.send("PdStatArchive", StatArchive.cooldown(s.playerId(), sk, cd), "gen(skill " + sk + " cooldown " + cd + " ms)");
+        }
+        var m = s.vitals().statMax();
+        SkillData.HealAmounts am = SkillData.healAmounts(h, m.hp(), m.mp());
+        int itl = s.data().progression().baseAttr(pc.job(), pc.level(), "itl");
+        int bonus = (int) Math.floor(itl * s.data().skills().healAttrRatio(sk, lvl));
+        int hp = (int) am.hp() + (am.hp() > 0 ? bonus : 0);
+        int mp = (int) am.mp();
+        int[] before = {pc.hp(), pc.mp()};
+        int[] now = s.vitals().restore(hp, mp);
+        long pid = s.playerId();
+        int seq = s.nextHealSeq();
+        if (hp != 0) {
+            s.send("PdStatArchive", StatArchive.healRecord(pid, before[0], true, hp, pid, seq, skill64), "gen(skill heal record HP +" + hp + " seq " + seq + ", T3 form)");
+        }
+        if (mp != 0) {
+            s.send("PdStatArchive", StatArchive.healRecord(pid, before[1], false, mp, pid, seq, skill64), "gen(skill heal record MP +" + mp + " seq " + seq + ", T3 form)");
+        }
+        s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(heal skill " + sk + " L" + lvl + ")");
+        s.send("PdStatArchive", StatArchive.hpMp(pid, hp != 0 ? now[0] : null, mp != 0 ? now[1] : null, null),
+                String.format("gen(skill heal %d L%d: HP %d->%d (SrHeal %d + 지능 %d x ratio) MP %d->%d - GUESS)", sk, lvl, before[0], now[0], am.hp(), itl,
+                        before[1], now[1]));
+        skillMp(s, body, "heal skill");
     }
 
     // ---- MP / bubbles ----------------------------------------------------------------------------------------------------

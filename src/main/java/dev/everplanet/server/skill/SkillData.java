@@ -272,6 +272,29 @@ public final class SkillData {
         return null;
     }
 
+    /**
+     * the attribute bonus ratio of a skill heal: SrHeal [flags, value per set bit in bit order], bit 6 = the attribute
+     * (75 in every job heal), bit 7 = f32 ratio - 2020122 평온 [193, 240, 75, 0.3] = '체력 회복량: {healHp}+지능의
+     * {healAttrBonusRatio}%' (text CONFIRMED, attribute 75 = 지능 by the text). 0 when absent.
+     */
+    public double healAttrRatio(long skill, int level) {
+        JsonNode r = row(skill);
+        JsonNode e = r == null ? null : pick(levelEntries(r.get("b17"), false), level);
+        for (JsonNode x : Json.list(e == null ? null : e.get("v"))) {
+            JsonNode v = Json.values(x);
+            if (!"SrHeal".equals(Json.action(x)) || Json.size(v) < 2 || !Json.isInt(v.get(0))) {
+                continue;
+            }
+            long f = Json.asLong(v.get(0));
+            if ((f & 0x80) == 0) {
+                return 0;
+            }
+            int idx = 1 + Long.bitCount(f & 0x7f);
+            return idx < v.size() && Json.isInt(v.get(idx)) ? Numbers.f32Bits(Json.asLong(v.get(idx))) : 0;
+        }
+        return 0;
+    }
+
     /** instant / over-time amounts of a heal (Python world_state.heal_amounts). */
     public static HealAmounts healAmounts(Heal h, Integer maxHp, Integer maxMp) {
         long f = h.flags();
