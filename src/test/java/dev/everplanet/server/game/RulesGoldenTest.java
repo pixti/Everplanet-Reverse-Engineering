@@ -162,6 +162,19 @@ class RulesGoldenTest {
         assertEquals(64, java.util.stream.LongStream.rangeClosed(1000000, 1200000).filter(b -> bd.row(b) != null && bd.onHit(b) != null).count());
     }
 
+    /** taken-hit buffs: 번개 방패 1061161 reflects 힘 x 0.86 (source skill 2160110 L1), 극기 1060478 puts 1060479 on the holder. */
+    @Test
+    void takenHitBuffs() {
+        var bd = services.data().buffs();
+        var t = bd.taken(1061161);
+        assertEquals(0.86, t.reflect(), 1e-6);
+        assertEquals(74, t.attr());
+        assertEquals(new dev.everplanet.server.skill.BuffData.Taken(0, 0, 1.0, 1060479), bd.taken(1060478));
+        assertEquals(1.0, bd.taken(1019113).reflect(), 1e-6);
+        assertEquals(null, bd.taken(1072501));
+        assertEquals(2160110L | 1L << 32, services.data().skills().sourceSkill(1061161));
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

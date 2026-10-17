@@ -66,6 +66,49 @@ public final class BuffData {
         return new OnHit(Json.intOr(b23.get(1), 0) / 1048576.0, Json.asLong(b23.get(2)));
     }
 
+    /**
+     * what a buff does when its holder is hit (b22 [flags, value per set bit in bit order], 109 rows): bit 3 = reflect
+     * ratio (f32), bit 5 = the attribute the reflection is a share of (74 = 힘), bit 6 = chance /2^20, bit 7 = a buff put
+     * on the holder. 번개 방패 1061161 [41, -1, 0.86, 74] '모든 피해를 {deRratioAttrStat}의 {deRratio}%로 반사' (T3 #156:
+     * 현재 힘 × ratio, truncated), 피해 반사 [9, -1, 1.0] '모든 피해의 N% 반사', 극기 1060478 [193, -1, 1.0, 1060479]
+     * '피해를 입을 때마다 … 중첩'. Bits 1 / 2 / 4 (쇼크 extra damage rows) are not read. null when none of 3 / 7 is set.
+     */
+    public record Taken(double reflect, int attr, double chance, long buff) {
+    }
+
+    public Taken taken(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b22 = r == null ? null : r.get("b22");
+        if (Json.size(b22) < 2 || !Json.isInt(b22.get(0))) {
+            return null;
+        }
+        long f = Json.asLong(b22.get(0));
+        if ((f & 0x88) == 0) {
+            return null;
+        }
+        double reflect = 0;
+        int attr = 0;
+        double chance = 1.0;
+        long onBuff = 0;
+        int i = 1;
+        for (int bit = 0; bit < 8 && i < b22.size(); bit++) {
+            if ((f >> bit & 1) == 0) {
+                continue;
+            }
+            JsonNode v = b22.get(i++);
+            long raw = Json.isInt(v) ? Json.asLong(v) : 0;
+            switch (bit) {
+                case 3 -> reflect = Numbers.f32Bits(raw);
+                case 5 -> attr = (int) raw;
+                case 6 -> chance = raw / 1048576.0;
+                case 7 -> onBuff = raw;
+                default -> {
+                }
+            }
+        }
+        return new Taken(reflect, attr, chance, onBuff);
+    }
+
     /** the skill a linked buff runs: b21 [8, skill u64 (level << 32 | id)] ('연결 버프' rows), 0 when none. */
     public long linkedSkill(long buff) {
         JsonNode r = row(buff);

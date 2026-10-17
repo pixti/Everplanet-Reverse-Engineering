@@ -402,6 +402,12 @@ public final class MonsterAi {
         // the K client applies a hit record only when it plays the monster's attack on its own screen: the server HP is
         // sent again after the record's hit time (localhost addition)
         s.after(sk.hitMs() / 1000.0 + HP_SYNC_S, () -> s.vitals().hpSync("after monster hit"));
+        int gen = s.zoneGen();
+        s.after(sk.hitMs() / 1000.0, () -> {
+            if (s.atZone(gen)) {
+                SkillHandlers.takenHit(s, m, dmg);
+            }
+        });
     }
 
     /** a taunted monster hits the decoy / pet (T3 form: cast, then the T3 hit record at the hit time). */

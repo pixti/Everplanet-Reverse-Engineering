@@ -220,6 +220,55 @@ public final class SkillHandlers {
         }
     }
 
+    /** attribute ids of buff / heal records: 74 = 힘 (번개 방패 text), 75 = 지능 (평온 text). */
+    private static String attrName(int attr) {
+        return switch (attr) {
+            case 74 -> "str";
+            case 75 -> "itl";
+            default -> null;
+        };
+    }
+
+    /**
+     * a monster's damaging hit landed on the player: buffs with a taken-hit part (BuffData.taken) - reflection back
+     * onto the monster (base attribute x ratio, truncated, T3 #156; or the damage x ratio) as a hit record of the buff's
+     * source skill, and a buff put on the player by chance (극기 -> 1060479, when not on already). Never captured;
+     * WORK.md 4.57.
+     */
+    static void takenHit(GameSession s, LiveMonster m, int dmg) {
+        PlayerCharacter pc = s.player();
+        if (dmg <= 0 || pc.isDead()) {
+            return;
+        }
+        List<Long> active = new ArrayList<>();
+        synchronized (pc) {
+            pc.buffs().values().forEach(b -> active.add(b.buff));
+        }
+        for (long buff : active) {
+            BuffData.Taken t = s.data().buffs().taken(buff);
+            if (t == null) {
+                continue;
+            }
+            if (t.reflect() > 0 && m.hp > 0) {
+                String an = attrName(t.attr());
+                int amount = (int) Math.floor(an != null ? s.data().progression().baseAttr(pc.job(), pc.level(), an) * t.reflect() : dmg * t.reflect());
+                if (amount > 0) {
+                    amount = Math.min(m.hp, amount);
+                    m.hp -= amount;
+                    long src = s.data().skills().sourceSkill(buff);
+                    s.send("PdStatArchive", StatArchive.areaHit(m.inst, m.hp, amount, s.playerId(), src & 0xffffffffL, (int) Math.max(1, src >>> 32)),
+                            String.format("gen(buff %d reflects %d onto 0x%08X -> HP %d/%d (%s x %.2f) - GUESS)", buff, amount, m.inst, m.hp, m.maxHp,
+                                    an != null ? an : "damage " + dmg, t.reflect()));
+                    s.monsters().afterHit(m);
+                }
+            }
+            if (t.buff() != 0 && (t.chance() >= 1.0 || s.rng().nextDouble() < t.chance())
+                    && s.buffs().ofGroup(s.data().buffs().group(t.buff())) == null) {
+                s.buffs().on(t.buff(), "taken-hit buff of " + buff);
+            }
+        }
+    }
+
     private static void procDamage(GameSession s, LiveMonster center, long buff, long sk, int lvl) {
         Double base0 = skillBase(s, sk, lvl);
         if (base0 == null) {

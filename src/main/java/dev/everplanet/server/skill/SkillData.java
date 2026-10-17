@@ -47,9 +47,35 @@ public final class SkillData {
     public static final int COST_FP = 16;
 
     private final Lazy<DttbTable> table;
+    private final Lazy<Map<Long, Long>> buffSources;
 
     public SkillData(DataRoot root) {
         this.table = Lazy.of(() -> root.kTable("SkillTable"));
+        this.buffSources = Lazy.of(this::indexBuffSources);
+    }
+
+    /** the skill u64 (level << 32 | id) whose own SrBuff names a buff (first one by id), or 0 - for hit records a buff causes. */
+    public long sourceSkill(long buff) {
+        return buffSources.get().getOrDefault(buff, 0L);
+    }
+
+    private Map<Long, Long> indexBuffSources() {
+        Map<Long, Long> out = new HashMap<>();
+        List<JsonNode> rows = new ArrayList<>(table.get().rows());
+        rows.sort(java.util.Comparator.comparingLong(r -> r.path("id").asLong()));
+        for (JsonNode r : rows) {
+            long id = r.path("id").asLong();
+            List<JsonNode> lv = levelEntries(r.get("b17"), true);
+            for (int i = 0; i < lv.size(); i++) {
+                for (JsonNode x : Json.values(lv.get(i))) {
+                    JsonNode v = Json.values(x);
+                    if ("SrBuff".equals(Json.action(x)) && Json.size(v) >= 4 && Json.isInt(v.get(3))) {
+                        out.putIfAbsent(Json.asLong(v.get(3)), (long) (i + 1) << 32 | id);
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     private JsonNode row(long skill) {
