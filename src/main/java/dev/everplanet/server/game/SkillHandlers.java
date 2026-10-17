@@ -526,7 +526,8 @@ public final class SkillHandlers {
      * a consumable (slot >= 0), a ride skill, else a buff skill. T3 answer of a buff skill (56/56): MP (PdChangeLevel
      * there, T1 PdStatArchive form here) -> buff element ON on the target -> PdSkillCast [caster][skill][seq][position].
      * Skills without SrBuff fall back to the captured T1 answer, else only the cast is answered (the client stays
-     * usable).
+     * usable). Every buff of the skill's SrBuff list goes on (괴성 2010112 / 반사신경 2040121 carry two); on a monster
+     * target they are debuffs with their AI effect and expiry (WORK.md 4.55).
      */
     void buff(GameSession s, byte[] body) {
         int slot = body.length >= 20 ? new PacketReader(body, 16).i32() : -1;
@@ -545,20 +546,29 @@ public final class SkillHandlers {
         long skill64 = new PacketReader(body, 4).u64();
         long sk = skill64 & 0xffffffffL;
         int lvl = (int) Math.max(1, skill64 >>> 32);
-        Long buff = s.data().skills().srBuff(sk, lvl);
-        if (buff == null && NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF")) {
+        List<SkillData.HitBuff> buffs = s.data().skills().skillBuffs(sk, lvl);
+        if (buffs.isEmpty() && NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF")) {
             skillMp(s, body, "buff");
             return;
         }
         skillMp(s, body, "buff");
         long pid = s.playerId();
         long target = body.length >= BUFF_TARGET_AT + 4 ? new PacketReader(body, BUFF_TARGET_AT).u32() : pid;
-        if (buff != null) {
-            if (target == pid || target == 0) {
-                s.buffs().on(buff, "buff skill " + sk + " L" + lvl + " (T3 form)");
-            } else {
-                s.send("PdStatArchive", StatArchive.buff(target, s.player().nextBuffSerial(), buff, true, s.ctx().clock().tickMs()),
-                        String.format("gen(buff skill %d buff %d ON on 0x%08X, T3 form)", sk, buff, target));
+        LiveMonster mon = target == pid || target == 0 ? null : s.zoneMonsters().get(target);
+        if (mon != null && mon.hp > 0) {
+            debuffs(s, mon, sk, buffs);
+            s.monsters().alert(mon);
+        } else {
+            for (SkillData.HitBuff hb : buffs) {
+                if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
+                    continue;
+                }
+                if (target == pid || target == 0) {
+                    s.buffs().on(hb.buff(), "buff skill " + sk + " L" + lvl + " (T3 form)");
+                } else {
+                    s.send("PdStatArchive", StatArchive.buff(target, s.player().nextBuffSerial(), hb.buff(), true, s.ctx().clock().tickMs()),
+                            String.format("gen(buff skill %d buff %d ON on 0x%08X, T3 form)", sk, hb.buff(), target));
+                }
             }
         }
         int seq = body.length >= 8 ? body[body.length - 8] & 0xff : 0;
@@ -576,12 +586,12 @@ public final class SkillHandlers {
         }
         long skill64 = new PacketReader(body, 4).u64();
         long sk = skill64 & 0xffffffffL;
-        Long buff = s.data().skills().srBuff(sk, (int) Math.max(1, skill64 >>> 32));
-        if (buff == null && NpcHandlers.replayAll(s, "skill_buff_detach", body, "SKILL_BUFF")) {
+        List<SkillData.HitBuff> buffs = s.data().skills().skillBuffs(sk, (int) Math.max(1, skill64 >>> 32));
+        if (buffs.isEmpty() && NpcHandlers.replayAll(s, "skill_buff_detach", body, "SKILL_BUFF")) {
             return;
         }
-        if (buff != null) {
-            s.buffs().off(buff, "skill " + sk + " detached");
+        for (SkillData.HitBuff hb : buffs) {
+            s.buffs().off(hb.buff(), "skill " + sk + " detached");
         }
         s.send("PdSkillCast", GameMessages.skillCast(s.playerId(), skill64, s.nextHealSeq(), s.buffs().castPos()), "gen(buff detach " + sk + ", T3 form)");
     }
