@@ -68,6 +68,9 @@ public final class PlayerCharacter {
     private final Set<Long> achievementsRewarded = new TreeSet<>();
     private final Map<String, Long> achievementCounters = new TreeMap<>();
     private final Set<Long> titlesOwned = new TreeSet<>();
+    private String keyActionMap;
+    private String chaOption;
+    private Integer chaFlags;
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -196,6 +199,9 @@ public final class PlayerCharacter {
         if (s.achievementCounters != null) {
             c.achievementCounters.putAll(s.achievementCounters);
         }
+        c.keyActionMap = s.keyActionMap;
+        c.chaOption = s.chaOption;
+        c.chaFlags = s.chaFlags;
         c.extra.putAll(s.extra());
         return c;
     }
@@ -266,6 +272,9 @@ public final class PlayerCharacter {
         s.achievements = new ArrayList<>(achievementsRewarded);
         s.achievementCounters = new TreeMap<>(achievementCounters);
         s.titles = new ArrayList<>(titlesOwned);
+        s.keyActionMap = keyActionMap;
+        s.chaOption = chaOption;
+        s.chaFlags = chaFlags;
         extra.forEach(s::putExtra);
         return s;
     }
@@ -463,6 +472,19 @@ public final class PlayerCharacter {
     /** marks an achievement's reward as taken; false when it already was. */
     public synchronized boolean takeAchievementReward(long achv) {
         return achievementsRewarded.add(achv);
+    }
+
+    /** client settings for the next PrChaSelect (hex key map blob / hex option struct / flags byte; null = untouched). */
+    public synchronized void setKeyActionMap(String hex) {
+        keyActionMap = hex;
+    }
+
+    public synchronized void setChaOption(String hex) {
+        chaOption = hex;
+    }
+
+    public synchronized void setChaFlags(int flags) {
+        chaFlags = flags;
     }
 
     /** records a title; false when it was owned already. */

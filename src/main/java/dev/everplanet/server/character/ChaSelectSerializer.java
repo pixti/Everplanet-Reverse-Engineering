@@ -121,6 +121,34 @@ public final class ChaSelectSerializer {
         return index < WORN ? index : 200 * (1 + (index - WORN) / 24) + (index - WORN) % 24;
     }
 
+    /** raw_tail offsets (T1 reader 0xa12630 after the quick slots +0xbdc): 32 B, 2 empty lists, u8, empty list = 45 B. */
+    private static final int TAIL_KEYMAP = 45;
+    private static final int OPTION_LEN = 8;
+
+    /**
+     * the client settings inside raw_tail: +0xc40 [u8 present][u32 length][key map blob] (loader 0x545940: [u8 version
+     * 1][(u8 action, u8 key | 0x80) x n]), +0xc44 the flags byte (bit 0 = PuChangeAutoSortInBag, char info +0xe94),
+     * +0xc48 the option struct (reader 0x81d0d0 = PuChangeChaOption's own reader, 8 B). The template has no key map.
+     */
+    static byte[] clientSettings(byte[] tail, CharacterSave save) {
+        if (tail.length < TAIL_KEYMAP + 2 + OPTION_LEN || tail[TAIL_KEYMAP] != 0) {
+            return tail;
+        }
+        HexFormat hex = HexFormat.of();
+        PacketWriter w = new PacketWriter(tail.length + 64).bytes(java.util.Arrays.copyOfRange(tail, 0, TAIL_KEYMAP));
+        if (save.keyActionMap != null) {
+            byte[] blob = hex.parseHex(save.keyActionMap);
+            w.u8(1).u32(blob.length).bytes(blob);
+        } else {
+            w.u8(0);
+        }
+        w.u8(save.chaFlags != null ? save.chaFlags : tail[TAIL_KEYMAP + 1] & 0xff);
+        byte[] opt = save.chaOption != null ? hex.parseHex(save.chaOption) : null;
+        w.bytes(opt != null && opt.length == OPTION_LEN ? opt : java.util.Arrays.copyOfRange(tail, TAIL_KEYMAP + 2, TAIL_KEYMAP + 2 + OPTION_LEN));
+        w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_KEYMAP + 2 + OPTION_LEN, tail.length));
+        return w.toBytes();
+    }
+
     /** PrChaSelect for a save (result 0). */
     public byte[] serialize(CharacterSave save) {
         HexFormat hex = HexFormat.of();
@@ -140,6 +168,9 @@ public final class ChaSelectSerializer {
                 }
                 if (g.name().equals("raw_inv_layout")) {
                     raw = inventoryLayout();
+                }
+                if (g.name().equals("raw_tail")) {
+                    raw = clientSettings(raw, save);
                 }
                 if (g.name().equals("raw_d")) {
                     // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)

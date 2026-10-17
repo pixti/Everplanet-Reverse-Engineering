@@ -81,11 +81,28 @@ public final class NpcHandlers {
                 "PuCharActivity_UseItem", "PuChangeAutoTargetFix")) {
             d.register(n, (c, b) -> { });
         }
-        // client options the T3 server never answered either (auto sort 3/3, key map 5/5, character option 1/1). Not
-        // stored: where the client reads them back at login is UNKNOWN
-        for (String n : List.of("PuChangeAutoSortInBag", "PuSaveKeyActionMap", "PuChangeChaOption")) {
-            d.register(n, (c, b) -> c.game().log(n + " " + HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(b.length, 24)) + " (client option, not answered)"));
-        }
+        // client settings (no answer, T3 3/3 · 5/5 · 1/1): stored and handed back in the next PrChaSelect (WORK.md 4.58)
+        d.register("PuSaveKeyActionMap", (c, b) -> {
+            if (b.length >= 5 && b[4] == 0) {
+                c.game().player().setKeyActionMap(null);
+            } else if (b.length >= 9) {
+                int n = (int) Math.min(new PacketReader(b, 5).u32(), b.length - 9L);
+                c.game().player().setKeyActionMap(HexFormat.of().formatHex(b, 9, 9 + n));
+            }
+            c.game().log("PuSaveKeyActionMap " + HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(b.length, 40)) + " (stored for PrChaSelect)");
+        });
+        d.register("PuChangeChaOption", (c, b) -> {
+            if (b.length >= 12) {
+                c.game().player().setChaOption(HexFormat.of().formatHex(b, 4, 12));
+            }
+            c.game().log("PuChangeChaOption " + HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(b.length, 12)) + " (stored for PrChaSelect)");
+        });
+        d.register("PuChangeAutoSortInBag", (c, b) -> {
+            if (b.length >= 5) {
+                c.game().player().setChaFlags(b[4] & 0xff);
+            }
+            c.game().log("PuChangeAutoSortInBag " + HexFormat.ofDelimiter(" ").formatHex(b, 4, Math.min(b.length, 8)) + " (flags byte stored for PrChaSelect)");
+        });
         // requests without a generator: the captured T1 answer of the same request (fixtures/T1-pairs.json)
         String[][] replays = {{"PqMonsterCardBookOpen", "cardbook", "PrMonsterCardBookOpen", "CARDBOOK"},
                 {"PqChannelInfo", "channel_info", "PrChannelInfo", "CHANNEL_INFO"}, {"PuTransferChannel", "channel_move", "PdTransferChannelError", "CHANNEL_MOVE"},

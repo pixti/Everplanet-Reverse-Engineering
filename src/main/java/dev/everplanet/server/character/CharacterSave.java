@@ -97,6 +97,16 @@ public class CharacterSave {
     /** Java only: server-counted achievement stats, "kind:param" -> total (AchvTable b9 kinds, WORK.md 4.29). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public Map<String, Long> achievementCounters = new TreeMap<>();
+    /**
+     * Java only: client settings handed back in PrChaSelect (WORK.md 4.58) - the key map blob of PuSaveKeyActionMap
+     * (hex), the 8 B character option struct of PuChangeChaOption (hex) and the flags byte of PuChangeAutoSortInBag.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String keyActionMap;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String chaOption;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Integer chaFlags;
 
     private final Map<String, Object> extra = new TreeMap<>();
 

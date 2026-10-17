@@ -82,6 +82,22 @@ class CharacterGoldenTest {
         });
     }
 
+    /** PrChaSelect raw_tail client settings: key map blob at 45, flags byte, 8 B option struct (WORK.md 4.58). */
+    @Test
+    void clientSettingsInTheTail() {
+        byte[] tail = new byte[70];
+        tail[47] = (byte) 0xf1;
+        CharacterSave none = new CharacterSave();
+        assertEquals(hex(tail), hex(ChaSelectSerializer.clientSettings(tail, none)));
+        CharacterSave set = new CharacterSave();
+        set.keyActionMap = "0110004706";
+        set.chaFlags = 1;
+        set.chaOption = "e90100000000803f";
+        byte[] out = ChaSelectSerializer.clientSettings(tail, set);
+        assertEquals(hex(java.util.Arrays.copyOf(tail, 45)) + "01" + "05000000" + "0110004706" + "01" + "e90100000000803f" + hex(java.util.Arrays.copyOfRange(tail, 55, 70)),
+                hex(out));
+    }
+
     @Test
     void newCharactersOfEveryClassMatchPython() {
         JsonNode look = golden.path("createLook");
