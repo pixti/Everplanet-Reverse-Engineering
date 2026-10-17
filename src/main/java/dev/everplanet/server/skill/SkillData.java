@@ -514,13 +514,14 @@ public final class SkillData {
 
     /**
      * SrForceMove [1, f32 metres] inside an SrDamage (mask byte 1 0x20, "012000"): the knockback distance, 0 when absent
-     * (CONFIRMED: the T1 hit records of 2061085 / 2061112 / 2061304 carry the same 3.0 / 2.0 / 3.0).
+     * (CONFIRMED: the T1 hit records of 2061085 / 2061112 / 2061304 carry the same 3.0 / 2.0 / 3.0). Only the first
+     * value 1 pushes: T1 kind 1 pushed 5/5 hits, kind 3 [3, 2.0, 629145] (2150003) 0/20 (meaning of 2 / 3 / 33 UNKNOWN).
      */
     private static double forceMove(JsonNode srValues) {
         for (JsonNode y : srValues) {
             if ("SrForceMove".equals(Json.action(y))) {
                 JsonNode fv = Json.values(y);
-                if (Json.size(fv) > 1 && isFloatBits(fv.get(1))) {
+                if (Json.size(fv) > 1 && Json.isInt(fv.get(0)) && Json.asLong(fv.get(0)) == 1 && isFloatBits(fv.get(1))) {
                     return Numbers.f32Bits(Json.asLong(fv.get(1)));
                 }
             }
@@ -622,6 +623,38 @@ public final class SkillData {
                             double chance = (flags & 2) != 0 && Json.size(v) >= 5 && Json.isInt(v.get(4)) ? Json.asLong(v.get(4)) / 1048576.0 : 1.0;
                             out.add(new HitBuff(Json.asLong(v.get(3)), chance));
                         }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * knockback distance (world units) of a player skill level: SrForceMove [1, f32] inside the SrDamage of b16 or the
+     * level entry (2030010 휘둘러 치기 3.0 etc.), 0 = none. The level entry wins.
+     */
+    public double hitKnockback(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null) {
+            return 0;
+        }
+        double out = 0;
+        List<JsonNode> scopes = new ArrayList<>();
+        JsonNode b16 = r.get("b16");
+        if (b16 != null && b16.isObject()) {
+            scopes.add(b16);
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        if (e != null) {
+            scopes.add(e);
+        }
+        for (JsonNode scope : scopes) {
+            for (JsonNode x : Json.values(scope)) {
+                if ("SrDamage".equals(Json.action(x))) {
+                    double d = forceMove(Json.values(x));
+                    if (d > 0) {
+                        out = d;
                     }
                 }
             }

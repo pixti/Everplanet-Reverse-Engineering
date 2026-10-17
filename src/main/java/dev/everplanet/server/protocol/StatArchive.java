@@ -177,10 +177,27 @@ public final class StatArchive {
 
     /** a client-computed Dd hit answered: the request's archive with HP set (mask byte 0 |= 0x02, vint new HP). */
     public static byte[] ddHit(byte[] requestArchive, int hp) {
+        return ddHit(requestArchive, hp, -1, 0, 0);
+    }
+
+    /**
+     * the same with a knockback (distance > 0): the hit element's flags (archive bytes 24..28, after [u8 0][target][u32
+     * hit ms]) get 0x200 and the element ends with [i8 direction 0..7][f32 world distance][u32 new move sequence]
+     * (reader T1 0x57215d: +0x40 i8, +0x44 f32, +0x48 u32, absent = -1 / 0.0; T3 tail 04 00004040 01000000).
+     */
+    public static byte[] ddHit(byte[] requestArchive, int hp, int dir, double knockback, int seq) {
         byte[] m = Arrays.copyOf(requestArchive, 15);
         m[0] |= 0x02;
-        return PacketWriter.message("PdStatArchive").bytes(m).bytes(Arrays.copyOfRange(requestArchive, 15, 20)).vint(hp)
-                .bytes(Arrays.copyOfRange(requestArchive, 20, requestArchive.length)).toBytes();
+        byte[] rest = Arrays.copyOfRange(requestArchive, 20, requestArchive.length);
+        boolean push = knockback > 0 && rest.length >= 8;
+        if (push) {
+            rest[5] |= 0x02;                                       // u32 flags at rest[4..8] |= 0x200
+        }
+        PacketWriter w = PacketWriter.message("PdStatArchive").bytes(m).bytes(Arrays.copyOfRange(requestArchive, 15, 20)).vint(hp).bytes(rest);
+        if (push) {
+            w.u8(dir & 0xff).f32((float) knockback).u32(seq);
+        }
+        return w.toBytes();
     }
 
     /**

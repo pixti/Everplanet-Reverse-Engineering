@@ -87,7 +87,12 @@ public final class GameMessages {
 
     /** PcIntelMoveApproach [inst][0][x0][y0][target][0][0][x1][y1][f32 range][f32 run] (21/21). */
     public static byte[] moveApproach(long inst, int x0, int y0, long target, int x1, int y1, double run, double range) {
-        return PacketWriter.message("PcIntelMoveApproach").u32(inst).u32(0).u16(x0).u16(y0).u32(target).u32(0).u32(0)
+        return moveApproach(inst, 0, x0, y0, target, x1, y1, run, range);
+    }
+
+    /** the same with the monster's movement sequence (0 until a knockback, see LiveMonster.moveSeq). */
+    public static byte[] moveApproach(long inst, int seq, int x0, int y0, long target, int x1, int y1, double run, double range) {
+        return PacketWriter.message("PcIntelMoveApproach").u32(inst).u32(seq).u16(x0).u16(y0).u32(target).u32(0).u32(0)
                 .u16(x1).u16(y1).f32((float) range).f32((float) run).toBytes();
     }
 
@@ -126,7 +131,11 @@ public final class GameMessages {
 
     /** PcIntelMoveTo [inst][0][x0][y0][x1][y1][f32 speed] (leash return). */
     public static byte[] moveTo(long inst, int x0, int y0, int x1, int y1, double speed) {
-        return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(0).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
+        return moveTo(inst, 0, x0, y0, x1, y1, speed);
+    }
+
+    public static byte[] moveTo(long inst, int seq, int x0, int y0, int x1, int y1, double speed) {
+        return PacketWriter.message("PcIntelMoveTo").u32(inst).u32(seq).u16(x0).u16(y0).u16(x1).u16(y1).f32((float) speed).toBytes();
     }
 
     private static final byte[] SKILL_MASK = java.util.HexFormat.of().parseHex("000000000000000000002001000000");
@@ -161,7 +170,11 @@ public final class GameMessages {
      * state of a wandering / returning monster, and when a player's skill holds it).
      */
     public static byte[] moveStop(long inst, int x, int y) {
-        return PacketWriter.message("PcIntelMoveStop").u32(inst).u32(0).u16(x).u16(y).u8(0).toBytes();
+        return moveStop(inst, 0, x, y);
+    }
+
+    public static byte[] moveStop(long inst, int seq, int x, int y) {
+        return PacketWriter.message("PcIntelMoveStop").u32(inst).u32(seq).u16(x).u16(y).u8(0).toBytes();
     }
 
     /** PdCombatCondition [u32 player][u32 1 in combat / 0 out]. */

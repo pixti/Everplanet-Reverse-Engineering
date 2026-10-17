@@ -151,11 +151,24 @@ public final class SkillHandlers {
         int dlt = delta(arc);
         calibrate(s, body, m, -dlt);
         m.hp = Math.max(0, m.hp + dlt);
-        s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp), String.format("gen(combat hit 0x%08X %d delta %d -> HP %d/%d, field[10] echoed)",
-                tgt, m.monsterId, dlt, m.hp, m.maxHp));
-        if (m.hp > 0 && s.options().monsterMove() && body.length >= 26) {
+        double[] from = null;
+        if (body.length >= 26) {
             PacketReader r = new PacketReader(body, 22);                 // Dd: the attacker position at the hit
-            s.setPlayerPos(new double[] {r.u16(), r.u16()});
+            from = new double[] {r.u16(), r.u16()};
+        }
+        // a pushing skill (SrForceMove 1 in its SrDamage) moves a monster it hurt and that survives (4.50)
+        double push = m.hp > 0 && dlt < 0 && body.length >= 12 && s.options().monsterMove()
+                ? s.data().skills().hitKnockback(new PacketReader(body, 4).u32(), (int) Math.max(1, new PacketReader(body, 8).u32())) : 0;
+        if (push > 0) {
+            int[] k = s.monsters().knockback(m, from, push);
+            s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp, k[0], push, k[1]), String.format(
+                    "gen(combat hit 0x%08X %d delta %d -> HP %d/%d, knockback %.1f dir %d seq %d)", tgt, m.monsterId, dlt, m.hp, m.maxHp, push, k[0], k[1]));
+        } else {
+            s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp), String.format("gen(combat hit 0x%08X %d delta %d -> HP %d/%d, field[10] echoed)",
+                    tgt, m.monsterId, dlt, m.hp, m.maxHp));
+        }
+        if (m.hp > 0 && s.options().monsterMove() && from != null) {
+            s.setPlayerPos(from);
         }
         if (m.hp > 0 && body.length >= 12) {
             long sk64 = new PacketReader(body, 4).u64();

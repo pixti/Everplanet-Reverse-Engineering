@@ -47,6 +47,11 @@ public final class LiveMonster {
     public double[] pos;
     public Segment seg;
     public Homing homing;
+    /**
+     * movement sequence of the PcIntelMove* messages (u32 after inst): a knockback record carries the next one and every
+     * later move must use it (T1 0x5172a0: the client queues a newer sequence, drops an older one; T3 0 -> 1 -> 2).
+     */
+    public int moveSeq;
     public boolean attacking;
     public boolean sightAggro;
     public double alertTime;

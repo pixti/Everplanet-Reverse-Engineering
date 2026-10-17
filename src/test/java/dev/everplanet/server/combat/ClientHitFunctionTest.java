@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.ReferenceData;
 import dev.everplanet.server.collision.ChiFormats;
 import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.game.MonsterAi;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.skill.SkillData;
 import org.junit.jupiter.api.Test;
@@ -87,5 +88,28 @@ class ClientHitFunctionTest {
         assertEquals("5a72f02802000000000000000000020060000000ff0800005f0f0000000067020000012e0001220f00ffff1e0010700038731f0001ffff0000004000000000",
                 HexFormat.of().formatHex(StatArchive.hitTaken(2303, 511, stomp.hitMs(), -15, 0x22, 0x7010001eL, 2061112, null, 15, 1, -1,
                         stomp.knockback())));
+    }
+
+    /**
+     * player -> monster knockback (4.50): 2030010 휘둘러 치기 pushes 3.0, kind 3 (2150003, T1 0/20) does not; the echoed
+     * Dd archive gets flags | 0x200 and the T3 tail [i8 dir][f32 3.0][u32 seq] (T3-20261008-232823 t 2459998:
+     * player (111,131), monster 0x40000C5E at ~(128,130) -> dir 4, seq 0 -> 1).
+     */
+    @Test
+    void playerKnockbackTailMatchesT3() {
+        SkillData skills = new SkillData(new DataRoot(ReferenceData.root()));
+        assertEquals(3.0, skills.hitKnockback(2030010, 1));
+        assertEquals(0.0, skills.hitKnockback(2030004, 7));
+        assertEquals(0.0, skills.monsterSkill(2150003).knockback());
+        byte[] arc = HexFormat.of().parseHex("000000000000000000000200600000005e0c00403301000067000000016d020001224e0033014200000004baf91e0001ff");
+        String out = HexFormat.of().formatHex(StatArchive.ddHit(arc, 51, MonsterAi.pushDir(111, 131, 128, 130), 3.0, 1));
+        String plain = HexFormat.of().formatHex(StatArchive.ddHit(arc, 51));
+        assertEquals(plain.replace("33010000670000000", "33010000670200000") + "040000404001000000", out);
+        assertEquals(plain, HexFormat.of().formatHex(StatArchive.ddHit(arc, 51, 4, 0, 1)));
+        // T3 directions of the same capture (attacker -> monster): 4 / 6 / 5 / 5
+        assertEquals(4, MonsterAi.pushDir(111, 131, 130, 130));
+        assertEquals(6, MonsterAi.pushDir(122, 171, 124, 176));
+        assertEquals(5, MonsterAi.pushDir(94, 174, 87, 179));
+        assertEquals(5, MonsterAi.pushDir(449, 433, 446, 437));
     }
 }

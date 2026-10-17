@@ -163,7 +163,7 @@ public final class MonsterAi {
         // T3 (K based client) wanders with PcIntelMoveTo only (24,710 moves, no PdIntelIdlePathMove); T1 used the
         // idle path form. --idle-move idlepath restores the T1 / Python form.
         if (s.options().idleMoveTo()) {
-            s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, l[0], l[1], l[2], l[3], walk));
+            s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, m.moveSeq, l[0], l[1], l[2], l[3], walk));
         } else {
             s.quiet("PdIntelIdlePathMove", GameMessages.idlePathMove(m.inst, l[0], l[1], l[2], l[3], walk));
         }
@@ -190,7 +190,7 @@ public final class MonsterAi {
         boolean moving = m.seg != null || m.homing != null;
         double[] at = m.settle(now());
         if (moving && at != null) {
-            s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, (int) at[0], (int) at[1]));
+            s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, m.moveSeq, (int) at[0], (int) at[1]));
         }
         m.state = LiveMonster.State.ALERT;
         m.alertTime = now();
@@ -254,7 +254,7 @@ public final class MonsterAi {
             stateLog(m, 5, "chase start");
             startAttacks(m);
         }
-        byte[] ap = GameMessages.moveApproach(m.inst, x0, y0, pid, x1, y1, run, chaseRange(m));
+        byte[] ap = GameMessages.moveApproach(m.inst, m.moveSeq, x0, y0, pid, x1, y1, run, chaseRange(m));
         if (first) {
             s.send("PcIntelMoveApproach", ap, String.format("gen(chase 0x%08X %d,%d -> %d,%d run %.1f)", m.inst, x0, y0, x1, y1, run));
         } else {
@@ -448,6 +448,52 @@ public final class MonsterAi {
         }
     }
 
+    // ---- knockback -----------------------------------------------------------------------------------------------------
+
+    /** the client's 8 push directions (T1 table 0xe7fd80, index = the hit record's i8): {dx, dy} signs. */
+    private static final int[][] PUSH_DIRS = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+
+    /** monster still while the client slides it (T1 player slides 2.0 / 3.0: state 33 for ~0.4 s). */
+    static final double KNOCKBACK_HOLD_S = 0.5;
+
+    /** the direction index of a push from (fx, fy) towards (tx, ty): the nearest of the 8 (4 = +x when on top). */
+    public static int pushDir(double fx, double fy, double tx, double ty) {
+        double dx = tx - fx;
+        double dy = ty - fy;
+        if (dx == 0 && dy == 0) {
+            return 4;
+        }
+        double k = Math.rint(Math.atan2(dy, dx) / (Math.PI / 4));
+        int sx = (int) Math.rint(Math.cos(k * Math.PI / 4));
+        int sy = (int) Math.rint(Math.sin(k * Math.PI / 4));
+        for (int i = 0; i < PUSH_DIRS.length; i++) {
+            if (PUSH_DIRS[i][0] == sx && PUSH_DIRS[i][1] == sy) {
+                return i;
+            }
+        }
+        return 4;
+    }
+
+    /**
+     * a player's hit with SrForceMove pushes the monster: the client (CzIntel slot 29 = 0x51b270, mover 0x603760) slides it
+     * by the distance along table direction i8 and takes the record's u32 as its new movement sequence. The server moves
+     * its position the same way (straight, the client has no monster collision), bumps the sequence and keeps the monster
+     * still for the slide. Returns {direction, sequence}.
+     */
+    public int[] knockback(LiveMonster m, double[] from, double worldDist) {
+        double now = now();
+        double[] p = m.settle(now);
+        int dir = from == null ? 4 : pushDir(from[0], from[1], p[0], p[1]);
+        double len = Math.hypot(PUSH_DIRS[dir][0], PUSH_DIRS[dir][1]);
+        double d = worldDist * 4;                                  // world -> packet units (T1 player slides 2.02 / 2.03 / 2.93)
+        m.pos = new double[] {Math.rint(p[0] + PUSH_DIRS[dir][0] / len * d), Math.rint(p[1] + PUSH_DIRS[dir][1] / len * d)};
+        m.moveSeq++;
+        m.holdUntil = Math.max(m.holdUntil, now + KNOCKBACK_HOLD_S);
+        s.log(String.format("AI KNOCKBACK 0x%08X %.1f m dir %d: (%d,%d) -> (%d,%d), move seq %d", m.inst, worldDist, dir,
+                (int) p[0], (int) p[1], (int) m.pos[0], (int) m.pos[1], m.moveSeq));
+        return new int[] {dir, m.moveSeq};
+    }
+
     // ---- debuffs ------------------------------------------------------------------------------------------------------
 
     /**
@@ -470,7 +516,7 @@ public final class MonsterAi {
             }
             double[] p = m.settle(now);
             if (moving) {
-                s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, (int) p[0], (int) p[1]));
+                s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, m.moveSeq, (int) p[0], (int) p[1]));
             }
         }
         if (c.moveFactor() < 1.0) {
@@ -501,7 +547,7 @@ public final class MonsterAi {
         s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 6, 0), String.format("gen(monster 0x%08X leash state 6)", m.inst));
         stateLog(m, 6, "aggro release -> return to spawn");
         double walk = m.walk == null ? 1 : m.walk;
-        s.send("PcIntelMoveTo", GameMessages.moveTo(m.inst, a[0], a[1], a[2], a[3], walk), "gen(return home " + hx + "," + hy + ")");
+        s.send("PcIntelMoveTo", GameMessages.moveTo(m.inst, m.moveSeq, a[0], a[1], a[2], a[3], walk), "gen(return home " + hx + "," + hy + ")");
         returnLegs(m, legs, 0, s.zoneGen(), walk);
     }
 
@@ -515,7 +561,7 @@ public final class MonsterAi {
             if (i + 1 < legs.size()) {
                 int[] n = legs.get(i + 1);
                 m.seg = new LiveMonster.Segment(n[0], n[1], n[2], n[3], now(), walk);
-                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, n[0], n[1], n[2], n[3], walk));
+                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, m.moveSeq, n[0], n[1], n[2], n[3], walk));
                 returnLegs(m, legs, i + 1, gen, walk);
             } else {
                 m.settle(now());
