@@ -179,7 +179,80 @@ public final class SkillHandlers {
             long sk64 = new PacketReader(body, 4).u64();
             hitBuffs(s, m, sk64 & 0xffffffffL, (int) Math.max(1, sk64 >>> 32));
         }
+        if (dlt < 0) {
+            hitProcs(s, m);
+        }
         s.monsters().afterHit(m);
+    }
+
+    /**
+     * the player's on-hit buffs (BuffData.onHit) after a damaging hit: chance rolled per buff, the linked buff's skill
+     * runs - a caster buff (SrBuff first value 4: 정의 -> 용감무쌍, 신궁, 천하명궁, 결전) goes on the player when it is not on
+     * already (stacks are not modelled), a damage skill (염화 2070005 / 뇌격 2070006 '자신과 주변의 최대 N명에게 피해')
+     * hits the struck monster and the ones around it with the server area model. Never captured - T3 #325 / #339
+     * describe the same rules (WORK.md 4.56).
+     */
+    static void hitProcs(GameSession s, LiveMonster m) {
+        PlayerCharacter pc = s.player();
+        List<Long> active = new ArrayList<>();
+        synchronized (pc) {
+            pc.buffs().values().forEach(b -> active.add(b.buff));
+        }
+        for (long buff : active) {
+            BuffData.OnHit oh = s.data().buffs().onHit(buff);
+            if (oh == null || (oh.chance() < 1.0 && s.rng().nextDouble() >= oh.chance())) {
+                continue;
+            }
+            long s64 = s.data().buffs().linkedSkill(oh.linkedBuff());
+            if (s64 == 0) {
+                continue;
+            }
+            long ls = s64 & 0xffffffffL;
+            int lv = (int) Math.max(1, s64 >>> 32);
+            Long cb = s.data().skills().casterBuff(ls, lv);
+            if (cb != null) {
+                if (s.buffs().ofGroup(s.data().buffs().group(cb)) == null) {
+                    s.buffs().on(cb, "on-hit buff " + buff + " -> linked skill " + ls);
+                }
+                continue;
+            }
+            procDamage(s, m, buff, ls, lv);
+        }
+    }
+
+    private static void procDamage(GameSession s, LiveMonster center, long buff, long sk, int lvl) {
+        Double base0 = skillBase(s, sk, lvl);
+        if (base0 == null) {
+            return;
+        }
+        double now = GameSession.now();
+        double[] c = center.position(now);
+        double rad = s.data().skills().castRadius(sk, lvl);
+        List<LiveMonster> near = new ArrayList<>();
+        for (LiveMonster m : s.zoneMonsters().values()) {
+            double[] p = m.position(now);
+            if ((m == center || m.hp > 0) && Math.hypot(p[0] - c[0], p[1] - c[1]) <= rad) {
+                near.add(m);
+            }
+        }
+        near.sort(Comparator.comparingDouble(m -> Math.hypot(m.position(now)[0] - c[0], m.position(now)[1] - c[1])));
+        double k = calib(s);
+        long pid = s.playerId();
+        for (LiveMonster m : near.subList(0, Math.min(near.size(), s.data().skills().maxTargets(sk)))) {
+            if (m.hp <= 0) {
+                continue;
+            }
+            int ml = m.level <= 0 ? 1 : m.level;
+            double[] def = s.data().combat().monsterDefense(ml);
+            double var = 1 - AREA_VAR + s.rng().nextDouble() * 2 * AREA_VAR;
+            int dmg = (int) Math.max(1, base0 * k * HitFormula.defenceFactor(s.player().level(), ml, def[0], def[1]) * var);
+            m.hp = Math.max(0, m.hp - dmg);
+            s.send("PdStatArchive", StatArchive.areaHit(m.inst, m.hp, dmg, pid, sk, lvl),
+                    String.format("gen(on-hit buff %d: linked skill %d L%d hit 0x%08X -%d -> HP %d/%d - GUESS)", buff, sk, lvl, m.inst, dmg, m.hp, m.maxHp));
+            if (m != center) {
+                s.monsters().afterHit(m);
+            }
+        }
     }
 
     /**
@@ -297,7 +370,7 @@ public final class SkillHandlers {
     }
 
     /** (weapon attack + base x r) x physMeleeDamage x 0.01 x d - the client formula before defence (LIKELY). */
-    private Double skillBase(GameSession s, long skill, int level) {
+    private static Double skillBase(GameSession s, long skill, int level) {
         SkillData.DamageCoef c = s.data().skills().damageCoef(skill, level);
         if (c == null) {
             return null;
@@ -443,6 +516,9 @@ public final class SkillHandlers {
                     String.format("gen(area skill %d tick %d hit 0x%08X %d -%d -> HP %d/%d, calib %.3f)", sid, tick, c.inst(), m.monsterId, dmg, m.hp, m.maxHp, k));
             if (m.hp > 0 && tick == 1) {
                 hitBuffs(s, m, sid, lvl);
+            }
+            if (tick == 1) {
+                hitProcs(s, m);
             }
             s.monsters().afterHit(m);
         }

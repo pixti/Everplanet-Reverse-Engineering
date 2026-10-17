@@ -48,6 +48,31 @@ public final class BuffData {
         this.guardians = Lazy.of(() -> root.kTable("GuardianTable"));
     }
 
+    /** a buff that acts when its holder hits: chance and the linked buff (b17 14, b23 [3, chance /2^20, buff]). */
+    public record OnHit(double chance, long linkedBuff) {
+    }
+
+    /**
+     * the on-hit part of a buff, or null: b17 = 14 in 64 rows (염화 1071501..30 / 뇌격 1071561..90 20 %..90 %, 정의 1060223,
+     * 신궁 1060400, 천하명궁 1060508, 결전 1060546 100 %); texts '{baProb}%의 확률로 폭발을 일으킵니다', '적을 공격 할 경우 용감
+     * 무쌍 상태가 중첩 됩니다'.
+     */
+    public OnHit onHit(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b23 = r == null ? null : r.get("b23");
+        if (Json.intOr(r == null ? null : r.get("b17"), 0) != 14 || Json.size(b23) < 3 || !Json.isInt(b23.get(2))) {
+            return null;
+        }
+        return new OnHit(Json.intOr(b23.get(1), 0) / 1048576.0, Json.asLong(b23.get(2)));
+    }
+
+    /** the skill a linked buff runs: b21 [8, skill u64 (level << 32 | id)] ('연결 버프' rows), 0 when none. */
+    public long linkedSkill(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b21 = r == null ? null : r.get("b21");
+        return Json.size(b21) >= 2 && Json.intOr(b21.get(0), 0) == 8 && Json.isInt(b21.get(1)) ? Json.asLong(b21.get(1)) : 0;
+    }
+
     /** the guardian of a buff (BuffTable b25 naming a GuardianTable row), or null. */
     public Guardian guardian(long buff) {
         JsonNode r = row(buff);

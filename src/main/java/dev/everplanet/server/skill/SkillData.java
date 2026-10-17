@@ -680,6 +680,27 @@ public final class SkillData {
     }
 
     /**
+     * the caster buff of a linked skill: a top-level SrBuff whose first value is 4 (용감무쌍 연결 스킬 2070020 [4, 1, 1,
+     * 1060225], 신궁 / 집중력 / 혈투 alike; ordinary buff skills start with 1) - LIKELY 'on the caster', or null.
+     */
+    public Long casterBuff(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null) {
+            return null;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
+            for (JsonNode x : Json.values(scope == null || !scope.isObject() ? null : scope)) {
+                JsonNode v = Json.values(x);
+                if ("SrBuff".equals(Json.action(x)) && Json.size(v) >= 4 && Json.intOr(v.get(0), 0) == 4 && Json.isInt(v.get(3))) {
+                    return Json.asLong(v.get(3));
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * the skill's own SrBuff list (not inside an SrDamage): [1, n, (flags, buff, chance /2^20 when flags & 2) x n] of
      * the level entry, else b16 - 2010134 [1, 3, 1, 1021012, 1, 1071171, 1, 1071172] = 기절 + 도발 1 + 도발 2.
      */

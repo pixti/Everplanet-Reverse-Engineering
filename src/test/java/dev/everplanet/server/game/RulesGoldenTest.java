@@ -148,6 +148,20 @@ class RulesGoldenTest {
         assertEquals(List.of(new SkillData.HitBuff(1071219, 1.0)), sd.skillBuffs(2020119, 5));
     }
 
+    /** on-hit buffs: 염화 L1 20 % -> linked buff 1071531 -> skill 2070005 L1 (damage); 정의 100 % -> 2070020 -> caster buff 1060225. */
+    @Test
+    void onHitBuffs() {
+        var bd = services.data().buffs();
+        SkillData sd = services.data().skills();
+        assertEquals(new dev.everplanet.server.skill.BuffData.OnHit(209715 / 1048576.0, 1071531), bd.onHit(1071501));
+        assertEquals(2070005L | 1L << 32, bd.linkedSkill(1071531));
+        assertEquals(2070005L | 30L << 32, bd.linkedSkill(bd.onHit(1071530).linkedBuff()));
+        assertEquals(null, sd.casterBuff(2070005, 1));
+        assertEquals(1060225L, sd.casterBuff(bd.linkedSkill(bd.onHit(1060223).linkedBuff()) & 0xffffffffL, 1));
+        assertEquals(null, bd.onHit(1011001));
+        assertEquals(64, java.util.stream.LongStream.rangeClosed(1000000, 1200000).filter(b -> bd.row(b) != null && bd.onHit(b) != null).count());
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {
