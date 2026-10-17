@@ -42,6 +42,8 @@ public final class Minions {
     private static final double DEFAULT_RUN = 18.0;
     private static final long DECOY_LIFE_MS = 10_000;
     private static final String TAUNT_TEXT = "도발";
+    /** MP in the pet's unit block (T3 2/2 sessions: 50). */
+    private static final int PET_MP = 50;
 
     private final GameSession s;
     private long nextInst = FIRST_INST;
@@ -91,7 +93,8 @@ public final class Minions {
         return GameSession.now();
     }
 
-    private long nextInst() {
+    /** the inst range shared by pets, decoys and guardians. */
+    long nextInst() {
         long i = nextInst++;
         if (nextInst > 0x2000ffffL) {
             nextInst = FIRST_INST;
@@ -137,8 +140,9 @@ public final class Minions {
         double run = cd.runSpeed(monster, DEFAULT_RUN);
         LiveMonster b = new LiveMonster(inst, monster, level, null, maxHp, null, new double[] {x, y}, new double[] {x, y}, null, run, run, false, true);
         pet = new Pet(inst, monster, level, skillLevel, expires, b, cd.attackProfile(monster, level, 0), run, hp == null ? maxHp : hp);
-        s.send("PcMinionAppear", GameMessages.minionAppear(inst, monster, skillLevel, cd.innateBuffs(monster), x, y, s.playerId(), s.ctx().clock().tickMs()),
-                String.format("gen(pet 0x%08X monster %d L%d HP %d at %d,%d: %s, T3 form)", inst, monster, level, maxHp, x, y, why));
+        s.send("PcMinionAppear", GameMessages.minionAppear(inst, monster, level, pet.hp, PET_MP, cd.innateBuffs(monster), x, y, s.playerId(),
+                        s.ctx().clock().tickMs()),
+                String.format("gen(pet 0x%08X monster %d L%d HP %d/%d at %d,%d: %s, T3 form)", inst, monster, level, pet.hp, maxHp, x, y, why));
         loop(pet, s.zoneGen());
     }
 

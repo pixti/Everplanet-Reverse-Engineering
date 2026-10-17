@@ -135,6 +135,7 @@ public final class Vitals {
             s.send("PdStatArchive", StatArchive.hpMp(pid, 0, null, null), "gen(HP 0 sync, localhost addition)");
         }
         s.send("PdOpenRebirthDlg", GameMessages.openRebirthDialog(0), "gen(revive window, field death: EXP lost 0)");
+        s.guardians().ownerDied();
         List<String> ch = new ArrayList<>();
         changes.forEach(x -> ch.add(String.format("slot %d %d %d->%d/%d", x.slot(), x.item(), x.before(), x.after(), x.max())));
         s.log(String.format("[DEATH] kind=field cause=%s map=%s position=%s hp_before=%d mp=%d exp=L%d %d (no EXP penalty, T1 2/2) durability_changes=%s",

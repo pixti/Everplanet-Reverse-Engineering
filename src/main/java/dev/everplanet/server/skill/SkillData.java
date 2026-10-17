@@ -664,11 +664,44 @@ public final class SkillData {
 
     /** dmgDamage / dmgAttrBonusBase / dmgAttrBonusRatio of a skill level (level entry over the base record), or null. */
     public DamageCoef damageCoef(long skill, int level) {
+        Map<Integer, Double> f = damageFields(skill, level);
+        if (f.isEmpty()) {
+            return null;
+        }
+        return new DamageCoef(f.getOrDefault(0, 1.0), f.getOrDefault(3, 0.0), f.getOrDefault(4, 0.0));
+    }
+
+    /**
+     * {multiplier, bonus damage} of SrDamage bit 0 / bit 1, or null: the guardian attacks 2071001 ['020000', 180.0] =
+     * '180의 원거리 속성 공격' / 2071002 ['030000', 1.0, 507.0] - tooltip '{dmgBonusDamage}의 추가적인 피해' (LIKELY).
+     * The level record's SrDamage stands alone when it has one (2020108 text '180의 원거리 공격', not 1.0 x attack + 180),
+     * else the base record's. The multiplier is 0 when bit 0 is absent.
+     */
+    public double[] damageAndBonus(long skill, int level) {
         JsonNode r = row(skill);
         if (r == null) {
             return null;
         }
         Map<Integer, Double> f = new HashMap<>();
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        for (JsonNode rec : new JsonNode[] {e, r.get("b16")}) {
+            if (rec != null && rec.isObject() && f.isEmpty()) {
+                for (JsonNode x : Json.values(rec)) {
+                    if ("SrDamage".equals(Json.action(x))) {
+                        f.putAll(srFields(x));
+                    }
+                }
+            }
+        }
+        return f.isEmpty() ? null : new double[] {f.getOrDefault(0, 0.0), f.getOrDefault(1, 0.0)};
+    }
+
+    private Map<Integer, Double> damageFields(long skill, int level) {
+        JsonNode r = row(skill);
+        Map<Integer, Double> f = new HashMap<>();
+        if (r == null) {
+            return f;
+        }
         JsonNode b16 = r.get("b16");
         if (b16 != null && b16.isObject()) {
             for (JsonNode x : Json.values(b16)) {
@@ -685,10 +718,7 @@ public final class SkillData {
                 }
             }
         }
-        if (f.isEmpty()) {
-            return null;
-        }
-        return new DamageCoef(f.getOrDefault(0, 1.0), f.getOrDefault(3, 0.0), f.getOrDefault(4, 0.0));
+        return f;
     }
 
     /** fields per flag bit of SrAreaEvent [1, 1, flags, ...] in bit order (bit 8 = shape, radius, ?). */

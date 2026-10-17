@@ -23,7 +23,10 @@ import java.util.Map;
  * New characters from the client's JobClassDb (Python reference account_store.new_character):
  * InitInven equipment (male / female column) + bag items, InitialQuickSlot, level-1 skills (LearnSkillClass of the
  * start job whose first SkillLearnReq costs 0 points at a level <= the start level). Start = map 257 at the position
- * T1 new characters arrived at (2/2; T3 3/3 also 257).
+ * T1 new characters arrived at (2/2; T3 3/3 also 257). Hero classes (Aron / Tani) start at level 30 in Riverrun town
+ * n3:1 (769): their self-accepted arrival quests 1702 / 1706 (QuestTable b27 = 1, b7 map group 768, b17 level 30, b21
+ * jobs 45 / 51) say they have just landed and the greeter NPC 4030162 waits at the dock; the spot = the map's
+ * interplanetary stop (AtlasDb type 2, posDummy stop1, 17.6 m from the NPC) - LIKELY, no hero creation was captured.
  *
  * <p>PqChaCreate [32 B pin token][wstr name][enc u32 class][enc u8 gender][enc u32 face][enc u32 skin][enc u8 skin
  * colour][enc u32 hair][enc u8 hair colour] - CONFIRMED 5/5 captures.
@@ -32,9 +35,13 @@ public final class CharacterFactory {
 
     public static final int START_MAP = 257;
     public static final List<Double> START_POS = List.of(65.10698699951172, 285.9067077636719, -3.3205599784851074);
+    public static final int HERO_START_MAP = 769;
+    /** n3:1 MoDummy stop1 (AtlasDb stop 10, type 2). */
+    public static final List<Double> HERO_START_POS = List.of(67.04373, 76.41713, -2.680001);
     /** Aron / Bomby start as their 2nd job at level 30 (K ContentDb hides cadet/regular; first SkillLearnReq level 30). */
     private static final Map<String, StartJob> SPECIAL_START = Map.of(
-            "aron", new StartJob("roseAron", 45, 30), "bomby", new StartJob("blastBomby", 51, 30));
+            "aron", new StartJob("roseAron", 45, 30, HERO_START_MAP, HERO_START_POS),
+            "bomby", new StartJob("blastBomby", 51, 30, HERO_START_MAP, HERO_START_POS));
     private static final Map<String, Integer> QUICK_TYPE = Map.of("skill", 1, "item", 2);
 
     /** a parsed PqChaCreate. */
@@ -57,8 +64,8 @@ public final class CharacterFactory {
         }
     }
 
-    /** start job of a class: JobClassDb job name, job byte, level. */
-    public record StartJob(String jobName, int job, int level) {
+    /** start of a class: JobClassDb job name, job byte, level, map and position. */
+    public record StartJob(String jobName, int job, int level, int map, List<Double> pos) {
     }
 
     /** a start quick slot of a class (JobClassDb QuickSlot). */
@@ -83,7 +90,8 @@ public final class CharacterFactory {
         if (s != null) {
             return s;
         }
-        return new StartJob("cadet" + Character.toUpperCase(cls.charAt(0)) + cls.substring(1), Progression.CLASS_JOBS.get(cls)[0], 1);
+        return new StartJob("cadet" + Character.toUpperCase(cls.charAt(0)) + cls.substring(1), Progression.CLASS_JOBS.get(cls)[0], 1,
+                START_MAP, START_POS);
     }
 
     private static Map<String, ClassData> loadJobDb(DataRoot root) {
@@ -193,8 +201,8 @@ public final class CharacterFactory {
         s.money = 0;
         s.records.putAll(inv.saveRecords());
         s.quickslots = quick;
-        s.map = START_MAP;
-        s.pos = new ArrayList<>(START_POS);
+        s.map = sj.map();
+        s.pos = new ArrayList<>(sj.pos());
         s.hpModel = 1;
         s.listLook = new ArrayList<>(List.of(1, 1));
         Map<String, Integer> look = new LinkedHashMap<>();

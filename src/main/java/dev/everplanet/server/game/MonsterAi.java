@@ -738,6 +738,7 @@ public final class MonsterAi {
         s.loot().durabilityLoss("durabilityLossChanceAtk", new int[] {16}, "hit dealt");
         if (m.hp > 0) {
             s.minions().assist(m);
+            s.guardians().ownerHit(m);
         }
         afterDamage(m);
     }

@@ -103,6 +103,7 @@ public final class Planets {
                     "gen(planet entry buff " + buff + ")");
         }
         s.buffs().resyncAfterZone("planet ack");
+        s.guardians().zoneEntered();
         Map<String, Object> fd = field();
         if (num(fd, "crop") != 0 || num(fd, "soil") != PlanetData.FIELD_SOIL) {
             sendField("again after the entry - GUESS: the field's place in the entry block is UNKNOWN");

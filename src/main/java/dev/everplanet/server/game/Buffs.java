@@ -56,9 +56,11 @@ public final class Buffs {
         if (old != null) {
             s.send("PdStatArchive", StatArchive.buff(pid, old.serial, old.buff, false, 0),
                     "gen(buff " + old.buff + " serial " + old.serial + " OFF: replaced)");
+            s.guardians().buffOff(old.buff, "buff " + old.buff + " replaced");
         }
         s.send("PdStatArchive", StatArchive.buff(pid, serial, buff, true, s.ctx().clock().tickMs()),
                 String.format("gen(buff %d %s serial %d ON, %s, duration %d ms)", buff, table().name(buff), serial, why, dur));
+        s.guardians().buffOn(buff);
         if (dur > 0) {
             s.after(dur / 1000.0, () -> expire(group, serial));
         }
@@ -108,6 +110,7 @@ public final class Buffs {
         }
         s.send("PdStatArchive", StatArchive.buff(s.playerId(), serial, b.buff, false, 0),
                 String.format("gen(buff %d serial %d OFF: duration %d ms over)", b.buff, serial, b.durationMs));
+        s.guardians().buffOff(b.buff, "buff " + b.buff + " over");
         if (b.next != null && !c.isDead()) {
             on(b.next, "next buff of " + b.buff + " (at expiry)");
         }
@@ -143,6 +146,7 @@ public final class Buffs {
         }
         s.send("PdStatArchive", StatArchive.buff(s.playerId(), b.serial, b.buff, false, 0),
                 String.format("gen(buff %d serial %d OFF: %s)", b.buff, b.serial, why));
+        s.guardians().buffOff(b.buff, "buff " + b.buff + " OFF: " + why);
         return true;
     }
 

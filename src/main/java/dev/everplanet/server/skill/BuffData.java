@@ -13,6 +13,8 @@ import dev.everplanet.server.data.Numbers;
  * b1  group (same-group buffs replace each other)   b4 name   b5 text   b8 level
  * b12 duration ms (absent = while the source lasts)  b13 tick ms
  * b18 nextBuffId / b19 nextBuffAttachAfter ms (CONFIRMED field names)   b21 periodic effect [?, 17 flat, stat, f32 value]
+ * b25 [1, id]: a GuardianTable id in 20 rows 1060070..89 (암흑 구슬 / 신성한 태양 of skills 2020108 / 2020116); other
+ *     tables elsewhere (1011001 -> 24000001)
  * </pre>
  */
 public final class BuffData {
@@ -32,12 +34,37 @@ public final class BuffData {
         }
     }
 
+    /** the guardian orb a buff brings: GuardianTable id, b2 [1, attack skill u64 (level << 32 | id), period ms]. */
+    public record Guardian(long id, long skill64, long periodMs) {
+    }
+
     private static final int STAT_MOVE_SPEED = 36;
 
     private final Lazy<DttbTable> table;
+    private final Lazy<DttbTable> guardians;
 
     public BuffData(DataRoot root) {
         this.table = Lazy.of(() -> root.kTable("BuffTable"));
+        this.guardians = Lazy.of(() -> root.kTable("GuardianTable"));
+    }
+
+    /** the guardian of a buff (BuffTable b25 naming a GuardianTable row), or null. */
+    public Guardian guardian(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b25 = r == null ? null : r.get("b25");
+        if (Json.size(b25) < 2 || !Json.isInt(b25.get(1))) {
+            return null;
+        }
+        long id = Json.asLong(b25.get(1));
+        JsonNode g = guardians.get().row(id);
+        if (g == null) {
+            return null;
+        }
+        JsonNode b2 = g.get("b2");
+        if (Json.size(b2) < 3 || !Json.isInt(b2.get(1))) {
+            return new Guardian(id, 0, 0);
+        }
+        return new Guardian(id, Json.asLong(b2.get(1)), Json.intOr(b2.get(2), 0));
     }
 
     public JsonNode row(long buff) {

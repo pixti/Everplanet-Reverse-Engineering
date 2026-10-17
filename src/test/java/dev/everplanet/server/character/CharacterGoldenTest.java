@@ -100,6 +100,9 @@ class CharacterGoldenTest {
             assertEquals(want.path("quickslots").toString(), CharacterStore.MAPPER.valueToTree(s.quickslots).toString(), "quick slots of class " + cls);
             byte[] entry = CharacterListSerializer.entry(s, cls, false, 0);
             assertEquals(e.getValue().path("prChaCreate").asText(), hex(CharacterListSerializer.prChaCreate(0, entry)));
+            // hero classes (8 Aron, 9 Tani): level 30 at Riverrun n3:1 stop1 (quests 1702 / 1706); the rest map 257
+            assertEquals(cls >= 8 ? CharacterFactory.HERO_START_MAP : CharacterFactory.START_MAP, s.map, "start map of class " + cls);
+            assertEquals(cls >= 8 ? 30 : 1, s.level, "start level of class " + cls);
         }
     }
 

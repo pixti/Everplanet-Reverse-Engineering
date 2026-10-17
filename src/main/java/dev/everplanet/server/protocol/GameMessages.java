@@ -105,21 +105,48 @@ public final class GameMessages {
                 .u16(x1).u16(y1).f32((float) range).f32((float) speed).toBytes();
     }
 
-    private static final byte[] MINION_FLAGS = HexFormat.of().parseHex("000000000000060200000000");
-    private static final byte[] MINION_TAG = HexFormat.of().parseHex("01012f57995201");
+    /**
+     * the unit block of a server-run unit (StatArchive reader T1 0x975ab0, bits in reader order): byte10 0x02 [inst],
+     * 0x04 [u8 1][u8 side] (decoy 6, pet 1), byte0 0x01 [u8 level] / 0x02 [vint HP] / 0x04 [vint MP], byte11 0x02 the
+     * buff list count that follows. The T3 pet block "07 .. 06 02 | inst | 01 01 | 2f | 57 99 | 52 01" = level 47,
+     * HP 4919, MP 50 (Java read the mask byte as a 'skill level 7' and the values as a constant tag before).
+     */
+    private static PacketWriter unitBlock(PacketWriter w, long inst, int side, int level, Integer hp, Integer mp, boolean buffList) {
+        int b0 = 0x01 | (hp != null ? 0x02 : 0) | (mp != null ? 0x04 : 0);
+        w.u8(b0).zeros(9).u8(0x06).u8(buffList ? 0x02 : 0).zeros(3).u8(0);
+        w.u32(inst).u8(1).u8(side).u8(level);
+        if (hp != null) {
+            w.vint(hp);
+        }
+        if (mp != null) {
+            w.vint(mp);
+        }
+        return w;
+    }
 
     /**
-     * PcMinionAppear (T3 41/41, 141 B): [inst][monster][1][0][u32 7 = the summon skill level (GUESS)][12 B flags]
-     * [inst][7 B tag, constant per session][n][(u32 i, u32 buff, 9 x 0, u8 1, 10 x 0) x n = the MonsterTable b31 buffs]
+     * PcMinionAppear (T3 41/41, 141 B): [inst][monster][1][0][unit block: level, HP, MP, buffs]
+     * [n][(u32 i, u32 buff, 9 x 0, u8 1, 10 x 0) x n = the MonsterTable b31 buffs]
      * [4 x 0][x][y][u8 3][11 x 0][owner][x][y][x][y][u32 tick][1][1].
      */
-    public static byte[] minionAppear(long inst, long monster, int skillLevel, List<Long> buffs, int x, int y, long owner, long tick) {
-        PacketWriter w = PacketWriter.message("PcMinionAppear").u32(inst).u32(monster).u32(1).u32(0).u32(skillLevel).bytes(MINION_FLAGS)
-                .u32(inst).bytes(MINION_TAG).u32(buffs.size());
+    public static byte[] minionAppear(long inst, long monster, int level, int hp, int mp, List<Long> buffs, int x, int y, long owner, long tick) {
+        PacketWriter w = unitBlock(PacketWriter.message("PcMinionAppear").u32(inst).u32(monster).u32(1).u32(0), inst, 1, level, hp, mp, true)
+                .u32(buffs.size());
         for (int i = 0; i < buffs.size(); i++) {
             w.u32(i + 1).u32(buffs.get(i)).zeros(9).u8(1).zeros(10);
         }
         return w.zeros(4).u16(x).u16(y).u8(3).zeros(11).u32(owner).u16(x).u16(y).u16(x).u16(y).u32(tick).u8(1).u8(1).toBytes();
+    }
+
+    /**
+     * PcGuardianAppear (T1 reader 0x6fa280, never captured): [inst][GuardianTable id][owner u32][u8 owner kind][u8 1]
+     * [x][y][unit block]. Handler 0xaa9ee0 -> CzGuardian 0x6e7830: the {u32, u8, u8} triple is the owner reference
+     * (kind 1 / 3 -> the id is looked up as a unit, 0x6e80c0 follows its position). Kind 1 = player (LIKELY). The unit
+     * block carries the level (T3 #153: the client picks a combat preset by it, the 40 B form without it stalled).
+     */
+    public static byte[] guardianAppear(long inst, long guardian, long owner, int x, int y, int level) {
+        return unitBlock(PacketWriter.message("PcGuardianAppear").u32(inst).u32(guardian).u32(owner).u8(1).u8(1).u16(x).u16(y), inst, 1, level,
+                null, null, false).toBytes();
     }
 
     private static final byte[] DECOY_FLAGS = HexFormat.of().parseHex("03000000000000000000060000000000");

@@ -124,6 +124,18 @@ class RulesGoldenTest {
         assertEquals("76", cd.presetRow(4).get("maxHp"));
     }
 
+    /** guardian orbs: buff 1060070 (2020108 L1) -> GuardianTable 23000001 attacking with 2071001 L1 '180' every 2 s. */
+    @Test
+    void guardians() {
+        var bd = services.data().buffs();
+        assertEquals(new dev.everplanet.server.skill.BuffData.Guardian(23000001, 2071001L | 1L << 32, 2000), bd.guardian(1060070));
+        assertEquals(new dev.everplanet.server.skill.BuffData.Guardian(23000110, 2071002L | 10L << 32, 2000), bd.guardian(1060089));
+        assertEquals(null, bd.guardian(1011001));
+        SkillData sd = services.data().skills();
+        assertEquals(List.of(0.0, 180.0), java.util.Arrays.stream(sd.damageAndBonus(2071001, 1)).boxed().toList());
+        assertEquals(List.of(1.0, 507.0), java.util.Arrays.stream(sd.damageAndBonus(2071002, 1)).boxed().toList());
+    }
+
     /** RecipeTable decoding: 10152001 힘 증가 보약 I (2 kinds of materials, 5 % great success x2), 10136012 five materials. */
     @Test
     void recipes() {
