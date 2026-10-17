@@ -213,6 +213,7 @@ public final class CharacterFactory {
         look.put("hair_colour", req.hairColour());
         s.look = look;
         s.created = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        s.introSeen = false;
         return s;
     }
 }

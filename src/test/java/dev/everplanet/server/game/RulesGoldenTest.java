@@ -175,6 +175,14 @@ class RulesGoldenTest {
         assertEquals(2160110L | 1L << 32, services.data().skills().sourceSkill(1061161));
     }
 
+    /** airship intro: the T1 entry tail 01 00 00 00 00 00 becomes the new-character tail 01 01 00 00 00 01 (T1 1/1). */
+    @Test
+    void introTail() {
+        java.util.HexFormat hx = java.util.HexFormat.of();
+        assertEquals("ffffffff00000000010100000001", hx.formatHex(EntryHandlers.withIntro(hx.parseHex("ffffffff00000000010000000000"))));
+        assertEquals("ffffffff00000000030203000000", hx.formatHex(EntryHandlers.withIntro(hx.parseHex("ffffffff00000000030203000000"))));
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

@@ -223,6 +223,9 @@ public final class EntryHandlers {
         s.log("PuChaEnterServer " + body.length + " B, tokenB " + (ok ? "MATCH" : "MISMATCH/absent (answered anyway)"));
         ctx.mark(ctx.hasReached(Milestone.CHA_OUT) ? Milestone.REENTER_SERVER : Milestone.ENTER_SERVER, c.id());
         Navigation.Move mz = entryMoveZone(s);
+        if (s.player().takeIntro() && CharacterFactory.START_MAP == MoveZone.mapId(mz.moveZone())) {
+            mz = new Navigation.Move(withIntro(mz.moveZone()), mz.how() + " + airship intro (first entry of a new character)");
+        }
         s.sendMoveZone(mz.moveZone(), false, mz.how());
         ctx.mark(Milestone.MOVE_ZONE, c.id());
     }
@@ -281,6 +284,22 @@ public final class EntryHandlers {
         PacketReader r = new PacketReader(mv.moveZone(), 36);
         return new Navigation.Move(mv.moveZone(), String.format("built(saved map %d at %s %.2f,%.2f,%.2f)", m, arr != null ? what : mv.how(), r.f32(), r.f32(),
                 r.f32()));
+    }
+
+    /**
+     * the entry form's tail [u8 1][u8][u8][u8 planet 0][u8 +78][u8 +79] with the new-character values: T1's first entry
+     * of a new character (1/1, map 257 stop0) ends 01 01 00 00 00 01 where every other T1 entry ends 01 00 00 00 00 00,
+     * T3's four new characters 01 01 00 00 01 01 - the client's airship intro (T3 '새 캐릭터 첫 접속 비행선 컷신'). LIKELY.
+     */
+    static byte[] withIntro(byte[] mz) {
+        int n = mz.length;
+        if (n < 6 || mz[n - 6] != 1 || mz[n - 3] != 0) {
+            return mz;
+        }
+        byte[] b = mz.clone();
+        b[n - 5] = 1;
+        b[n - 1] = 1;
+        return b;
     }
 
     /** the captured default entry with this session's character id (+28). */

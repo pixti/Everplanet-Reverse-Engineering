@@ -71,6 +71,7 @@ public final class PlayerCharacter {
     private String keyActionMap;
     private String chaOption;
     private Integer chaFlags;
+    private boolean introPending;
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
     private Long riding;
@@ -202,6 +203,7 @@ public final class PlayerCharacter {
         c.keyActionMap = s.keyActionMap;
         c.chaOption = s.chaOption;
         c.chaFlags = s.chaFlags;
+        c.introPending = s.introSeen != null && !s.introSeen;
         c.extra.putAll(s.extra());
         return c;
     }
@@ -275,6 +277,7 @@ public final class PlayerCharacter {
         s.keyActionMap = keyActionMap;
         s.chaOption = chaOption;
         s.chaFlags = chaFlags;
+        s.introSeen = introPending ? Boolean.FALSE : null;
         extra.forEach(s::putExtra);
         return s;
     }
@@ -485,6 +488,13 @@ public final class PlayerCharacter {
 
     public synchronized void setChaFlags(int flags) {
         chaFlags = flags;
+    }
+
+    /** true once for a new character's first game-server entry (the airship intro), then false. */
+    public synchronized boolean takeIntro() {
+        boolean p = introPending;
+        introPending = false;
+        return p;
     }
 
     /** records a title; false when it was owned already. */

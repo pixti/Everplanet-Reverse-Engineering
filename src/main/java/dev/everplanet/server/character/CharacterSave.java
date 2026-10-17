@@ -107,6 +107,9 @@ public class CharacterSave {
     public String chaOption;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer chaFlags;
+    /** Java only: false for a new character until its first game-server entry (airship intro, WORK.md 4.59); null = seen. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Boolean introSeen;
 
     private final Map<String, Object> extra = new TreeMap<>();
 
