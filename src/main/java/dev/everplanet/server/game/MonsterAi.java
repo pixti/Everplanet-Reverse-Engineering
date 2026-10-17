@@ -481,15 +481,25 @@ public final class MonsterAi {
      * still for the slide. Returns {direction, sequence}.
      */
     public int[] knockback(LiveMonster m, double[] from, double worldDist) {
+        double[] p = m.settle(now());
+        return slide(m, from == null ? 4 : pushDir(from[0], from[1], p[0], p[1]), worldDist, "KNOCKBACK");
+    }
+
+    /** a pull skill: the same slide, along the table direction from the monster towards the caster (WORK.md 4.53). */
+    public int[] pull(LiveMonster m, double[] toward, double worldDist) {
+        double[] p = m.settle(now());
+        return slide(m, pushDir(p[0], p[1], toward[0], toward[1]), worldDist, "PULL");
+    }
+
+    private int[] slide(LiveMonster m, int dir, double worldDist, String what) {
         double now = now();
         double[] p = m.settle(now);
-        int dir = from == null ? 4 : pushDir(from[0], from[1], p[0], p[1]);
         double len = Math.hypot(PUSH_DIRS[dir][0], PUSH_DIRS[dir][1]);
         double d = worldDist * 4;                                  // world -> packet units (T1 player slides 2.02 / 2.03 / 2.93)
         m.pos = new double[] {Math.rint(p[0] + PUSH_DIRS[dir][0] / len * d), Math.rint(p[1] + PUSH_DIRS[dir][1] / len * d)};
         m.moveSeq++;
         m.holdUntil = Math.max(m.holdUntil, now + KNOCKBACK_HOLD_S);
-        s.log(String.format("AI KNOCKBACK 0x%08X %.1f m dir %d: (%d,%d) -> (%d,%d), move seq %d", m.inst, worldDist, dir,
+        s.log(String.format("AI %s 0x%08X %.1f m dir %d: (%d,%d) -> (%d,%d), move seq %d", what, m.inst, worldDist, dir,
                 (int) p[0], (int) p[1], (int) m.pos[0], (int) m.pos[1], m.moveSeq));
         return new int[] {dir, m.moveSeq};
     }

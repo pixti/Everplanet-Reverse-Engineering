@@ -49,7 +49,7 @@ public final class SkillHandlers {
                 .register("PuCharUseSkill_Teleport", (c, b) -> teleport(c.game(), b))
                 .register("PuCharUseSkill_Buff", (c, b) -> buff(c.game(), b))
                 .register("PuCharUseSkill_BuffDetach", (c, b) -> buffDetach(c.game(), b))
-                .register("PuCharUseSkill_ForceMove", (c, b) -> acknowledge(c.game(), b, "ForceMove"))
+                .register("PuCharUseSkill_ForceMove", (c, b) -> forceMove(c.game(), b))
                 .register("PuCharUseSkill_Drain", (c, b) -> acknowledge(c.game(), b, "Drain"))
                 .register("PuCharUseSkill_PlayWith", (c, b) -> acknowledge(c.game(), b, "PlayWith"))
                 .register("PuCharUseSkill_SimpleHandler", (c, b) -> c.game().minions().summon(b))
@@ -68,12 +68,17 @@ public final class SkillHandlers {
 
     /** the per-target archives of a Dd request; [] for a swing without a target. */
     static List<byte[]> ddArchives(byte[] req) {
+        return archives(req, 38);
+    }
+
+    /** per-target archives after the u32 count at {@code countAt} (Dd 38, ForceMove 21). */
+    static List<byte[]> archives(byte[] req, int countAt) {
         List<byte[]> out = new ArrayList<>();
-        if (req.length < 43 || req[38] == 0) {
+        if (req.length < countAt + 5 || req[countAt] == 0) {
             return out;
         }
-        int n = req[38] & 0xff;
-        int p = 42;
+        int n = req[countAt] & 0xff;
+        int p = countAt + 4;
         List<Integer> starts = new ArrayList<>();
         while (starts.size() < n && p + 30 <= req.length) {
             starts.add(p);
@@ -183,7 +188,12 @@ public final class SkillHandlers {
      * monster AI (stun, slow) is not modelled.
      */
     static void hitBuffs(GameSession s, LiveMonster m, long skill, int level) {
-        for (SkillData.HitBuff hb : s.data().skills().hitBuffs(skill, level)) {
+        debuffs(s, m, skill, s.data().skills().hitBuffs(skill, level));
+    }
+
+    /** buff elements ON on a monster (chance rolled), their AI effect, OFF after the BuffTable duration. */
+    static void debuffs(GameSession s, LiveMonster m, long skill, List<SkillData.HitBuff> list) {
+        for (SkillData.HitBuff hb : list) {
             if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
                 continue;
             }
@@ -202,6 +212,56 @@ public final class SkillHandlers {
                 });
             }
         }
+    }
+
+    // ---- pull skills (PuCharUseSkill_ForceMove) ------------------------------------------------------------------------
+
+    /**
+     * PuCharUseSkill_ForceMove [skill64][tick][u8][u16 x][u16 y][n][per-target archives] - the client's sender T1
+     * 0x45b060 builds the archives like a Dd's (target, byte12 0x20 hit ms staggered over a ±90° fan, hit element
+     * flags 1|0x40). Never captured (T1/T2/T3). GUESS (WORK.md 4.53): answered like a Dd - each archive echoed with the
+     * monster's HP and the knockback tail of 4.50 pointing at the caster, distance = how far the monster is beyond the
+     * SrForceMove stop distance; the skill's own SrBuff list (stun / taunt / slow) lands on each target; bosses (rank
+     * 4 / 5, '보스급 몬스터에게는 통하지 않습니다') are not moved. Then the cast answer of other uncaptured kinds.
+     */
+    void forceMove(GameSession s, byte[] body) {
+        if (body.length < 25 || s.player().isDead()) {
+            acknowledge(s, body, "ForceMove");
+            return;
+        }
+        long skill64 = new PacketReader(body, 4).u64();
+        long sk = skill64 & 0xffffffffL;
+        int lvl = (int) Math.max(1, skill64 >>> 32);
+        double[] pull = s.data().skills().pull(sk, lvl);
+        List<byte[]> arcs = archives(body, 21);
+        PacketReader r = new PacketReader(body, 17);
+        double[] from = {r.u16(), r.u16()};
+        List<SkillData.HitBuff> buffs = s.data().skills().skillBuffs(sk, lvl);
+        for (byte[] arc : arcs) {
+            long tgt = target(arc);
+            LiveMonster m = s.zoneMonsters().get(tgt);
+            if (m == null || m.hp <= 0) {
+                s.log(String.format("ForceMove target 0x%08X: no living monster of the current zone - not answered", tgt));
+                continue;
+            }
+            // the four pull skills carry no SrDamage: the HP stays (the element's value field is not trusted here)
+            double[] at = m.position(GameSession.now());
+            double dist = pull == null ? 0 : Math.hypot(at[0] - from[0], at[1] - from[1]) / 4 - pull[0];
+            boolean boss = m.rank() >= 4;
+            if (m.hp > 0 && dist > 0.25 && !boss && s.options().monsterMove()) {
+                int[] k = s.monsters().pull(m, from, dist);
+                s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp, k[0], dist, k[1]), String.format(
+                        "gen(pull skill %d L%d 0x%08X %d -> HP %d, pulled %.1f m dir %d seq %d - GUESS form)", sk, lvl, tgt, m.monsterId, m.hp, dist, k[0], k[1]));
+            } else {
+                s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp), String.format("gen(pull skill %d L%d 0x%08X %d -> HP %d, not moved (%s) - GUESS form)",
+                        sk, lvl, tgt, m.monsterId, m.hp, boss ? "boss" : dist <= 0.25 ? "already near" : "no move"));
+            }
+            if (m.hp > 0) {
+                debuffs(s, m, sk, buffs);
+            }
+            s.monsters().afterHit(m);
+        }
+        acknowledge(s, body, "ForceMove");
     }
 
     // ---- area skills (server-judged) -------------------------------------------------------------------------------------

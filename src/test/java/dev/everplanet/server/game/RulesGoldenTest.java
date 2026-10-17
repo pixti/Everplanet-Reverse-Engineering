@@ -136,6 +136,18 @@ class RulesGoldenTest {
         assertEquals(List.of(1.0, 507.0), java.util.Arrays.stream(sd.damageAndBonus(2071002, 1)).boxed().toList());
     }
 
+    /** pull skills (PuCharUseSkill_ForceMove): SrForceMove [12, stop, ?] and their own SrBuff lists. */
+    @Test
+    void pullSkills() {
+        SkillData sd = services.data().skills();
+        assertEquals(List.of(1.0, 30.0), java.util.Arrays.stream(sd.pull(2010134, 1)).boxed().toList());
+        assertEquals(List.of(2.0, 10.0), java.util.Arrays.stream(sd.pull(2160005, 3)).boxed().toList());
+        assertEquals(null, sd.pull(2030010, 1));
+        assertEquals(List.of(new SkillData.HitBuff(1021012, 1.0), new SkillData.HitBuff(1071171, 1.0), new SkillData.HitBuff(1071172, 1.0)),
+                sd.skillBuffs(2010134, 1));
+        assertEquals(List.of(new SkillData.HitBuff(1071219, 1.0)), sd.skillBuffs(2020119, 5));
+    }
+
     /** RecipeTable decoding: 10152001 힘 증가 보약 I (2 kinds of materials, 5 % great success x2), 10136012 five materials. */
     @Test
     void recipes() {

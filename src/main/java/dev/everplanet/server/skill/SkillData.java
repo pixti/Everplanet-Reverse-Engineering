@@ -631,6 +631,73 @@ public final class SkillData {
     }
 
     /**
+     * a pull skill (PuCharUseSkill_ForceMove): top-level SrForceMove [12, stop m, ?] of the level entry or b16 -
+     * 2010134 매의 발톱 [12, 1.0, 30.0], 2040012 당겨 베기 [12, 1.0, 30.0], 2160005 끌어내기 [12, 2.0, 10.0], 2020119 검은 회오리
+     * [12, 8.0, 10.0]. Returns {stop distance, third value} or null. Reading the first float as the distance from the
+     * caster where the pulled monster stops is a GUESS (texts '끌어와', '앞 쪽으로 끌어 모읍니다').
+     */
+    public double[] pull(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null) {
+            return null;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
+            if (scope == null || !scope.isObject()) {
+                continue;
+            }
+            for (JsonNode x : Json.values(scope)) {
+                JsonNode v = Json.values(x);
+                if ("SrForceMove".equals(Json.action(x)) && Json.size(v) >= 3 && Json.intOr(v.get(0), 0) == 12) {
+                    return new double[] {Numbers.f32Bits(Json.asLong(v.get(1))), Numbers.f32Bits(Json.asLong(v.get(2)))};
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * the skill's own SrBuff list (not inside an SrDamage): [1, n, (flags, buff, chance /2^20 when flags & 2) x n] of
+     * the level entry, else b16 - 2010134 [1, 3, 1, 1021012, 1, 1071171, 1, 1071172] = 기절 + 도발 1 + 도발 2.
+     */
+    public List<HitBuff> skillBuffs(long skill, int level) {
+        JsonNode r = row(skill);
+        List<HitBuff> out = new ArrayList<>();
+        if (r == null) {
+            return out;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
+            if (scope == null || !scope.isObject() || !out.isEmpty()) {
+                continue;
+            }
+            for (JsonNode x : Json.values(scope)) {
+                JsonNode v = Json.values(x);
+                if (!"SrBuff".equals(Json.action(x)) || Json.size(v) < 4) {
+                    continue;
+                }
+                int n = (int) Json.intOr(v.get(1), 1);
+                int p = 2;
+                for (int i = 0; i < n && p + 1 < v.size(); i++) {
+                    long flags = Json.intOr(v.get(p), 1);
+                    if (!Json.isInt(v.get(p + 1))) {
+                        break;
+                    }
+                    long buff = Json.asLong(v.get(p + 1));
+                    double chance = 1.0;
+                    p += 2;
+                    if ((flags & 2) != 0 && p < v.size()) {
+                        chance = Json.intOr(v.get(p), 1048576) / 1048576.0;
+                        p++;
+                    }
+                    out.add(new HitBuff(buff, chance));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
      * knockback distance (world units) of a player skill level: SrForceMove [1, f32] inside the SrDamage of b16 or the
      * level entry (2030010 휘둘러 치기 3.0 etc.), 0 = none. The level entry wins.
      */
