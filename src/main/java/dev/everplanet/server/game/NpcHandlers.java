@@ -282,6 +282,10 @@ public final class NpcHandlers {
             s.log("PqQuestAccept quest " + q + ": not in QuestTable - not answered");
             return;
         }
+        if (s.data().contentKr().quests().contains(q)) {     // ContentDb kr hiddenQuest (T3 Q-9: 12 quests refused)
+            s.log("PqQuestAccept quest " + q + ": hidden in Korea (ContentDb kr hiddenQuest) - not answered");
+            return;
+        }
         Long talk = s.dialogNpc() == null ? null : s.services().npcs().tableId(s.dialogNpc());
         if (rule.giver() != 0 && (talk == null || talk != rule.giver())) {
             s.log("PqQuestAccept quest " + q + ": dialog NPC " + talk + " is not the giver " + rule.giver() + " (QuestTable b15) - not answered");
