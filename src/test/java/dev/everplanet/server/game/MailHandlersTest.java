@@ -114,9 +114,9 @@ class MailHandlersTest {
             c.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
             c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
             List<byte[]> got = c.exchange(HexFormat.of().parseHex("3917c05300e93225"));          // T3 PqAttendanceReward
-            assertEquals(2, got.size());
+            // T3 2nd capture: answer only - no PdPostUnreadList before the post box was opened (K 0x7b2190 null window)
+            assertEquals(1, got.size());
             assertEquals("3a93f7220000000000000000000000000000000000000000", hex(got.get(0)));
-            assertTrue(hex(got.get(1)).startsWith("61f915500100000001"), "one unread post, id 1");
             assertEquals(1, c.exchange(HexFormat.of().parseHex("3917c05301f2b722")).size(), "second check-in: answer only");
             List<byte[]> read = c.exchange(PacketWriter.message("PqPostRead").u32(1).toBytes());
             assertEquals(1, read.size());

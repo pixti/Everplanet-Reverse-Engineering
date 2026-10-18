@@ -100,6 +100,7 @@ public final class MailHandlers {
 
     /** the post box of the mailbox NPC service (14). */
     static void openPostBox(GameSession s) {
+        s.setPostBoxOpened();
         List<Mailbox.Post> posts = s.player().mailbox().all();
         s.send("PdOnOpenPostBox", postBox(posts), "gen(post box: " + posts.size() + " posts, T3 form)");
     }
@@ -133,8 +134,14 @@ public final class MailHandlers {
             box.add(ATTENDANCE_SENDER, BONUS_TITLE, days + "일 출석 보상입니다.", r.item(), r.count(), now);
         }
         s.save("attendance");
-        s.send("PdPostUnreadList", unreadList(box.unread()), "gen(attendance day " + days + " of month " + month + ": " + rewards.size()
-                + " daily + " + bonus.size() + " bonus posts)");
+        // K 0x7b2190 fills the 'postBox' window without a null check: a list of 1+ posts before the window exists crashes
+        // the client (T3 #70, relog crash after a new-character reward post) - only after the post box was opened here
+        if (s.postBoxOpened()) {
+            s.send("PdPostUnreadList", unreadList(box.unread()), "gen(attendance day " + days + " of month " + month + ": " + rewards.size()
+                    + " daily + " + bonus.size() + " bonus posts)");
+        } else {
+            s.log("attendance day " + days + ": " + (rewards.size() + bonus.size()) + " posts stored, PdPostUnreadList held back (post box not opened yet)");
+        }
     }
 
     void read(GameSession s, byte[] body) {

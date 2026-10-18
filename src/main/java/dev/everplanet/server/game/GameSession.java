@@ -422,6 +422,17 @@ public final class GameSession {
         return ddCalibration;
     }
 
+    private boolean postBoxOpened;
+
+    /** the post box window exists on the client once PdOnOpenPostBox went out in this connection. */
+    void setPostBoxOpened() {
+        postBoxOpened = true;
+    }
+
+    boolean postBoxOpened() {
+        return postBoxOpened;
+    }
+
     int nextHealSeq() {
         healSeq = healSeq % 250 + 1;
         return healSeq;
