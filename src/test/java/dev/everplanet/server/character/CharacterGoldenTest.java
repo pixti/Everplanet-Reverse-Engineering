@@ -82,6 +82,28 @@ class CharacterGoldenTest {
         });
     }
 
+    /** repeatable quests: out of the bitmap, in the raw_e list as count << 16 | quest (T3 0x00010DEB = 3563); periods end. */
+    @Test
+    void repeatableQuests() {
+        long mon = java.time.LocalDate.of(2026, 10, 19).toEpochDay();       // a Monday
+        QuestLog q = new QuestLog();
+        q.accept(3563);
+        q.completeRepeat(3563, QuestLog.DAILY, mon);
+        q.completeRepeat(98, QuestLog.WEEKLY, mon);
+        assertEquals(false, q.isCompleted(3563));
+        assertEquals(java.util.List.of(98L | 1L << 16, 0x00010DEBL), q.repeatList(mon));
+        q.completeRepeat(3563, QuestLog.DAILY, mon);
+        assertEquals(java.util.List.of(98L | 1L << 16, 3563L | 2L << 16), q.repeatList(mon));
+        assertEquals(java.util.List.of(98L | 1L << 16), q.repeatList(mon + 1));        // Tuesday: the daily one is over
+        assertEquals(java.util.List.of(98L | 1L << 16), q.repeatList(mon + 2));        // Wednesday
+        assertEquals(java.util.List.of(), q.repeatList(mon + 3));                      // Thursday: weekly reset
+        CharacterSave save = new CharacterSave();
+        save.repeatQuests.put("3563", java.util.List.of(1, (int) java.time.LocalDate.now().toEpochDay(), QuestLog.DAILY));
+        byte[] rawE = new byte[18];
+        rawE[8] = (byte) 0xff;
+        assertEquals("01000000eb0d0100" + "00000000ff000000000000", hex(ChaSelectSerializer.repeatList(rawE, save)).substring(0, 16) + hex(ChaSelectSerializer.repeatList(rawE, save)).substring(16, 38));
+    }
+
     /** PrChaSelect raw_tail client settings: key map blob at 45, flags byte, 8 B option struct (WORK.md 4.58). */
     @Test
     void clientSettingsInTheTail() {

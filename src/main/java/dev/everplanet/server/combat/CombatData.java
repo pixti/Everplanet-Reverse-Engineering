@@ -171,6 +171,18 @@ public final class CombatData {
         return monsters.get().row(monster);
     }
 
+    /** MonsterTable b14 isPonderous (field name CONFIRMED): a heavy monster nothing pushes or pulls (T3 #267). */
+    public boolean ponderous(long monster) {
+        JsonNode r = monsterRow(monster);
+        return r != null && dev.everplanet.server.data.Json.truthy(r.get("b14"));
+    }
+
+    /** MonsterTable b19 isNoStunImmobilize (field name CONFIRMED): stun / immobilize debuffs do not hold it (T3 #261). */
+    public boolean noStunImmobilize(long monster) {
+        JsonNode r = monsterRow(monster);
+        return r != null && dev.everplanet.server.data.Json.truthy(r.get("b19"));
+    }
+
     /** max HP = DefaultPreset[level].maxHp x preset hpMultiplier x hpModRate_rank (CONFIRMED 664/667 captured appears). */
     public Integer monsterMaxHp(long monster, int level, int rank) {
         List<Map<String, String>> rows = presets.get().rows();

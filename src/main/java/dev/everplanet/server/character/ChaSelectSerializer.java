@@ -121,6 +121,23 @@ public final class ChaSelectSerializer {
         return index < WORN ? index : 200 * (1 + (index - WORN) / 24) + (index - WORN) % 24;
     }
 
+    /**
+     * raw_e = [list +0xb98][list +0xba8][u8][u8][list][list] (T1 reader 0xa12630 after the active quests): the first list
+     * carries the repeatable quests done in the current period as count << 16 | quest (T3 4/4: 0x00010DEB = daily 3563
+     * once), which the completed bitmap leaves out. The template's list is empty.
+     */
+    static byte[] repeatList(byte[] rawE, CharacterSave save) {
+        if (rawE.length < 4 || rawE[0] != 0 || rawE[1] != 0 || rawE[2] != 0 || rawE[3] != 0 || save.repeatQuests == null || save.repeatQuests.isEmpty()) {
+            return rawE;
+        }
+        QuestLog q = new QuestLog();
+        q.loadRepeats(save.repeatQuests);
+        List<Long> list = q.repeatList(java.time.LocalDate.now().toEpochDay());
+        PacketWriter w = new PacketWriter(rawE.length + 4 * list.size()).u32(list.size());
+        list.forEach(w::u32);
+        return w.bytes(java.util.Arrays.copyOfRange(rawE, 4, rawE.length)).toBytes();
+    }
+
     /** raw_tail offsets (T1 reader 0xa12630 after the quick slots +0xbdc): 32 B, 2 empty lists, u8, empty list = 45 B. */
     private static final int TAIL_KEYMAP = 45;
     private static final int OPTION_LEN = 8;
@@ -168,6 +185,9 @@ public final class ChaSelectSerializer {
                 }
                 if (g.name().equals("raw_inv_layout")) {
                     raw = inventoryLayout();
+                }
+                if (g.name().equals("raw_e")) {
+                    raw = repeatList(raw, save);
                 }
                 if (g.name().equals("raw_tail")) {
                     raw = clientSettings(raw, save);

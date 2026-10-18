@@ -229,6 +229,10 @@ public final class EntryHandlers {
         s.log("PuChaEnterServer " + body.length + " B, tokenB " + (ok ? "MATCH" : "MISMATCH/absent (answered anyway)"));
         ctx.mark(ctx.hasReached(Milestone.CHA_OUT) ? Milestone.REENTER_SERVER : Milestone.ENTER_SERVER, c.id());
         s.buffs().dropLogoutBuffs();
+        if (s.player().quests().expireRepeats(java.time.LocalDate.now().toEpochDay())) {
+            s.log("repeatable quests: finished periods dropped at login (daily / weekly Thursday)");
+        }
+        scheduleMidnight(s);
         Navigation.Move mz = entryMoveZone(s);
         if (s.player().takeIntro() && CharacterFactory.START_MAP == MoveZone.mapId(mz.moveZone())) {
             mz = new Navigation.Move(withIntro(mz.moveZone()), mz.how() + " + airship intro (first entry of a new character)");
@@ -291,6 +295,23 @@ public final class EntryHandlers {
         PacketReader r = new PacketReader(mv.moveZone(), 36);
         return new Navigation.Move(mv.moveZone(), String.format("built(saved map %d at %s %.2f,%.2f,%.2f)", m, arr != null ? what : mv.how(), r.f32(), r.f32(),
                 r.f32()));
+    }
+
+    /**
+     * local midnight while playing: the daily repeatable quests open again - PdClearDailyQuest (empty body, T3 1/1 at
+     * 00:00:11) and the server's period list cleared (weekly ones on a Thursday). WORK.md 4.66.
+     */
+    private static void scheduleMidnight(GameSession s) {
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        double secs = java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() / 1000.0 + 1.0;
+        s.after(secs, () -> {
+            if (s.closed()) {
+                return;
+            }
+            s.player().quests().clearDaily(java.time.LocalDate.now().toEpochDay());
+            s.send("PdClearDailyQuest", PacketWriter.message("PdClearDailyQuest").toBytes(), "gen(midnight: daily quests open again, T3 form)");
+            scheduleMidnight(s);
+        });
     }
 
     /**

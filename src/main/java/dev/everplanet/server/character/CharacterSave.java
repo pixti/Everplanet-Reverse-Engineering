@@ -107,6 +107,9 @@ public class CharacterSave {
     public String chaOption;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer chaFlags;
+    /** Java only: repeatable quests done in the current period, quest -> [count, epoch day, b9 type] (WORK.md 4.66). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, List<Integer>> repeatQuests = new TreeMap<>();
     /** Java only: false for a new character until its first game-server entry (airship intro, WORK.md 4.59); null = seen. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Boolean introSeen;

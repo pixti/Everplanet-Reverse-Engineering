@@ -523,6 +523,13 @@ public final class MonsterAi {
         if (!c.any() || durMs <= 0 || m.hp <= 0) {
             return;
         }
+        if (c.noMove() && s.data().combat().noStunImmobilize(m.monsterId)) {
+            s.log(String.format("AI DEBUFF 0x%08X buff %d: stun / immobilize ignored (MonsterTable isNoStunImmobilize)", m.inst, buff));
+            c = new BuffData.Control(false, false, c.moveFactor());
+            if (!c.any()) {
+                return;
+            }
+        }
         double now = now();
         double until = now + durMs / 1000.0;
         if (c.noMove()) {

@@ -2,6 +2,7 @@ package dev.everplanet.server.game;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.character.QuestLog;
 import dev.everplanet.server.character.Progression;
 import dev.everplanet.server.fixture.CapturedPairs;
 import dev.everplanet.server.item.Inventory;
@@ -29,8 +30,6 @@ import java.util.Objects;
  */
 public final class NpcHandlers {
 
-    /** QuestTable b9 repeatableType 2 = the '(반복)' quests with b10 repeatCount 1 a day (197 rows) - the daily quests (LIKELY). */
-    private static final int DAILY_REPEAT = 2;
 
     /** PrChangeJobClass 22 B (T1 3557 1/1): [u8 1][mask byte 11 0x08][u8 0][u8 0][u8 new job]. */
     private static final byte[] CHANGE_JOB_HEAD = HexFormat.of().parseHex("4df4fa0f010000000000000000000008000000000012");
@@ -422,7 +421,11 @@ public final class NpcHandlers {
                 ents.addAll(inv.removeItem(m.target(), m.count()));
             }
         }
-        pc.quests().complete(q);
+        if (rule.repeatType() == QuestLog.DAILY || rule.repeatType() == QuestLog.WEEKLY) {
+            pc.quests().completeRepeat(q, rule.repeatType(), java.time.LocalDate.now().toEpochDay());
+        } else {
+            pc.quests().complete(q);
+        }
         ents.addAll(withdrawQuestItems(s, q));
         long base = rule.expUnits() * Progression.mobs(rule.level(), rule.level());
         long gained = Progression.XP_RATE * base;
@@ -439,7 +442,7 @@ public final class NpcHandlers {
                         up ? ", LEVEL UP L" + xr.level() : ""));
         s.mark("QUEST_REPORT");
         AchievementHandlers.count(s, AchievementHandlers.QUEST_COMPLETE_COUNT, 0, pc.quests().completedIds().size(), true);
-        if (rule.repeatType() == DAILY_REPEAT) {
+        if (rule.repeatType() == QuestLog.DAILY) {     // the '(반복)' quests with b10 repeatCount 1 a day (197 rows, LIKELY)
             AchievementHandlers.count(s, AchievementHandlers.DAILY_QUEST, 0, 1, false);
         }
         for (long t : s.services().quests().titles(q)) {

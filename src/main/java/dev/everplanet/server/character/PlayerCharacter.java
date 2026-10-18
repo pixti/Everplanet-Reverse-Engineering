@@ -177,6 +177,7 @@ public final class PlayerCharacter {
         c.loginHp = c.hp;
         c.loginMp = c.mp;
         c.quests.load(s.activeQuests, s.completedQuests);
+        c.quests.loadRepeats(s.repeatQuests);
         for (List<Long> q : s.quickslots) {
             c.quickSlots.add(new long[] {q.get(0), q.get(1)});
         }

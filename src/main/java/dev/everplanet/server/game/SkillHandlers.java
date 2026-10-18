@@ -162,7 +162,7 @@ public final class SkillHandlers {
             from = new double[] {r.u16(), r.u16()};
         }
         // a pushing skill (SrForceMove 1 in its SrDamage) moves a monster it hurt and that survives (4.50)
-        double push = m.hp > 0 && dlt < 0 && body.length >= 12 && s.options().monsterMove()
+        double push = m.hp > 0 && dlt < 0 && body.length >= 12 && s.options().monsterMove() && !s.data().combat().ponderous(m.monsterId)
                 ? s.data().skills().hitKnockback(new PacketReader(body, 4).u32(), (int) Math.max(1, new PacketReader(body, 8).u32())) : 0;
         if (push > 0) {
             int[] k = s.monsters().knockback(m, from, push);
@@ -369,7 +369,7 @@ public final class SkillHandlers {
             // the four pull skills carry no SrDamage: the HP stays (the element's value field is not trusted here)
             double[] at = m.position(GameSession.now());
             double dist = pull == null ? 0 : Math.hypot(at[0] - from[0], at[1] - from[1]) / 4 - pull[0];
-            boolean boss = m.rank() >= 4;
+            boolean boss = m.rank() >= 4 || s.data().combat().ponderous(m.monsterId);
             if (m.hp > 0 && dist > 0.25 && !boss && s.options().monsterMove()) {
                 int[] k = s.monsters().pull(m, from, dist);
                 s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp, k[0], dist, k[1]), String.format(
