@@ -607,9 +607,13 @@ public final class SkillHandlers {
         Set<Long> hit = new HashSet<>();
         for (int k = 0; k < ap.ticks(); k++) {
             int tick = k + 1;
-            s.after(k * ap.intervalMs() / 1000.0, () -> areaPass(s, sid, lvl, ap, null, null, hit, gen, tick));
+            double[] at = ap.removeAfterHit() ? sp : null;                       // a trap stays where it was cast
+            s.after((k + (ap.skipFirst() ? 1 : 0)) * ap.intervalMs() / 1000.0, () -> areaPass(s, sid, lvl, ap, at, at, hit, gen, tick));
         }
     }
+
+    /** marks a trap (isRemoveAfterAction) that has gone off in its pass set. */
+    private static final long TRAP_FIRED = -1L;
 
     private static double segDist(double px, double py, double ax, double ay, double bx, double by) {
         double dx = bx - ax;
@@ -620,7 +624,7 @@ public final class SkillHandlers {
     }
 
     private void areaPass(GameSession s, long sid, int lvl, SkillData.Area ap, double[] a, double[] b, Set<Long> once, int gen, int tick) {
-        if (!s.atZone(gen) || s.player().isDead()) {
+        if (!s.atZone(gen) || s.player().isDead() || (ap.removeAfterHit() && once.contains(TRAP_FIRED))) {
             return;
         }
         if (a == null) {
@@ -654,6 +658,10 @@ public final class SkillHandlers {
         }
         cand.sort(Comparator.comparingDouble(Cand::d));
         cand = cand.subList(0, Math.min(cand.size(), s.data().skills().maxTargets(sid)));
+        if (ap.removeAfterHit() && !cand.isEmpty()) {
+            once.add(TRAP_FIRED);
+            tick = 1;                                     // the trap's one event: hit buffs and procs as a first hit
+        }
         if (cand.isEmpty()) {
             s.log(String.format("area skill %d tick %d: no target within %.1f world", sid, tick, ap.radius()));
         } else if (tick == 1) {

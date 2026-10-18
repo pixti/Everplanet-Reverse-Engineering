@@ -103,10 +103,10 @@ class RulesGoldenTest {
     void areaEvents() {
         SkillData sd = services.data().skills();
         assertEquals(new SkillData.Area(128, 1, (float) 2.2, 9.0), sd.area(2160003));
-        assertEquals(new SkillData.Area(128, 5, 3.0, 0.0), sd.area(2160007));
-        assertEquals(new SkillData.Area(1000, 12, 4.0, 0.0), sd.area(2010114));
-        assertEquals(new SkillData.Area(1000, 6, 4.0, 0.0), sd.area(2020004));
-        assertEquals(new SkillData.Area(400, 4, 3.0, 0.0), sd.area(2160011));
+        assertEquals(new SkillData.Area(128, 2, 3.0, 0.0), sd.area(2160007));
+        assertEquals(new SkillData.Area(1000, 12, 4.0, 0.0, true), sd.area(2010114));
+        assertEquals(new SkillData.Area(1000, 6, 4.0, 0.0, true), sd.area(2020004));
+        assertEquals(new SkillData.Area(400, 5, 3.0, 0.0), sd.area(2160011));
     }
 
     /** pets and decoys: T3 2030125 L7 -> PcMinionAppear 3000001 with buffs 1051586 / 1051561, speed 18.48; 2040004 L1 -> decoy L4 HP 76. */

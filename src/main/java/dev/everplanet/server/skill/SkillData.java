@@ -32,7 +32,14 @@ public final class SkillData {
     }
 
     /** area skill shape in WORLD units (SUSPECTED field meanings, two records decoded). */
-    public record Area(int intervalMs, int ticks, double radius, double range) {
+    public record Area(int intervalMs, int ticks, double radius, double range, boolean skipFirst, boolean removeAfterHit) {
+        public Area(int intervalMs, int ticks, double radius, double range) {
+            this(intervalMs, ticks, radius, range, false, false);
+        }
+
+        public Area(int intervalMs, int ticks, double radius, double range, boolean skipFirst) {
+            this(intervalMs, ticks, radius, range, skipFirst, false);
+        }
     }
 
     /** damage coefficients d = dmgDamage, base = dmgAttrBonusBase, r = dmgAttrBonusRatio. */
@@ -909,15 +916,15 @@ public final class SkillData {
         return f;
     }
 
-    /** fields per flag bit of SrAreaEvent [1, 1, flags, ...] in bit order (bit 8 = shape, radius, ?). */
-    private static final int[] AREA_FIELDS = {1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1};
-
     /**
-     * SrAreaEvent [1, 1, flags, fields in flag bit order]: bit 0 duration ms, bit 1 interval ms, bit 5 hit count, bit 7
-     * flight speed, bit 8 [shape, radius, ?], bit 9 range (projectile). LIKELY: the field counts fit all 9 decoded
-     * records (2160003 0x3ab: 1024, 128, 1, 3, 8.0, [6, 2.2, 1], 9.0; 2010114 0x13: 12000, 1000, 1). Without bit 8 the
-     * radius is the skill record's target circle ([.., 6, radius, ..], stRangeFar). Hits: bit 5 count, else duration /
-     * interval, else 1.
+     * SrAreaEvent [mask 1][n entities][entity] with the entity read by the client reader T1 0x8dd7f0 (names from its XML
+     * writer 0x8de510): [u16 flags][0 lastingTime][1 interval][2 eventCount][3 isMarkHide u8][4 ignoreFirstEvent u8]
+     * [5 moveType][6 moveInterval][7 moveSpeed][8 Range {flags, 1 / 2 radius / 4 / 8} (reader 0x8d83e0)][9 moveDistance]
+     * [10 isRemoveAfterAction u8]. Events = eventCount, else lastingTime / interval + 1 (the first at once), one fewer with
+     * ignoreFirstEvent - the skill texts agree: 폭설 1600 / 400 '5회', 검은 폭우 3584 / 512 '8회', 타오르는 불꽃 6000 / 1000
+     * ignoring the first '6회', 회전 폭발 2400 / 600 '5회'. Before 4.74 bit 5 (moveType) was read as the hit count and the
+     * +1 was missing. A projectile (moveDistance) is judged once along its line. isRemoveAfterAction (불꽃 지뢰 10 s /
+     * 256 ms) = a trap: it stays where it was cast and goes off once, on the first event that finds a target.
      */
     public Area area(long skill) {
         JsonNode r = row(skill);
@@ -940,36 +947,50 @@ public final class SkillData {
             return null;
         }
         long flags = Json.asLong(v.get(2));
-        Map<Integer, List<JsonNode>> f = new HashMap<>();
         int p = 3;
-        for (int bit = 0; bit < AREA_FIELDS.length; bit++) {
-            if ((flags & (1L << bit)) != 0) {
-                List<JsonNode> vals = new ArrayList<>();
-                for (int k = 0; k < AREA_FIELDS[bit] && p < v.size(); k++) {
-                    vals.add(v.get(p++));
-                }
-                f.put(bit, vals);
+        long[] ints = new long[11];
+        double radius = 0;
+        for (int bit = 0; bit <= 10 && p < v.size(); bit++) {
+            if ((flags & (1L << bit)) == 0) {
+                continue;
             }
+            if (bit == 8) {
+                long rf = Json.intOr(v.get(p++), 0);
+                for (int k = 0; k < 4 && p < v.size(); k++) {
+                    if ((rf >> k & 1) != 0) {
+                        JsonNode x = v.get(p++);
+                        if (k == 1) {
+                            radius = floatOf(x);
+                        }
+                    }
+                }
+                continue;
+            }
+            JsonNode x = v.get(p++);
+            ints[bit] = Json.isInt(x) ? Json.asLong(x) : 0;
         }
-        long dur = intField(f, 0, 0);
-        long interval = intField(f, 1, 0);
-        long count = intField(f, 5, 0);
-        double radius = f.containsKey(8) && f.get(8).size() >= 2 ? floatOf(f.get(8).get(1)) : 0;
         if (radius <= 0) {
             radius = recordRadius(b16);
         }
-        double range = f.containsKey(9) && !f.get(9).isEmpty() ? floatOf(f.get(9).get(0)) : 0;
+        double range = ints[9] != 0 ? floatOf(longNode(ints[9])) : 0;
+        long dur = ints[0];
+        long interval = ints[1];
+        boolean skipFirst = ints[4] != 0;
         int ticks;
         if (range > 0) {
             ticks = 1;
-        } else if (count >= 1 && count <= 30) {
-            ticks = (int) count;
+        } else if (ints[2] >= 1 && ints[2] <= 60) {
+            ticks = (int) ints[2];
         } else if (dur > 0 && interval > 0) {
-            ticks = (int) Math.max(1, Math.min(30, Math.round((double) dur / interval)));
+            ticks = (int) Math.max(1, Math.min(60, dur / interval + 1 - (skipFirst ? 1 : 0)));
         } else {
             ticks = 1;
         }
-        return new Area(interval > 0 ? (int) interval : 300, ticks, radius > 0 ? radius : 2.0, range);
+        return new Area(interval > 0 ? (int) interval : 300, ticks, radius > 0 ? radius : 2.0, range, skipFirst && range <= 0, ints[10] != 0 && range <= 0);
+    }
+
+    private static JsonNode longNode(long v) {
+        return com.fasterxml.jackson.databind.node.LongNode.valueOf(v);
     }
 
     private static long intField(Map<Integer, List<JsonNode>> f, int bit, long dflt) {
