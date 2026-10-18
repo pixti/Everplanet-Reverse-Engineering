@@ -98,9 +98,9 @@ public final class ProfessionHandlers {
     }
 
     /**
-     * learn a recipe: success when its RecipeTable b7 profession is learned (T3's own rule is UNKNOWN - it refused
-     * recipes of learned professions too; the profession-level condition of the client's message is not applied: the
-     * level field of RecipeTable is not identified). No cost observed.
+     * learn a recipe: success when its RecipeTable b7 profession is learned and the recipe level (b8[0]) is at most the
+     * profession's levelGap maximum (5) above the practice level - the client's own check 0x742e70 (T3 #322 fixed the
+     * same rule after refusing every recipe past the first). No cost observed.
      */
     void learnRecipe(GameSession s, byte[] body) {
         if (body.length < 8) {
@@ -109,7 +109,9 @@ public final class ProfessionHandlers {
         long recipe = new PacketReader(body, 4).u32();
         Integer prof = s.data().professions().recipeProfession(recipe);
         PlayerCharacter pc = s.player();
-        boolean ok = prof != null && pc.professions().grade(prof) > 0 && !pc.professions().knowsRecipe(recipe);
+        ProfessionData.Recipe rr = s.data().professions().recipe(recipe);
+        boolean ok = prof != null && pc.professions().grade(prof) > 0 && !pc.professions().knowsRecipe(recipe)
+                && (rr == null || s.data().professions().withinGap(prof, rr.level(), pc.professions().practice(prof)[0]));
         if (ok) {
             pc.professions().learnRecipe(recipe);
             s.save("recipe learned");
@@ -137,8 +139,8 @@ public final class ProfessionHandlers {
             refusal = "recipe not learned";
         } else if (pc.professions().grade(r.profession()) == 0) {
             refusal = "profession " + r.profession() + " not learned";
-        } else if (pc.professions().practice(r.profession())[0] < r.level()) {
-            refusal = "profession level " + pc.professions().practice(r.profession())[0] + " < " + r.level();
+        } else if (!data.withinGap(r.profession(), r.level(), pc.professions().practice(r.profession())[0])) {
+            refusal = "recipe level " + r.level() + " more than levelGap above the practice level " + pc.professions().practice(r.profession())[0];
         } else {
             for (long[] m : r.materials()) {
                 if (pc.inventory().countOf(m[0]) < m[1]) {

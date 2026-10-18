@@ -28,8 +28,12 @@ public final class ProfessionData {
     public record Grade(int id, String name, int levelCap, int requiredLevel, long cost) {
     }
 
-    /** one profession; {@code primary} professions count against the client's primary limit; {@code xp} per practice. */
-    public record Profession(int id, String type, String name, boolean primary, int xp) {
+    /**
+     * one profession; {@code primary} professions count against the client's primary limit; {@code xp} per practice;
+     * {@code gapMax} = the second number of levelGap ("-9 5" everywhere): a recipe at most this many levels above the
+     * practice level can be learned and crafted (K 0x742e70: recipe +0x28 - practice > limit -> error 0x185; T3 #322).
+     */
+    public record Profession(int id, String type, String name, boolean primary, int xp, int gapMax) {
     }
 
     /** XpTable rows {from level, xp needed per level}. */
@@ -55,8 +59,10 @@ public final class ProfessionData {
         List<Element> all = new ArrayList<>(x.all("Profession"));
         for (int i = 0; i < all.size(); i++) {
             Element p = all.get(i);
+            String[] gap = p.getAttribute("levelGap").trim().split("\\s+");
+            int gapMax = gap.length == 2 ? Integer.parseInt(gap[1]) : 5;
             profs.put(i + 1, new Profession(i + 1, p.getAttribute("type"), p.getAttribute("name"), "true".equals(p.getAttribute("primary")),
-                    intAttr(p, "xp")));
+                    intAttr(p, "xp"), gapMax));
         }
         List<int[]> xp = new ArrayList<>();
         for (Element e : x.all("Xp")) {
@@ -78,19 +84,26 @@ public final class ProfessionData {
         return db.get().professions().get(id);
     }
 
+    /** whether a recipe of {@code recipeLevel} is within reach of a practice level (levelGap maximum, default 5). */
+    public boolean withinGap(int profession, int recipeLevel, int practiceLevel) {
+        Profession p = profession(profession);
+        return recipeLevel - practiceLevel <= (p == null ? 5 : p.gapMax());
+    }
+
     /**
-     * XP needed to go from {@code level} to level + 1: the XpTable row with the highest level <= level + 1
-     * (rows 2 / 5 / 20 / 40 ... = 100 / 300 / 400 / 500 ...; LIKELY reading of the table, T3: one harvest 1 -> 2 with
-     * 100 shown).
+     * XP needed to go from {@code level} to level + 1 = vec[level - 1] of the client's table: the K loader 0x5243f0 grows
+     * a vector to each row's level filling it with the row's xp (0x525420), so vec[i] = the xp of the first row whose
+     * level > i, i.e. the first row with level >= {@code level} (rows 2 / 5 / 20 / 40 ... = 100 / 300 / 400 / 500 ...:
+     * L1 / L2 100, L3..5 300, L6..20 400). T3 #324 fixed the same off-by-one ('vec[ℓ−1]'); the T3 capture (L2 -> 100) agrees.
      */
     public int xpToNext(int level) {
-        int need = 0;
-        for (int[] r : db.get().xpTable()) {
-            if (r[0] <= level + 1) {
-                need = r[1];
+        List<int[]> t = db.get().xpTable();
+        for (int[] r : t) {
+            if (r[0] >= level) {
+                return r[1];
             }
         }
-        return need;
+        return t.isEmpty() ? 0 : t.get(t.size() - 1)[1];
     }
 
     /** a recipe: profession and its level, product (count), great success (chance, item, count), materials {item, count}. */

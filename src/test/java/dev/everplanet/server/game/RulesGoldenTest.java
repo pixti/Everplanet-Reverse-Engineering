@@ -212,6 +212,16 @@ class RulesGoldenTest {
         assertEquals(false, it.questWithdrawable(203010101));
     }
 
+    /** profession practice: XP to the next level = vec[level - 1] of the client's expanded XpTable; recipe gap max 5. */
+    @Test
+    void professionXpAndGap() {
+        var pd = services.data().professions();
+        assertEquals(List.of(100, 100, 300, 300, 300, 400, 400, 500, 1400),
+                java.util.stream.IntStream.of(1, 2, 3, 4, 5, 6, 20, 21, 200).map(pd::xpToNext).boxed().toList());
+        assertEquals(true, pd.withinGap(1, 6, 1));
+        assertEquals(false, pd.withinGap(1, 7, 1));
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {
