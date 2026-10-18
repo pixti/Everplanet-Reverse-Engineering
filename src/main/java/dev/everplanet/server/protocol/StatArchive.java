@@ -170,6 +170,15 @@ public final class StatArchive {
                 .u32(attacker).u8(0xff).u32(skill).u8(level & 0xff).u8(0xff).toBytes();
     }
 
+    /**
+     * a damage-over-time tick on a monster from the player's debuff (45 B, T1 70 + 37: target 0x7010xxxx, attacker =
+     * the player): [u32 0][u32 0x127][u8 9][vint -amount][u8 0][u8 1][u8 2][u16 amount][u32 attacker].
+     */
+    public static byte[] dotTickBy(long target, int hp, int amount, long attacker) {
+        int d = Math.max(0, Math.min(amount, 0xffff));
+        return archive(HIT_MASK).u32(target).vint(Math.max(0, hp)).u32(0).u32(0x127).u8(9).vint(-d).u8(0).u8(1).u8(2).u16(d).u32(attacker).toBytes();
+    }
+
     /** debuff tick without a source (41 B, T1 4/4): [u32 0][u32 39][u8 9][vint -amount][u8 0][u8 1][u8 2][u16 amount]. */
     public static byte[] dotTick(long player, int hp, int amount) {
         return archive(HIT_MASK).u32(player).vint(hp).u32(0).u32(39).u8(9).vint(-amount).u8(0).u8(1).u8(HIT_DOT_TICK).u16(amount).toBytes();

@@ -47,6 +47,11 @@ public final class Buffs {
      * nonoverridable buff that is still on is not renewed.
      */
     public long on(long buff, String why) {
+        return on(buff, why, true);
+    }
+
+    /** the same; {@code periodic} false = the caller runs the b21 ticks itself (food, region buffs). */
+    public long on(long buff, String why, boolean periodic) {
         PlayerCharacter c = pc();
         long group = table().group(buff);
         long dur = table().durationMs(buff);
@@ -76,7 +81,9 @@ public final class Buffs {
         s.send("PdStatArchive", StatArchive.buff(pid, serial, buff, true, s.ctx().clock().tickMs()),
                 String.format("gen(buff %d %s serial %d ON, %s, duration %d ms)", buff, table().name(buff), serial, why, dur));
         s.guardians().buffOn(buff);
-        s.linkedBuffs().onPlayer(buff, serial);
+        if (periodic) {
+            s.linkedBuffs().onPlayer(buff, serial);
+        }
         if (dur > 0) {
             s.after(dur / 1000.0, () -> expire(group, serial));
         }
@@ -397,6 +404,16 @@ public final class Buffs {
         for (double[] st : start) {
             s.after(st[0], () -> expire((long) st[1], (long) st[2]));
         }
+        // the b21 ticks stop with the old zone: restart them for the buffs still on (not food / region flat ticks)
+        List<long[]> running = new ArrayList<>();
+        synchronized (c) {
+            for (ActiveBuff b : c.buffs().values()) {
+                if (b.region == null && table().tick(b.buff) == null) {
+                    running.add(new long[] {b.buff, b.serial});
+                }
+            }
+        }
+        running.forEach(r -> s.linkedBuffs().onPlayer(r[0], r[1]));
         if (!elems.isEmpty() && !inMz) {
             s.send("PdStatArchive", StatArchive.buffs(pid, elems), "gen(" + elems.size() / 2 + " active buffs again after " + why + ", T1 OFF+ON form)");
         }

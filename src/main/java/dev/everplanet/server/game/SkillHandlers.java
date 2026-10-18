@@ -894,7 +894,7 @@ public final class SkillHandlers {
         Long buff = s.data().skills().srBuff(sk, lvl);
         Long serial = null;
         if (buff != null) {
-            serial = s.buffs().on(buff, "consumable " + item + " skill " + sk);
+            serial = s.buffs().on(buff, "consumable " + item + " skill " + sk, s.data().buffs().tick(buff) == null);
             s.send("PdStatArchive", StatArchive.castRecord(pid, seq, skill64), "gen(cast record 0x40, T1 form)");
         }
         s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(consumable " + item + " skill " + sk + " seq " + seq + ")");

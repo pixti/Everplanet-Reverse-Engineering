@@ -165,11 +165,111 @@ public final class BuffData {
         return new Taken(reflect, attr, chance, onBuff);
     }
 
-    /** the skill a linked buff runs: b21 [8, skill u64 (level << 32 | id)] ('연결 버프' rows), 0 when none. */
+    /** the skill a buff runs every tick: b21 skId (mask 8), 0 when none (연결 버프 / 신경독 [12, ..] / 극독 [13, ..]). */
     public long linkedSkill(long buff) {
+        Periodic p = periodic(buff);
+        return p == null ? 0 : p.skill64();
+    }
+
+    /**
+     * a per-tick HP / MP change (Periodic HpDelta / MpDelta, reader T1 0x671600): [flags][1: u32 stat 1 HP / 2 MP][2: u8]
+     * [4: u32][8: u8 percent][0x10: f32 amount][0x20: f32][0x40: {flags, 1: u32 attribute, 2: f32 ratio, 4: f32}].
+     * Texts: 0x10 = '{peHp}' (대지의 속박 -75 '피해', 은총 300 '체력 회복'), 0x40 = '{peHpAttrStat:type}의
+     * {peHpAttrStat:ratio}%' (출혈 [74, 0.7]), 0x08 = percent of the maximum (생명의 부름 100 = '모든 HP를 회복').
+     */
+    public record Delta(boolean percent, double amount, int attr, double attrRatio) {
+    }
+
+    /** spreading (Periodic Infection, reader 0x79c130): [flags][1: u32 chance /2^20][2: f32 range m][4: u32 count]. */
+    public record Infection(double chance, double range, int count) {
+    }
+
+    /** BuffTable b21 = Periodic (reader T1 0x4348d0): [u8 mask][1: HpDelta][2: MpDelta][4: Infection][8: u64 skId]. */
+    public record Periodic(Delta hp, Delta mp, Infection infection, long skill64) {
+    }
+
+    public Periodic periodic(long buff) {
         JsonNode r = row(buff);
-        JsonNode b21 = r == null ? null : r.get("b21");
-        return Json.size(b21) >= 2 && Json.intOr(b21.get(0), 0) == 8 && Json.isInt(b21.get(1)) ? Json.asLong(b21.get(1)) : 0;
+        JsonNode v = r == null ? null : r.get("b21");
+        if (Json.size(v) < 2 || !Json.isInt(v.get(0))) {
+            return null;
+        }
+        int[] p = {1};
+        long mask = Json.asLong(v.get(0));
+        Delta hp = (mask & 1) != 0 ? delta(v, p) : null;
+        Delta mp = (mask & 2) != 0 ? delta(v, p) : null;
+        Infection inf = null;
+        if ((mask & 4) != 0) {
+            double[] t = triple(v, p);
+            inf = new Infection(t[0] / 1048576.0, t[1], (int) t[2]);
+        }
+        long skill = (mask & 8) != 0 && p[0] < v.size() && Json.isInt(v.get(p[0])) ? Json.asLong(v.get(p[0])) : 0;
+        return new Periodic(hp, mp, inf, skill);
+    }
+
+    private static long next(JsonNode v, int[] p) {
+        return p[0] < v.size() && Json.isInt(v.get(p[0])) ? Json.asLong(v.get(p[0]++)) : 0;
+    }
+
+    private static Delta delta(JsonNode v, int[] p) {
+        long f = next(v, p);
+        boolean pct = false;
+        double amount = 0;
+        int attr = 0;
+        double ratio = 0;
+        if ((f & 1) != 0) {
+            next(v, p);
+        }
+        if ((f & 2) != 0) {
+            next(v, p);
+        }
+        if ((f & 4) != 0) {
+            next(v, p);
+        }
+        if ((f & 8) != 0) {
+            pct = next(v, p) != 0;
+        }
+        if ((f & 0x10) != 0) {
+            amount = Numbers.f32Bits(next(v, p));
+        }
+        if ((f & 0x20) != 0) {
+            next(v, p);
+        }
+        if ((f & 0x40) != 0) {
+            long sf = next(v, p);
+            if ((sf & 1) != 0) {
+                attr = (int) next(v, p);
+            }
+            if ((sf & 2) != 0) {
+                ratio = Numbers.f32Bits(next(v, p));
+            }
+            if ((sf & 4) != 0) {
+                next(v, p);
+            }
+        }
+        return new Delta(pct, amount, attr, ratio);
+    }
+
+    /** {u32, f32, u32} by the flags (Infection: chance, range, count). */
+    private static double[] triple(JsonNode v, int[] p) {
+        long sf = next(v, p);
+        double[] out = new double[3];
+        if ((sf & 1) != 0) {
+            out[0] = next(v, p);
+        }
+        if ((sf & 2) != 0) {
+            out[1] = Numbers.f32Bits(next(v, p));
+        }
+        if ((sf & 4) != 0) {
+            out[2] = next(v, p);
+        }
+        return out;
+    }
+
+    /** b13 interval ms (0 when absent). */
+    public long intervalMs(long buff) {
+        JsonNode r = row(buff);
+        return r == null ? 0 : Json.intOr(r.get("b13"), 0);
     }
 
     /** the guardian of a buff (BuffTable b25 naming a GuardianTable row), or null. */

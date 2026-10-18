@@ -195,7 +195,7 @@ public final class Regions {
             s.log("region " + key + ": buff " + buff + " already on from region " + cur.region + " - not attached again");
             return;
         }
-        long serial = s.buffs().on(buff, "region " + key + " enter (" + name + ")");
+        long serial = s.buffs().on(buff, "region " + key + " enter (" + name + ")", false);
         ActiveBuff b = s.buffs().ofGroup(group);
         if (b != null && b.serial == serial) {
             b.region = key;
