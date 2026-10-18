@@ -825,7 +825,7 @@ public final class Reactors {
             s.zoneMonsters().put(mi, mon);
             s.send("PcMonsterAppear", app, String.format("gen(summon %d L%d 0x%08X by reactor 0x%08X)", mid, level, mi, r == null ? 0 : r.inst));
             if (!say.isEmpty()) {
-                s.send("PdZoSay", GameMessages.zoSay(mi, say), "gen(summon says)");
+                s.send("PdZoSay", GameMessages.zoSay(mi, s.data().stringBag().resolve(say)), "gen(summon says)");
             }
             if (!fx.isEmpty()) {
                 s.send("PdZoneEffect", GameMessages.zoneEffect(mi, "", fx), "gen(summon effect " + fx + ")");

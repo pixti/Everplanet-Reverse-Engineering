@@ -41,6 +41,7 @@ public final class GameData {
     private final CombatData combat;
     private final WorldData worldData;
     private final Lazy<dev.everplanet.server.protocol.LoginContent.Lists> contentKr;
+    private final dev.everplanet.server.data.StringBag stringBag;
     private final MonsterCatalog monsters;
     private final Lazy<ZoneSnapshots> snapshots;
     private final ProfessionData professions;
@@ -80,6 +81,7 @@ public final class GameData {
         this.jobSkills = new dev.everplanet.server.character.JobSkills(root);
         this.crops = new dev.everplanet.server.planet.CropData(root);
         this.contentKr = Lazy.of(() -> dev.everplanet.server.protocol.LoginContent.korean(root));
+        this.stringBag = new dev.everplanet.server.data.StringBag(root);
     }
 
     public AchievementData achievements() {
@@ -112,6 +114,11 @@ public final class GameData {
 
     public ProfessionData professions() {
         return professions;
+    }
+
+    /** the Korean StringBag: #sb(Group.Key) in script lines -> the sentence. */
+    public dev.everplanet.server.data.StringBag stringBag() {
+        return stringBag;
     }
 
     /** the Korean ContentDb lists for PrLogin (LoginContent). */

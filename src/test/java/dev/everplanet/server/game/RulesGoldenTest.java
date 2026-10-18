@@ -222,6 +222,15 @@ class RulesGoldenTest {
         assertEquals(false, pd.withinGap(1, 7, 1));
     }
 
+    /** StringBag: script lines' #sb(Group.Key) become the Korean sentence (T3 #320). */
+    @Test
+    void stringBag() {
+        var sb = services.data().stringBag();
+        assertEquals("거기 서라, 좀!", sb.resolve("#sb(TextInRes.Tiger1)"));
+        assertEquals("[에버플래닛] #sb(No.Such)", sb.resolve("[#sb(GameName)] #sb(No.Such)"));
+        assertEquals("plain", sb.resolve("plain"));
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

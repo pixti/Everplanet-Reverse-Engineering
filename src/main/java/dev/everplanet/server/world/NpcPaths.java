@@ -23,7 +23,10 @@ public final class NpcPaths {
      * one leg in packet units (x 4), its time and its speed: the straight leg / its time, so the client arrives when the
      * next leg starts (T1 sent 8.00 - 8.03 on ZomPath1, where this gives 7.6 - 8.3).
      */
-    public record Leg(int x0, int y0, int x1, int y1, double seconds, double speed) {
+    public record Leg(int x0, int y0, int x1, int y1, double seconds, double speed, String say) {
+        public Leg(int x0, int y0, int x1, int y1, double seconds, double speed) {
+            this(x0, y0, x1, y1, seconds, speed, null);
+        }
     }
 
     private static final int ARC_STEPS = 16;
@@ -63,7 +66,13 @@ public final class NpcPaths {
         double fps = path == null || path.getAttribute("fps").isEmpty() ? 100 : Double.parseDouble(path.getAttribute("fps"));
         List<double[][]> vs = new ArrayList<>();
         List<Double> frames = new ArrayList<>();
+        List<String> says = new ArrayList<>();
         for (Element v : XmlFile.all(mp, "Vertex")) {
+            Element say = null;
+            for (Element h : XmlFile.all(v, "PiSay")) {
+                say = h;
+            }
+            says.add(say == null ? null : say.getAttribute("msg"));          // vertex SimpleHandler PiSay: said on arrival
             double[] p = floats(v.getAttribute("pos"), 3, new double[] {0, 0, 0});
             vs.add(new double[][] {{p[0] + off[0], p[1] + off[1]}, floats(XmlFile.attr(v, "control0"), 2, new double[] {0, 0}),
                     floats(XmlFile.attr(v, "control1"), 2, new double[] {0, 0})});
@@ -88,7 +97,7 @@ public final class NpcPaths {
             }
             Double fr = frames.get(i);
             double secs = fr != null && fr > 0 ? fr / fps : len / DEFAULT_SPEED;
-            out.add(new Leg(x0, y0, x1, y1, secs, Math.hypot(x1 - x0, y1 - y0) / secs));
+            out.add(new Leg(x0, y0, x1, y1, secs, Math.hypot(x1 - x0, y1 - y0) / secs, says.get(i)));
         }
         if (!circular) {                                     // GUESS: an open path is walked back (no open-path sample)
             for (int i = out.size() - 1; i >= 0; i--) {

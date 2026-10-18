@@ -53,6 +53,9 @@ final class NpcWalkers {
             return;
         }
         NpcPaths.Leg l = legs.get(i);
+        if (l.say() != null && !l.say().isEmpty()) {         // the vertex's PiSay (T3 #320: #sb(...) resolved)
+            s.send("PdZoSay", dev.everplanet.server.protocol.GameMessages.zoSay(inst, s.data().stringBag().resolve(l.say())), "gen(path NPC says at a vertex)");
+        }
         s.quiet("PdNpcIdlePathMove", WorldMessages.npcIdlePathMove(inst, l.x0(), l.y0(), l.x1(), l.y1(), ++seq[0], l.speed()));
         s.after(l.seconds(), () -> walk(inst, legs, (i + 1) % legs.size(), seq, gen));
     }

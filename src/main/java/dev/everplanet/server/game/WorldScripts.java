@@ -115,7 +115,7 @@ final class WorldScripts {
             }
             case "PiSay" -> {
                 if (r != null && v.size() > b + 1 && v.get(b + 1).isTextual()) {
-                    s.send("PdZoSay", GameMessages.zoSay(r.inst, v.get(b + 1).asText()), String.format("gen(reactor 0x%08X says)", r.inst));
+                    s.send("PdZoSay", GameMessages.zoSay(r.inst, s.data().stringBag().resolve(v.get(b + 1).asText())), String.format("gen(reactor 0x%08X says)", r.inst));
                 }
                 return true;
             }
@@ -247,7 +247,7 @@ final class WorldScripts {
             s.send("PdZoneEffect", GameMessages.zoneEffect(inst, "", fx), "gen(script NPC effect " + fx + ")");
         }
         if (!say.isEmpty()) {
-            s.send("PdZoSay", GameMessages.zoSay(inst, say), "gen(script NPC says)");
+            s.send("PdZoSay", GameMessages.zoSay(inst, s.data().stringBag().resolve(say)), "gen(script NPC says)");
         }
         if (life > 0) {
             int gen = s.zoneGen();
