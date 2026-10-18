@@ -406,6 +406,7 @@ public final class MonsterAi {
         s.after(sk.hitMs() / 1000.0, () -> {
             if (s.atZone(gen)) {
                 SkillHandlers.takenHit(s, m, dmg);
+                s.buffs().breakBy(BuffData.BROKEN_BY_DAMAGE, "hit by monster 0x" + Long.toHexString(m.inst));
             }
         });
     }

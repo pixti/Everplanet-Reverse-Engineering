@@ -16,6 +16,7 @@ import dev.everplanet.server.protocol.PacketFormatException;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.session.Milestone;
 import dev.everplanet.server.session.ServerContext;
 import dev.everplanet.server.session.TokenRegistry;
@@ -222,6 +223,7 @@ public final class EntryHandlers {
         boolean ok = ctx.tokens().check(token, TokenRegistry.Kind.GAME);
         s.log("PuChaEnterServer " + body.length + " B, tokenB " + (ok ? "MATCH" : "MISMATCH/absent (answered anyway)"));
         ctx.mark(ctx.hasReached(Milestone.CHA_OUT) ? Milestone.REENTER_SERVER : Milestone.ENTER_SERVER, c.id());
+        s.buffs().dropLogoutBuffs();
         Navigation.Move mz = entryMoveZone(s);
         if (s.player().takeIntro() && CharacterFactory.START_MAP == MoveZone.mapId(mz.moveZone())) {
             mz = new Navigation.Move(withIntro(mz.moveZone()), mz.how() + " + airship intro (first entry of a new character)");
@@ -355,6 +357,8 @@ public final class EntryHandlers {
         s.ground().clear();                       // the client drops the previous map's ground items
         s.setCurMap(m);
         s.setPlayerTrack(null);
+        s.buffs().breakBy(MapIds.isDungeon(m) ? BuffData.BROKEN_ON_INDUN : BuffData.BROKEN_ON_NORMAL_ZONE,
+                MapIds.isDungeon(m) ? "dungeon map " + m : "normal map " + m);
         double[] arrive = MoveZone.pos(mz);
         if (arrive != null) {
             s.setPlayerPos(new double[] {arrive[0] * 4, arrive[1] * 4});   // until the client's first position report

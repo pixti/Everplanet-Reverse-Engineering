@@ -41,11 +41,26 @@ public final class Buffs {
         return s.data().buffs();
     }
 
-    /** turns a buff on; returns its serial. */
+    /**
+     * turns a buff on; returns its serial, or the running buff's serial when the family rules keep the old one (T3 #288,
+     * BuffTable b2 gid / b3 glevel / nonoverridable): an active buff of the same gid with a higher glevel blocks it, a
+     * nonoverridable buff that is still on is not renewed.
+     */
     public long on(long buff, String why) {
         PlayerCharacter c = pc();
         long group = table().group(buff);
         long dur = table().durationMs(buff);
+        long gid = table().gid(buff);
+        synchronized (c) {
+            for (ActiveBuff b : c.buffs().values()) {
+                boolean higher = gid != 0 && table().gid(b.buff) == gid && table().glevel(b.buff) > table().glevel(buff);
+                boolean keep = b.buff == buff && (table().flags(buff) & BuffData.NONOVERRIDABLE) != 0;
+                if (higher || keep) {
+                    s.log(String.format("buff %d (%s): not attached - %s %d is on", buff, why, higher ? "higher glevel of gid " + gid : "nonoverridable", b.buff));
+                    return b.serial;
+                }
+            }
+        }
         long serial = c.nextBuffSerial();
         ActiveBuff old;
         synchronized (c) {
@@ -148,6 +163,50 @@ public final class Buffs {
                 String.format("gen(buff %d serial %d OFF: %s)", b.buff, b.serial, why));
         s.guardians().buffOff(b.buff, "buff " + b.buff + " OFF: " + why);
         return true;
+    }
+
+    /**
+     * ends every active buff carrying a type flag (BuffData.BROKEN_*) and the ride whose buff carries it (T3 #287:
+     * hit by a monster, moving, entering a dungeon / a normal map; the ride ends with its buff).
+     */
+    public void breakBy(int flag, String why) {
+        PlayerCharacter c = pc();
+        List<Long> hit = new ArrayList<>();
+        synchronized (c) {
+            for (ActiveBuff b : c.buffs().values()) {
+                if ((table().flags(b.buff) & flag) != 0) {
+                    hit.add(b.buff);
+                }
+            }
+        }
+        for (long b : hit) {
+            off(b, why + " (BuffTable flag " + flag + ")");
+        }
+        Long riding = c.riding();
+        Long rb = riding == null ? null : rideBuff(riding);
+        if (rb != null && (table().flags(rb) & flag) != 0) {
+            s.send("PdStatArchive", StatArchive.ride(s.playerId(), riding, rb, false), "gen(dismount vehicle " + riding + ": " + why + ", buff " + rb + " flag " + flag + ")");
+            c.setRiding(null, 0);
+        }
+    }
+
+    /** a new login: buffs flagged brokenByLogout are dropped before the first zone (no packet: the client has none yet). */
+    public void dropLogoutBuffs() {
+        PlayerCharacter c = pc();
+        synchronized (c) {
+            c.buffs().values().removeIf(b -> {
+                boolean gone = (table().flags(b.buff) & BuffData.BROKEN_BY_LOGOUT) != 0;
+                if (gone) {
+                    s.log("buff " + b.buff + " dropped at login (brokenByLogout)");
+                }
+                return gone;
+            });
+        }
+        Long riding = c.riding();
+        Long rb = riding == null ? null : rideBuff(riding);
+        if (rb != null && (table().flags(rb) & BuffData.BROKEN_BY_LOGOUT) != 0) {
+            c.setRiding(null, 0);
+        }
     }
 
     /** the active buff of a group, or null. */

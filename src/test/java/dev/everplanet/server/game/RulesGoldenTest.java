@@ -183,6 +183,26 @@ class RulesGoldenTest {
         assertEquals("ffffffff00000000030203000000", hx.formatHex(EntryHandlers.withIntro(hx.parseHex("ffffffff00000000030203000000"))));
     }
 
+    /** BuffTable b16 type flags: the counts T3 #287 gives (brokenByDamage 353, brokenByMove 55, brokenByLogout 1,305). */
+    @Test
+    void buffTypeFlags() {
+        var bd = services.data().buffs();
+        assertEquals(4 | 8 | 32 | 64, bd.flags(1011064));
+        assertEquals(4096, bd.flags(1060223));
+        assertEquals(4096 | 2048, bd.flags(1071501));
+        long[] counts = new long[3];
+        for (long b = 1011001; b <= 1999999; b++) {
+            if (bd.row(b) == null) {
+                continue;
+            }
+            int f = bd.flags(b);
+            counts[0] += (f & dev.everplanet.server.skill.BuffData.BROKEN_BY_DAMAGE) != 0 ? 1 : 0;
+            counts[1] += (f & dev.everplanet.server.skill.BuffData.BROKEN_BY_MOVE) != 0 ? 1 : 0;
+            counts[2] += (f & dev.everplanet.server.skill.BuffData.BROKEN_BY_LOGOUT) != 0 ? 1 : 0;
+        }
+        assertEquals(List.of(353L, 55L, 1305L), java.util.Arrays.stream(counts).boxed().toList());
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

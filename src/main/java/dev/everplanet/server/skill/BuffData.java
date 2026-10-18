@@ -48,6 +48,62 @@ public final class BuffData {
         this.guardians = Lazy.of(() -> root.kTable("GuardianTable"));
     }
 
+    /*
+     * b16 type flags [n, n values as u32 (packed in one integer for n <= 2, hex for more)], value = 1 << index of the
+     * client's name table 0xe7edf8 (parser 0x4397d6, 17 names). Counts over the 4,636 rows match T3 #287 exactly
+     * (brokenByLogout 1,305, brokenByDamage 353, brokenByMove 55, brokenOnIndun 160, brokenOnNormalZone 144,
+     * brokenInRoom 825) - CONFIRMED.
+     */
+    public static final int DEBUFF = 1;
+    public static final int DEATH_PERSIST = 2;
+    public static final int BROKEN_BY_LOGOUT = 4;
+    public static final int BROKEN_BY_DAMAGE = 8;
+    public static final int BROKEN_BY_MOVE = 16;
+    public static final int BROKEN_ON_INDUN = 32;
+    public static final int TOGGLE = 64;
+    public static final int NONOVERRIDABLE = 128;
+    public static final int BROKEN_IN_SPECIAL_DUNGEON = 512;
+    public static final int BROKEN_ON_NORMAL_ZONE = 1024;
+    public static final int BROKEN_IN_ROOM = 4096;
+
+    /** the b16 type flags of a buff (0 when none). */
+    public int flags(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b16 = r == null ? null : r.get("b16");
+        if (Json.size(b16) < 2) {
+            return 0;
+        }
+        int n = (int) Json.intOr(b16.get(0), 0);
+        JsonNode v = b16.get(1);
+        long[] words;
+        if (v.isTextual()) {
+            byte[] raw = java.util.HexFormat.of().parseHex(v.asText());
+            words = new long[raw.length / 4];
+            for (int i = 0; i < words.length; i++) {
+                words[i] = (raw[4 * i] & 0xffL) | (raw[4 * i + 1] & 0xffL) << 8 | (raw[4 * i + 2] & 0xffL) << 16 | (raw[4 * i + 3] & 0xffL) << 24;
+            }
+        } else {
+            long x = Json.asLong(v);
+            words = new long[] {x & 0xffffffffL, x >>> 32};
+        }
+        int out = 0;
+        for (int i = 0; i < Math.min(n, words.length); i++) {
+            out |= (int) words[i];
+        }
+        return out;
+    }
+
+    /** gid (b2) and glevel (b3): within a gid a higher glevel blocks a lower one (T3 #288). */
+    public long gid(long buff) {
+        JsonNode r = row(buff);
+        return r == null ? 0 : Json.intOr(r.get("b2"), 0);
+    }
+
+    public long glevel(long buff) {
+        JsonNode r = row(buff);
+        return r == null ? 0 : Json.intOr(r.get("b3"), 0);
+    }
+
     /** a buff that acts when its holder hits: chance and the linked buff (b17 14, b23 [3, chance /2^20, buff]). */
     public record OnHit(double chance, long linkedBuff) {
     }

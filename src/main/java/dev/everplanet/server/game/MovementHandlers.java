@@ -10,6 +10,7 @@ import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.world.AtlasData;
 import dev.everplanet.server.world.MapFile;
 import dev.everplanet.server.world.MapIds;
@@ -30,6 +31,9 @@ import java.util.List;
  * on_PuChaEsNotify, on_PuCharRebirth, planet and dungeon requests).
  */
 public final class MovementHandlers {
+
+    /** a position report this far (m) from the last one ends the brokenByMove buffs (sitting etc., T3 #287 / #413). */
+    private static final double MOVE_BREAK_M = 0.3;
 
     /** PuCharRebirth [u32 kind] = the K revive window buttons (Rebirth.bml order, K 0x9e6d07 loop from 1). */
     static final int TOWN = 1;
@@ -112,6 +116,10 @@ public final class MovementHandlers {
         if (body.length >= 23 && s.curMap() != null && !s.inPlanet()) {
             int z = r.u16();
             double[] p = {x / 100.0, y / 100.0, (z - 0x8000) / 100.0};
+            double[] was = s.playerTrack();
+            if (was != null && Math.hypot(p[0] - was[0], p[1] - was[1]) > MOVE_BREAK_M) {
+                s.buffs().breakBy(BuffData.BROKEN_BY_MOVE, "moved");
+            }
             s.player().setSavedPos(p);
             // the client collides the player itself; a move through a wall is only logged (no correction packet known)
             if (s.options().playerCollisionLog() && s.services().collision() instanceof ServerCollision sc) {
