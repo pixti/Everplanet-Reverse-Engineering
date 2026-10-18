@@ -39,6 +39,9 @@ import java.util.TreeSet;
  */
 public final class Reactors {
 
+    /** regen of a field-map breakable without regenTime (T3 #281, LIKELY). */
+    private static final long FIELD_BREAKABLE_REGEN_MS = 30_000;
+
     private static final Set<String> AUTO_SAFE = Set.of("PiZoneEffect", "PiSay", "PiComment");
     private static final Set<String> CONDITIONS = Set.of("PiQuestFilter", "PiItemCheck", "PiBuffCheck", "PiPlanetCheck", "PiEquipCheck",
             "PiDungeonCheck", "PiRegionCheck", "PiComment");
@@ -1039,8 +1042,11 @@ public final class Reactors {
         }
         flushPending(fake);
         s.log(String.format("breakable 0x%08X %d: %s", inst, st.breakableId(), acts.isEmpty() ? "nothing" : acts.stream().map(Json::action).toList()));
-        if (st.regenMs() != null) {
-            s.after(st.regenMs() / 1000.0, () -> {
+        // no regenTime: back after 30 s on field maps (T3 #281: 56 field breakables incl. quests 3195 / 3026), never in dungeons
+        Long regen = st.regenMs() != null ? st.regenMs()
+                : (s.curMap() != null && !dev.everplanet.server.world.MapIds.isDungeon(s.curMap()) ? FIELD_BREAKABLE_REGEN_MS : null);
+        if (regen != null) {
+            s.after(regen / 1000.0, () -> {
                 GameSession.Breakable cur = s.breakables().get(inst);
                 if (cur == b && s.atZone(gen)) {
                     b.alive = true;
