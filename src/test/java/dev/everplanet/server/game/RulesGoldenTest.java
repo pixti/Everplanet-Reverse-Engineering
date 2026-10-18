@@ -169,9 +169,13 @@ class RulesGoldenTest {
         var t = bd.taken(1061161);
         assertEquals(0.86, t.reflect(), 1e-6);
         assertEquals(74, t.attr());
-        assertEquals(new dev.everplanet.server.skill.BuffData.Taken(0, 0, 1.0, 1060479), bd.taken(1060478));
+        assertEquals(1060479, bd.taken(1060478).buff());
+        assertEquals(1.0, bd.taken(1060478).chance(), 1e-9);
         assertEquals(1.0, bd.taken(1019113).reflect(), 1e-6);
-        assertEquals(null, bd.taken(1072501));
+        // 쇼크 (b22 mask 3): 5 hits, each 'deHp' extra (reader 0x434bd0 [count][HpDelta])
+        var shock = bd.taken(1040076);
+        assertEquals(5, shock.count());
+        assertEquals(-100.0, shock.hit().amount(), 1e-6);
         assertEquals(2160110L | 1L << 32, services.data().skills().sourceSkill(1061161));
     }
 

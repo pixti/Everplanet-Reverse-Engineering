@@ -129,40 +129,37 @@ public final class BuffData {
      * 현재 힘 × ratio, truncated), 피해 반사 [9, -1, 1.0] '모든 피해의 N% 반사', 극기 1060478 [193, -1, 1.0, 1060479]
      * '피해를 입을 때마다 … 중첩'. Bits 1 / 2 / 4 (쇼크 extra damage rows) are not read. null when none of 3 / 7 is set.
      */
-    public record Taken(double reflect, int attr, double chance, long buff) {
+    public record Taken(double reflect, int attr, double chance, long buff, int count, Delta hit, double reflectDamage) {
+        public Taken(double reflect, int attr, double chance, long buff) {
+            this(reflect, attr, chance, buff, 0, null, 0);
+        }
     }
 
+    /**
+     * b22 by the client reader T1 0x434bd0: [mask][1: u32 count][2: HpDelta][4: MpDelta][8: f32 reflectRatio]
+     * [0x10: f32 reflectDamage][0x20: u32 reflectStatType][0x40: u32 buffProb][0x80: u32 buffId]. The HpDelta is the
+     * extra damage of 쇼크-like debuffs ('{deCount}회에 걸쳐 공격을 받을 때마다 {deHp}의 추가 피해', 88 rows). Null when the
+     * buff has no b22.
+     */
     public Taken taken(long buff) {
         JsonNode r = row(buff);
-        JsonNode b22 = r == null ? null : r.get("b22");
-        if (Json.size(b22) < 2 || !Json.isInt(b22.get(0))) {
+        JsonNode v = r == null ? null : r.get("b22");
+        if (Json.size(v) < 2 || !Json.isInt(v.get(0))) {
             return null;
         }
-        long f = Json.asLong(b22.get(0));
-        if ((f & 0x88) == 0) {
-            return null;
+        long f = Json.asLong(v.get(0));
+        int[] p = {1};
+        int count = (f & 1) != 0 ? (int) next(v, p) : 0;
+        Delta hit = (f & 2) != 0 ? delta(v, p) : null;
+        if ((f & 4) != 0) {
+            delta(v, p);
         }
-        double reflect = 0;
-        int attr = 0;
-        double chance = 1.0;
-        long onBuff = 0;
-        int i = 1;
-        for (int bit = 0; bit < 8 && i < b22.size(); bit++) {
-            if ((f >> bit & 1) == 0) {
-                continue;
-            }
-            JsonNode v = b22.get(i++);
-            long raw = Json.isInt(v) ? Json.asLong(v) : 0;
-            switch (bit) {
-                case 3 -> reflect = Numbers.f32Bits(raw);
-                case 5 -> attr = (int) raw;
-                case 6 -> chance = raw / 1048576.0;
-                case 7 -> onBuff = raw;
-                default -> {
-                }
-            }
-        }
-        return new Taken(reflect, attr, chance, onBuff);
+        double reflect = (f & 8) != 0 ? Numbers.f32Bits(next(v, p)) : 0;
+        double reflectDamage = (f & 0x10) != 0 ? Numbers.f32Bits(next(v, p)) : 0;
+        int attr = (f & 0x20) != 0 ? (int) next(v, p) : 0;
+        double chance = (f & 0x40) != 0 ? next(v, p) / 1048576.0 : 1.0;
+        long onBuff = (f & 0x80) != 0 ? next(v, p) : 0;
+        return new Taken(reflect, attr, chance, onBuff, count, hit, reflectDamage);
     }
 
     /** the skill a buff runs every tick: b21 skId (mask 8), 0 when none (연결 버프 / 신경독 [12, ..] / 극독 [13, ..]). */

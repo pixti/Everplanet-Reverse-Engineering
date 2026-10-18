@@ -175,6 +175,9 @@ public final class SkillHandlers {
         if (m.hp > 0 && s.options().monsterMove() && from != null) {
             s.setPlayerPos(from);
         }
+        if (dlt < 0) {
+            shockHits(s, m);                 // debuffs already on count this hit; the ones it puts on count from the next
+        }
         if (m.hp > 0 && body.length >= 12) {
             long sk64 = new PacketReader(body, 4).u64();
             hitBuffs(s, m, sk64 & 0xffffffffL, (int) Math.max(1, sk64 >>> 32));
@@ -249,9 +252,10 @@ public final class SkillHandlers {
             if (t == null) {
                 continue;
             }
-            if (t.reflect() > 0 && m.hp > 0) {
+            if ((t.reflect() > 0 || t.reflectDamage() != 0) && m.hp > 0) {
                 String an = attrName(t.attr());
-                int amount = (int) Math.floor(an != null ? s.data().progression().baseAttr(pc.job(), pc.level(), an) * t.reflect() : dmg * t.reflect());
+                int amount = t.reflectDamage() != 0 ? (int) Math.abs(t.reflectDamage())
+                        : (int) Math.floor(an != null ? s.data().progression().baseAttr(pc.job(), pc.level(), an) * t.reflect() : dmg * t.reflect());
                 if (amount > 0) {
                     amount = Math.min(m.hp, amount);
                     m.hp -= amount;
@@ -355,6 +359,12 @@ public final class SkillHandlers {
             }
             long serial = s.player().nextBuffSerial();
             m.debuffs.put(group, new long[] {serial, hb.buff()});
+            BuffData.Taken shock = s.data().buffs().taken(hb.buff());
+            if (shock != null && shock.hit() != null) {
+                m.shockLeft.put(group, shock.count() > 0 ? shock.count() : Integer.MAX_VALUE);
+            } else {
+                m.shockLeft.remove(group);
+            }
             s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), true, s.ctx().clock().tickMs()),
                     String.format("gen(skill %d debuff %d ON on monster 0x%08X, chance %.2f, T3 form)", skill, hb.buff(), m.inst, hb.chance()));
             long dur = s.data().buffs().durationMs(hb.buff());
@@ -376,6 +386,46 @@ public final class SkillHandlers {
                                 String.format("gen(debuff %d OFF on monster 0x%08X: %d ms over)", hb.buff(), m.inst, dur));
                     }
                 });
+            }
+        }
+    }
+
+    /**
+     * the player hit a monster carrying 쇼크-like debuffs (BuffTable b22 HpDelta, 88 rows: '{deCount}회에 걸쳐 공격을 받을
+     * 때마다 {deHp}의 추가 피해'): each takes its extra damage (|amount| + the player's attribute x ratio) as a T1 0x127
+     * DoT record and counts one hit; the last hit takes the element off. WORK.md 4.73.
+     */
+    static void shockHits(GameSession s, LiveMonster m) {
+        if (m.shockLeft.isEmpty() || m.hp <= 0) {
+            return;
+        }
+        var pc = s.player();
+        for (Long group : new ArrayList<>(m.shockLeft.keySet())) {
+            long[] cur = m.debuffs.get(group);
+            if (cur == null) {
+                m.shockLeft.remove(group);
+                continue;
+            }
+            BuffData.Taken t = s.data().buffs().taken(cur[1]);
+            if (t == null || t.hit() == null) {
+                continue;
+            }
+            String col = SkillData.attrColumn(t.hit().attr());
+            double raw = (t.hit().percent() ? m.maxHp * Math.abs(t.hit().amount()) / 100.0 : Math.abs(t.hit().amount()))
+                    + (col == null ? 0 : s.data().progression().baseAttr(pc.job(), pc.level(), col) * t.hit().attrRatio());
+            int dmg = Math.min(m.hp, (int) Math.max(1, Math.rint(raw)));
+            m.hp -= dmg;
+            s.send("PdStatArchive", StatArchive.dotTickBy(m.inst, m.hp, dmg, s.playerId()),
+                    String.format("gen(debuff %d extra hit damage on 0x%08X -%d -> HP %d/%d)", cur[1], m.inst, dmg, m.hp, m.maxHp));
+            int left = m.shockLeft.get(group) - 1;
+            if (left <= 0) {
+                undebuff(s, m, cur[1], "hits used up");
+                m.shockLeft.remove(group);
+            } else {
+                m.shockLeft.put(group, left);
+            }
+            if (m.hp <= 0) {
+                break;
             }
         }
     }
@@ -647,6 +697,9 @@ public final class SkillHandlers {
             m.hp = Math.max(0, m.hp - dmg);
             s.send("PdStatArchive", StatArchive.areaHit(c.inst(), m.hp, dmg, pid, sid, lvl),
                     String.format("gen(area skill %d tick %d hit 0x%08X %d -%d -> HP %d/%d, calib %.3f)", sid, tick, c.inst(), m.monsterId, dmg, m.hp, m.maxHp, k));
+            if (tick == 1) {
+                shockHits(s, m);
+            }
             if (m.hp > 0 && tick == 1) {
                 hitBuffs(s, m, sid, lvl);
             }
