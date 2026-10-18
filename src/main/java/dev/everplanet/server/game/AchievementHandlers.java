@@ -41,6 +41,10 @@ public final class AchievementHandlers {
     public static final int QUEST_COMPLETE_COUNT = 23;
     public static final int NPC_HELLO = 27;
     public static final int SCENE_MOVE = 29;
+    /** AchvTable b9 kinds whose events now exist (WORK.md 4.64): daily quests, mails sent, enhancement level. */
+    public static final int DAILY_QUEST = 24;
+    public static final int POST_SEND = 39;
+    public static final int ENHANCE = 40;
     public static final int EMOTION = 52;
     public static final int DECOMPOSE = 53;
     public static final int SOCKET_GEM = 54;
@@ -92,6 +96,22 @@ public final class AchievementHandlers {
         }
         if (sent > 0) {
             s.log("achievement kind " + kind + " param " + param + (absolute ? " = " : " + ") + amount + ": " + sent + " missions updated (T1 form)");
+        }
+    }
+
+    /**
+     * an item reached enhancement {@code level}: every 'enhance N' mission (kind 40, '아이템 15강화 하기' [enhance, 15],
+     * '강화에 성공' [enhance, 1]) with N <= level counts one success (GUESS: 'at least N').
+     */
+    public static void enhanced(GameSession s, int level) {
+        java.util.Set<Long> params = new java.util.TreeSet<>();
+        for (AchievementData.MissionDef m : s.data().achievements().missionsOfKind(ENHANCE)) {
+            m.stats().forEach(st -> params.add(st.param()));
+        }
+        for (long p : params) {
+            if (p > 0 && p <= level) {
+                count(s, ENHANCE, p, 1, false);
+            }
         }
     }
 

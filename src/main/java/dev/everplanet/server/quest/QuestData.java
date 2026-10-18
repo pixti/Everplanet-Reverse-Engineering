@@ -29,7 +29,7 @@ public final class QuestData {
 
     /** one quest's rules. */
     public record Rule(int level, long expUnits, long money, List<ItemCount> reward, boolean chooseOne, List<ItemCount> fixed,
-                       List<ItemCount> acceptItems, long giver, long reporter, long next) {
+                       List<ItemCount> acceptItems, long giver, long reporter, long next, int repeatType) {
     }
 
     /** a mission: kind (0 kill, 1 kill in map, 2 item), target, count. */
@@ -106,7 +106,7 @@ public final class QuestData {
             int level = Json.size(b7) > 1 ? (int) Json.asLong(b7.get(1)) : 1;
             out.put(Json.asLong(r.get("id")), new Rule(level, Json.intOr(r.get("b34"), 0), Json.intOr(r.get("b35"), 0),
                     itemList(r.get("b37")), Json.intOr(r.get("b36"), 0) == 1, itemList(r.get("b38")), itemList(r.get("b26")),
-                    Json.intOr(r.get("b15"), 0), Json.intOr(r.get("b32"), 0), Json.intOr(r.get("b14"), 0)));
+                    Json.intOr(r.get("b15"), 0), Json.intOr(r.get("b32"), 0), Json.intOr(r.get("b14"), 0), (int) Json.intOr(r.get("b9"), 0)));
         }
         return out;
     }

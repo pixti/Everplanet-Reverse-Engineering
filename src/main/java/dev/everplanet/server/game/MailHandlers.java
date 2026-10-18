@@ -229,6 +229,7 @@ public final class MailHandlers {
             Mailbox.deliver(target, sender, title, text, 0, 0, now);
         }
         ctx.character().store().save(target, "post from " + sender);
+        AchievementHandlers.count(s, AchievementHandlers.POST_SEND, 0, 1, false);
         s.send("PrPostSend", StatArchive.inventoryBlock(PacketWriter.message("PrPostSend").u32(0), ents, null).toBytes(),
                 "gen(post to " + target.charId + " '" + to + "': money " + money + " fee " + (cost - money) + ", slots " + slots + ", T3 form)");
         AchievementHandlers.count(s, 39, 0, 1, false);

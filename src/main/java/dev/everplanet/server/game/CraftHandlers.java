@@ -137,6 +137,7 @@ public final class CraftHandlers {
             e.inv().put(slot, e.item(), 1, rec);
             ents.add(InventoryEntry.update(slot, rec));
             result = "success L" + level + " -> " + (level + 1);
+            AchievementHandlers.enhanced(s, level + 1);
         } else if (s.rng().nextDouble() < rule.destructionProb()) {
             ents.addAll(e.inv().remove(slot, 1).entries());
             result = "failure, item destroyed (GUESS form)";
