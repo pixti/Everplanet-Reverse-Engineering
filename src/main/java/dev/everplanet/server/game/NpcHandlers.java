@@ -297,9 +297,50 @@ public final class NpcHandlers {
     }
 
     /**
-     * PqQuestCancel [quest] -> PrQuestCancel [quest][1][empty inventory block] (T3 2/2, quests 21 / 35). GUESS: the
-     * QuestTable b26 items handed out on accept are taken back (entries in the block, PrQuestAccept layout) - T3 never
-     * cancelled a quest with accept items; verify with such a quest on T3.
+     * the quest-tab items a finished / abandoned quest leaves behind (T3 #302): its accept items (b26), the items of its
+     * collect missions and its monster quest drops - only withdrawable quest items (ItemData.questWithdrawable), not the
+     * ones another active quest or the follow-up quest (b14) uses. Every piece in the bags goes (entries for the block).
+     */
+    static List<byte[]> withdrawQuestItems(GameSession s, long q) {
+        QuestData qd = s.services().quests();
+        QuestData.Rule rule = qd.rule(q);
+        java.util.Set<Long> items = new java.util.TreeSet<>();
+        if (rule != null) {
+            rule.acceptItems().forEach(ic -> items.add(ic.item()));
+        }
+        qd.missions(q).stream().filter(m -> m.kind() == 2).forEach(m -> items.add(m.target()));
+        items.addAll(s.data().monsters().questDropItems(q));
+        java.util.Set<Long> keep = new java.util.HashSet<>();
+        List<Long> others = new ArrayList<>(s.player().quests().activeIds());
+        if (rule != null && rule.next() != 0) {
+            others.add(rule.next());
+        }
+        for (long o : others) {
+            if (o == q) {
+                continue;
+            }
+            QuestData.Rule or = qd.rule(o);
+            if (or != null) {
+                or.acceptItems().forEach(ic -> keep.add(ic.item()));
+            }
+            qd.missions(o).stream().filter(m -> m.kind() == 2).forEach(m -> keep.add(m.target()));
+            keep.addAll(s.data().monsters().questDropItems(o));
+        }
+        List<byte[]> ents = new ArrayList<>();
+        var inv = s.player().inventory();
+        for (long item : items) {
+            int have = inv.countOf(item);
+            if (have > 0 && !keep.contains(item) && s.data().items().questWithdrawable(item)) {
+                ents.addAll(inv.removeItem(item, have));
+                s.log("quest " + q + " ended: quest item " + item + " x" + have + " taken back (T3 #302 rule)");
+            }
+        }
+        return ents;
+    }
+
+    /**
+     * PqQuestCancel [quest] -> PrQuestCancel [quest][1][inventory block] (T3 2/2, quests 21 / 35, empty blocks): the
+     * quest's leftover quest items are taken back (withdrawQuestItems, T3 #302 - entries in the PrQuestAccept layout).
      */
     void questCancel(GameSession s, byte[] body) {
         if (body.length < 8) {
@@ -311,14 +352,8 @@ public final class NpcHandlers {
             s.log("PqQuestCancel quest " + q + ": not active - not answered");
             return;
         }
-        List<byte[]> ents = new ArrayList<>();
-        QuestData.Rule rule = s.services().quests().rule(q);
-        if (rule != null) {
-            for (QuestData.ItemCount ic : rule.acceptItems()) {
-                ents.addAll(pc.inventory().removeItem(ic.item(), ic.count()));
-            }
-        }
-        s.send("PrQuestCancel", GameMessages.questCancel(q, ents), "gen(quest " + q + " cancelled, T3 form" + (ents.isEmpty() ? "" : ", accept items taken back (GUESS)") + ")");
+        List<byte[]> ents = withdrawQuestItems(s, q);
+        s.send("PrQuestCancel", GameMessages.questCancel(q, ents), "gen(quest " + q + " cancelled, T3 form" + (ents.isEmpty() ? "" : ", quest items taken back (T3 #302)") + ")");
     }
 
     /**
@@ -384,6 +419,8 @@ public final class NpcHandlers {
                 ents.addAll(inv.removeItem(m.target(), m.count()));
             }
         }
+        pc.quests().complete(q);
+        ents.addAll(withdrawQuestItems(s, q));
         long base = rule.expUnits() * Progression.mobs(rule.level(), rule.level());
         long gained = Progression.XP_RATE * base;
         Progression.XpResult xr;
@@ -393,7 +430,6 @@ public final class NpcHandlers {
             pc.setProgress(xr.level(), xr.exp());
             used = pc.usedSkillPoints();
         }
-        pc.quests().complete(q);
         boolean up = xr.levelsGained() > 0;
         s.send("PrQuestReport", StatArchive.questReport(npc, q, xr.exp(), pc.vitality(), gained, base, ents, up ? xr.level() : null, up ? used : null),
                 String.format("gen(quest %d reported: +%d EXP (base %d), money %d, items %s (choice %d)%s)", q, gained, base, rule.money(), reward, choice,

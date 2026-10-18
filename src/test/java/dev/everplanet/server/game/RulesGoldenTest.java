@@ -203,6 +203,15 @@ class RulesGoldenTest {
         assertEquals(List.of(353L, 55L, 1305L), java.util.Arrays.stream(counts).boxed().toList());
     }
 
+    /** quest items taken back when a quest ends (T3 #302): quest-tab items unless b16 isWithdrawableQuestItem = 0. */
+    @Test
+    void questWithdrawableItems() {
+        var it = services.data().items();
+        assertEquals(true, it.questWithdrawable(231000100));
+        assertEquals(false, it.questWithdrawable(231028000));
+        assertEquals(false, it.questWithdrawable(203010101));
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

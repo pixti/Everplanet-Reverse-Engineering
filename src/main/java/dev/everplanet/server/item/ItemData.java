@@ -127,6 +127,16 @@ public final class ItemData {
         return Json.isInt(v) ? Json.asLong(v) : null;
     }
 
+    /**
+     * a quest-tab item the server takes back when its quest ends: b15 isShownAsQuestItem = 1 and b16
+     * isWithdrawableQuestItem not 0 (4 items carry 0) - field names CONFIRMED by the client XML loader, rule T3 #302.
+     */
+    public boolean questWithdrawable(long item) {
+        Long shown = t1Field(item, "b15");
+        Long wd = t1Field(item, "b16");
+        return shown != null && shown == 1 && (wd == null || wd != 0);
+    }
+
     /** b45 ItemClass, or null. */
     public Integer itemClass(long item) {
         Long v = t1Field(item, "b45");

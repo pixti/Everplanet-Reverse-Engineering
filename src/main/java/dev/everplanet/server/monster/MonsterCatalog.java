@@ -94,6 +94,19 @@ public final class MonsterCatalog {
         return e == null ? List.of() : e.drops();
     }
 
+    /** the items any monster drops for a quest (quest drops inverted). */
+    public java.util.Set<Long> questDropItems(long quest) {
+        java.util.Set<Long> out = new java.util.TreeSet<>();
+        for (Entry e : entries.get().values()) {
+            for (QuestDrop q : e.questDrops()) {
+                if (q.quest() == quest) {
+                    out.add(q.item());
+                }
+            }
+        }
+        return out;
+    }
+
     public List<QuestDrop> questDrops(long monster) {
         Entry e = entries.get().get(monster);
         return e == null ? List.of() : e.questDrops();
