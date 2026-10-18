@@ -231,6 +231,33 @@ class RulesGoldenTest {
         assertEquals("plain", sb.resolve("plain"));
     }
 
+    /** SrBuff lists (client reader 0x8df9a0): attach / detach / caster; linked damage terms. */
+    @Test
+    void srBuffLists() {
+        SkillData sd = services.data().skills();
+        // 검기: caster 빛의 기운 inside the SrDamage, nothing on the target
+        var g = sd.hitBuffSet(2010214, 1);
+        assertEquals(List.of(), g.attach());
+        assertEquals(List.of(new SkillData.HitBuff(1060226, 1.0)), g.caster());
+        // 휘둘러 치기: target stun (flags 5 + value) and caster 숨 고르기
+        var w = sd.hitBuffSet(2030010, 1);
+        assertEquals(1021013L, w.attach().get(0).buff());
+        assertEquals(List.of(new SkillData.HitBuff(1071207, 1.0)), w.caster());
+        // 얼음 망치: a detach list
+        assertEquals(6, sd.hitBuffSet(2020135, 1).detach().size());
+        // 괴성 (own SrBuff): shock + taunt on the targets, defence on the caster
+        var r = sd.skillBuffSet(2010112, 1);
+        assertEquals(List.of(1070023L, 1070003L), r.attach().stream().map(SkillData.HitBuff::buff).toList());
+        assertEquals(1, r.caster().size());
+        // bleed tick skill: attribute 74 x 0.05
+        var t = sd.damageTerms(2070013, 1);
+        assertEquals(74, t.attr());
+        assertEquals(0.05, t.attrRatio(), 1e-6);
+        assertEquals(0.0, sd.shapeRadius(2070013));
+        assertEquals(12.0, sd.shapeRadius(2070015), 1e-6);
+        assertEquals(2070013L | 1L << 32, services.data().buffs().linkedSkill(1071301));      // 출혈 L1 -> bleed tick L1
+    }
+
     /** job heal 2020122 평온 L1: SrHeal [193, 240, 75, 0.3] = HP 240 + 지능 x 30 %. */
     @Test
     void jobHeal() {

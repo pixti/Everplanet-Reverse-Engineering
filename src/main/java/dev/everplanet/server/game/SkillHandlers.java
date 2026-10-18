@@ -310,28 +310,95 @@ public final class SkillHandlers {
      * monster AI (stun, slow) is not modelled.
      */
     static void hitBuffs(GameSession s, LiveMonster m, long skill, int level) {
-        debuffs(s, m, skill, s.data().skills().hitBuffs(skill, level));
+        applyBuffSet(s, m, skill, s.data().skills().hitBuffSet(skill, level));
     }
 
-    /** buff elements ON on a monster (chance rolled), their AI effect, OFF after the BuffTable duration. */
+    /**
+     * an SrBuff record on one target (WORK.md 4.70): BuffAttach -> the monster (chance rolled), BuffDetach -> those buffs
+     * leave the monster, BuffCaster -> the player (검기 1060226 '치명타율 1% 증가', 방패 치기 '방어력 증가', 휘둘러 치기 '숨 고르기').
+     * Before 4.70 every SrBuff of an attack landed on the monster, the caster buffs included.
+     */
+    static void applyBuffSet(GameSession s, LiveMonster m, long skill, SkillData.BuffSet set) {
+        if (m != null && m.hp > 0) {
+            debuffs(s, m, skill, set.attach());
+            for (long d : set.detach()) {
+                undebuff(s, m, d, "skill " + skill + " BuffDetach");
+            }
+        }
+        casterBuffs(s, skill, set.caster());
+    }
+
+    /** BuffCaster entries: on the player (chance rolled). */
+    static void casterBuffs(GameSession s, long skill, List<SkillData.HitBuff> list) {
+        for (SkillData.HitBuff hb : list) {
+            if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
+                continue;
+            }
+            s.buffs().on(hb.buff(), "skill " + skill + " BuffCaster");
+        }
+    }
+
+    /**
+     * buff elements ON on a monster (chance rolled), their AI effect, OFF after the BuffTable duration. A buff of a group
+     * the monster already carries replaces it (element OFF first, like the player's buffs - no duplicate icons).
+     */
     static void debuffs(GameSession s, LiveMonster m, long skill, List<SkillData.HitBuff> list) {
         for (SkillData.HitBuff hb : list) {
             if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
                 continue;
             }
+            long group = s.data().buffs().group(hb.buff());
+            long[] old = m.debuffs.get(group);
+            if (old != null) {
+                s.send("PdStatArchive", StatArchive.buff(m.inst, old[0], old[1], false, 0),
+                        String.format("gen(debuff %d OFF on monster 0x%08X: replaced by %d)", old[1], m.inst, hb.buff()));
+            }
             long serial = s.player().nextBuffSerial();
+            m.debuffs.put(group, new long[] {serial, hb.buff()});
             s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), true, s.ctx().clock().tickMs()),
                     String.format("gen(skill %d debuff %d ON on monster 0x%08X, chance %.2f, T3 form)", skill, hb.buff(), m.inst, hb.chance()));
             long dur = s.data().buffs().durationMs(hb.buff());
             s.monsters().debuff(m, hb.buff(), dur);
+            s.linkedBuffs().onMonster(m, hb.buff(), () -> {
+                long[] cur = m.debuffs.get(group);
+                return cur != null && cur[0] == serial;
+            });
             int gen = s.zoneGen();
             if (dur > 0) {
                 s.after(dur / 1000.0, () -> {
+                    long[] cur = m.debuffs.get(group);
+                    if (cur == null || cur[0] != serial) {
+                        return;
+                    }
+                    m.debuffs.remove(group);
                     if (s.atZone(gen) && m.hp > 0 && s.zoneMonsters().get(m.inst) == m) {
                         s.send("PdStatArchive", StatArchive.buff(m.inst, serial, hb.buff(), false, 0),
                                 String.format("gen(debuff %d OFF on monster 0x%08X: %d ms over)", hb.buff(), m.inst, dur));
                     }
                 });
+            }
+        }
+    }
+
+    /** BuffDetach: the monster's element of that buff (its group) goes OFF and its stun / hold / slow ends. */
+    static void undebuff(GameSession s, LiveMonster m, long buff, String why) {
+        long group = s.data().buffs().group(buff);
+        long[] cur = m.debuffs.remove(group);
+        if (cur == null) {
+            return;
+        }
+        s.send("PdStatArchive", StatArchive.buff(m.inst, cur[0], cur[1], false, 0), String.format("gen(debuff %d OFF on monster 0x%08X: %s)", cur[1], m.inst, why));
+        BuffData.Control c = s.data().buffs().control(cur[1]);
+        if (c.any()) {
+            double now = GameSession.now();
+            if (c.noMove()) {
+                m.holdUntil = Math.min(m.holdUntil, now);
+            }
+            if (c.noAct()) {
+                m.stunUntil = Math.min(m.stunUntil, now);
+            }
+            if (c.moveFactor() < 1.0) {
+                m.slowUntil = Math.min(m.slowUntil, now);
             }
         }
     }
@@ -358,7 +425,7 @@ public final class SkillHandlers {
         List<byte[]> arcs = archives(body, 21);
         PacketReader r = new PacketReader(body, 17);
         double[] from = {r.u16(), r.u16()};
-        List<SkillData.HitBuff> buffs = s.data().skills().skillBuffs(sk, lvl);
+        SkillData.BuffSet buffs = s.data().skills().skillBuffSet(sk, lvl);
         for (byte[] arc : arcs) {
             long tgt = target(arc);
             LiveMonster m = s.zoneMonsters().get(tgt);
@@ -379,10 +446,11 @@ public final class SkillHandlers {
                         sk, lvl, tgt, m.monsterId, m.hp, boss ? "boss" : dist <= 0.25 ? "already near" : "no move"));
             }
             if (m.hp > 0) {
-                debuffs(s, m, sk, buffs);
+                applyBuffSet(s, m, sk, new SkillData.BuffSet(buffs.attach(), buffs.detach(), List.of()));
             }
             s.monsters().afterHit(m);
         }
+        casterBuffs(s, sk, buffs.caster());
         acknowledge(s, body, "ForceMove");
     }
 
@@ -420,12 +488,24 @@ public final class SkillHandlers {
 
     /** (weapon attack + base x r) x physMeleeDamage x 0.01 x d - the client formula before defence (LIKELY). */
     private static Double skillBase(GameSession s, long skill, int level) {
-        SkillData.DamageCoef c = s.data().skills().damageCoef(skill, level);
-        if (c == null) {
+        SkillData.DamageTerms t = s.data().skills().damageTerms(skill, level);
+        if (t == null) {
             return null;
         }
-        Double pmd = s.player().combatStat("pmd");
-        return (HitFormula.weaponAttackEstimate(s.player().level()) + c.base() * c.r()) * (pmd == null || pmd == 0 ? 100 : pmd) * 0.01 * c.d();
+        double v = termsDamage(s, t);
+        return v > 0 ? v : null;
+    }
+
+    /**
+     * weapon x bit 0 + attribute (bit 3) x bit 4 + bonus - the reading of SrDamage the skill texts give (WORK.md 4.71).
+     * Weapon attack = the ItemStatCalcDb estimate of the player's level, the attribute = the base AttrTable value
+     * (equipment not counted on the server).
+     */
+    static double termsDamage(GameSession s, SkillData.DamageTerms t) {
+        var pc = s.player();
+        String col = SkillData.attrColumn(t.attr());
+        double attr = col == null ? 0 : s.data().progression().baseAttr(pc.job(), pc.level(), col);
+        return t.weapon() * HitFormula.weaponAttackEstimate(pc.level()) + attr * t.attrRatio() + t.bonus();
     }
 
     void areaEvent(GameSession s, byte[] body) {
@@ -532,7 +612,11 @@ public final class SkillHandlers {
         long pid = s.playerId();
         double k = calib(s);
         Double base0 = skillBase(s, sid, lvl);
-        double base = base0 == null ? 1.0 : base0;
+        if (base0 == null) {
+            areaBuffs(s, sid, lvl, cand.stream().map(Cand::m).filter(java.util.Objects::nonNull).toList(), once, tick);
+            return;
+        }
+        double base = base0;
         for (Cand c : cand) {
             if (ap.range() > 0) {
                 once.add(c.inst());
@@ -570,6 +654,34 @@ public final class SkillHandlers {
                 hitProcs(s, m);
             }
             s.monsters().afterHit(m);
+        }
+    }
+
+    /**
+     * an area skill without SrDamage (2010222 신의 가호, 2020215 성스러운 영역, 2030014 수면 화살, 2170108 불꽃 지뢰, 2180010
+     * 진군의 향기 - SrAreaEvent + SrBuff): no damage (before 4.70 the server area model hit them for skill base 1.0). The
+     * skill's BuffAttach entries flagged debuff (BuffTable b16 & 1) land on the monsters in the area once each; the
+     * others ('아군이 들어갈 경우 방어력이 상승') on the player at the first pass (GUESS: the caster stands in its own area).
+     */
+    private static void areaBuffs(GameSession s, long sid, int lvl, List<LiveMonster> inArea, Set<Long> once, int tick) {
+        SkillData.BuffSet set = s.data().skills().skillBuffSet(sid, lvl);
+        List<SkillData.HitBuff> enemy = new ArrayList<>();
+        List<SkillData.HitBuff> ally = new ArrayList<>();
+        for (SkillData.HitBuff hb : set.attach()) {
+            ((s.data().buffs().flags(hb.buff()) & BuffData.DEBUFF) != 0 ? enemy : ally).add(hb);
+        }
+        for (LiveMonster m : inArea) {
+            if (m.hp > 0 && !once.contains(m.inst) && !enemy.isEmpty()) {
+                once.add(m.inst);
+                debuffs(s, m, sid, enemy);
+                s.monsters().alert(m);
+            }
+        }
+        if (tick == 1) {
+            for (SkillData.HitBuff hb : ally) {
+                s.buffs().on(hb.buff(), "area skill " + sid + " L" + lvl + " (no damage)");
+            }
+            casterBuffs(s, sid, set.caster());
         }
     }
 
@@ -643,8 +755,7 @@ public final class SkillHandlers {
 
     // ---- buff skills / consumables -------------------------------------------------------------------------------------
 
-    /** buff request target: [u64 skill][u32 tick][i32 slot][u32 1][15 B mask][u8 0][u32 target] (T3 decoded 56/56). */
-    private static final int BUFF_TARGET_AT = 40;
+    // buff request: [u64 skill][u32 tick][i32 slot][u32 n][archives: 15 B mask][u8 0][u32 target]..] (T3 decoded 56/56, n = 1)
 
     /**
      * PuCharUseSkill_Buff [u64 skill][u32 tick][i32 slot | -1][u32 1][archive target]..[u8 seq][u32 skill][u8 lvl][ff][0]:
@@ -671,20 +782,34 @@ public final class SkillHandlers {
         long skill64 = new PacketReader(body, 4).u64();
         long sk = skill64 & 0xffffffffL;
         int lvl = (int) Math.max(1, skill64 >>> 32);
-        List<SkillData.HitBuff> buffs = s.data().skills().skillBuffs(sk, lvl);
-        if (buffs.isEmpty() && NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF")) {
+        SkillData.BuffSet set = s.data().skills().skillBuffSet(sk, lvl);
+        if (set.isEmpty() && NpcHandlers.replayAll(s, "skill_buff", body, "SKILL_BUFF")) {
             skillMp(s, body, "buff");
             return;
         }
         skillMp(s, body, "buff");
         long pid = s.playerId();
-        long target = body.length >= BUFF_TARGET_AT + 4 ? new PacketReader(body, BUFF_TARGET_AT).u32() : pid;
-        LiveMonster mon = target == pid || target == 0 ? null : s.zoneMonsters().get(target);
-        if (mon != null && mon.hp > 0) {
-            debuffs(s, mon, sk, buffs);
-            s.monsters().alert(mon);
-        } else {
-            for (SkillData.HitBuff hb : buffs) {
+        // the sender (T1 0x459d20) adds one archive per target it gathered in range (loop 0x459fdc): read them all
+        List<Long> targets = new ArrayList<>();
+        for (byte[] arc : archives(body, 20)) {
+            targets.add(target(arc));
+        }
+        if (targets.isEmpty()) {
+            targets.add(pid);
+        }
+        for (long target : targets) {
+            LiveMonster mon = target == pid || target == 0 ? null : s.zoneMonsters().get(target);
+            if (mon != null) {
+                if (mon.hp > 0) {
+                    debuffs(s, mon, sk, set.attach());
+                    for (long d : set.detach()) {
+                        undebuff(s, mon, d, "skill " + sk + " BuffDetach");
+                    }
+                    s.monsters().alert(mon);
+                }
+                continue;
+            }
+            for (SkillData.HitBuff hb : set.attach()) {
                 if (hb.chance() < 1.0 && s.rng().nextDouble() >= hb.chance()) {
                     continue;
                 }
@@ -695,7 +820,13 @@ public final class SkillHandlers {
                             String.format("gen(buff skill %d buff %d ON on 0x%08X, T3 form)", sk, hb.buff(), target));
                 }
             }
+            if (target == pid || target == 0) {
+                for (long d : set.detach()) {
+                    s.buffs().off(d, "skill " + sk + " BuffDetach");
+                }
+            }
         }
+        casterBuffs(s, sk, set.caster());
         int seq = body.length >= 8 ? body[body.length - 8] & 0xff : 0;
         s.send("PdSkillCast", GameMessages.skillCast(pid, skill64, seq, s.buffs().castPos()), "gen(buff skill " + sk + " L" + lvl + " cast seq " + seq + ")");
         s.mark("SKILL_BUFF");

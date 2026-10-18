@@ -640,43 +640,115 @@ public final class SkillData {
     }
 
     /**
-     * SrBuff records inside the skill's SrDamage (b16 and the level entry): [1, 1, flags, buff, (chance /2^20)] - flags
-     * bit 2 = a chance follows (2030004: 25 % of 1021011, T3 put it on the hit monster), without it the buff always
-     * lands (LIKELY: 1 'always' 1,346 rows, 3 / 7 with a chance 1,211 rows).
+     * one SrBuff record: [list mask][1: BuffAttach][2: BuffDetach][4: BuffCaster], each list [n][(flags, buff, chance
+     * /2^20 if flags & 2, value if flags & 4) x n] - the client reader T1 0x8df9a0 reads the three lists by the mask bits
+     * and its writer names them 'BuffAttach' / 'BuffDetach' / 'BuffCaster' (0x8dfca0). Every SrBuff of the SkillTable
+     * parses to its last value (attach 4,113 entries, detach 71, caster 201). The flags & 4 value (5 / 6, 48 entries)
+     * is UNKNOWN (T3 #334 reads it as a levelOffset for status resistance).
      */
-    public List<HitBuff> hitBuffs(long skill, int level) {
+    public record BuffSet(List<HitBuff> attach, List<Long> detach, List<HitBuff> caster) {
+        public static final BuffSet EMPTY = new BuffSet(List.of(), List.of(), List.of());
+
+        public boolean isEmpty() {
+            return attach.isEmpty() && detach.isEmpty() && caster.isEmpty();
+        }
+
+        BuffSet plus(BuffSet o) {
+            List<HitBuff> a = new ArrayList<>(attach);
+            a.addAll(o.attach);
+            List<Long> d = new ArrayList<>(detach);
+            d.addAll(o.detach);
+            List<HitBuff> c = new ArrayList<>(caster);
+            c.addAll(o.caster);
+            return new BuffSet(a, d, c);
+        }
+    }
+
+    static BuffSet parseSrBuff(JsonNode v) {
+        List<HitBuff> attach = new ArrayList<>();
+        List<Long> detach = new ArrayList<>();
+        List<HitBuff> caster = new ArrayList<>();
+        if (Json.size(v) < 2 || !Json.isInt(v.get(0))) {
+            return BuffSet.EMPTY;
+        }
+        long mask = Json.asLong(v.get(0));
+        int p = 1;
+        for (int bit : new int[] {1, 2, 4}) {
+            if ((mask & bit) == 0 || p >= v.size()) {
+                continue;
+            }
+            int n = (int) Json.intOr(v.get(p++), 0);
+            for (int i = 0; i < n && p + 1 < v.size(); i++) {
+                long flags = Json.intOr(v.get(p), 1);
+                long buff = Json.intOr(v.get(p + 1), 0);
+                p += 2;
+                double chance = 1.0;
+                if ((flags & 2) != 0 && p < v.size()) {
+                    chance = Json.intOr(v.get(p++), 1048576) / 1048576.0;
+                }
+                if ((flags & 4) != 0 && p < v.size()) {
+                    p++;
+                }
+                switch (bit) {
+                    case 1 -> attach.add(new HitBuff(buff, chance));
+                    case 2 -> detach.add(buff);
+                    default -> caster.add(new HitBuff(buff, chance));
+                }
+            }
+        }
+        return new BuffSet(List.copyOf(attach), List.copyOf(detach), List.copyOf(caster));
+    }
+
+    /** the SrBuff records inside the skill's SrDamage records (b16 and the level entry together). */
+    public BuffSet hitBuffSet(long skill, int level) {
         JsonNode r = row(skill);
-        List<HitBuff> out = new ArrayList<>();
         if (r == null) {
-            return out;
+            return BuffSet.EMPTY;
         }
-        List<JsonNode> scopes = new ArrayList<>();
-        JsonNode b16 = r.get("b16");
-        if (b16 != null && b16.isObject()) {
-            scopes.add(b16);
-        }
+        BuffSet out = BuffSet.EMPTY;
         JsonNode e = pick(levelEntries(r.get("b17"), true), level);
-        if (e != null) {
-            scopes.add(e);
-        }
-        for (JsonNode scope : scopes) {
-            for (JsonNode x : Json.values(scope)) {
+        for (JsonNode scope : new JsonNode[] {r.get("b16"), e}) {
+            for (JsonNode x : Json.values(scope == null || !scope.isObject() ? null : scope)) {
                 if (!"SrDamage".equals(Json.action(x))) {
                     continue;
                 }
                 for (JsonNode y : Json.values(x)) {
                     if ("SrBuff".equals(Json.action(y))) {
-                        JsonNode v = Json.values(y);
-                        if (Json.size(v) >= 4 && Json.isInt(v.get(3))) {
-                            long flags = Json.isInt(v.get(2)) ? Json.asLong(v.get(2)) : 1;
-                            double chance = (flags & 2) != 0 && Json.size(v) >= 5 && Json.isInt(v.get(4)) ? Json.asLong(v.get(4)) / 1048576.0 : 1.0;
-                            out.add(new HitBuff(Json.asLong(v.get(3)), chance));
-                        }
+                        out = out.plus(parseSrBuff(Json.values(y)));
                     }
                 }
             }
         }
         return out;
+    }
+
+    /** the attach list of hitBuffSet (what lands on the hit target). */
+    public List<HitBuff> hitBuffs(long skill, int level) {
+        return hitBuffSet(skill, level).attach();
+    }
+
+    /**
+     * the skill's own SrBuff records (direct children, not inside an SrDamage) of the level entry, else of b16 (the
+     * level object takes the base's sub-records it lacks, copy 0x8f3a80).
+     */
+    public BuffSet skillBuffSet(long skill, int level) {
+        JsonNode r = row(skill);
+        if (r == null) {
+            return BuffSet.EMPTY;
+        }
+        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
+        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
+            BuffSet out = BuffSet.EMPTY;
+            for (JsonNode x : Json.values(scope == null || !scope.isObject() ? null : scope)) {
+                if ("SrBuff".equals(Json.action(x))) {
+                    out = out.plus(parseSrBuff(Json.values(x)));
+                }
+            }
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+        return BuffSet.EMPTY;
     }
 
     /**
@@ -705,66 +777,15 @@ public final class SkillData {
         return null;
     }
 
-    /**
-     * the caster buff of a linked skill: a top-level SrBuff whose first value is 4 (용감무쌍 연결 스킬 2070020 [4, 1, 1,
-     * 1060225], 신궁 / 집중력 / 혈투 alike; ordinary buff skills start with 1) - LIKELY 'on the caster', or null.
-     */
+    /** the first BuffCaster buff of a skill's own SrBuff (용감무쌍 연결 스킬 2070020 [4, 1, 1, 1060225]), or null. */
     public Long casterBuff(long skill, int level) {
-        JsonNode r = row(skill);
-        if (r == null) {
-            return null;
-        }
-        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
-        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
-            for (JsonNode x : Json.values(scope == null || !scope.isObject() ? null : scope)) {
-                JsonNode v = Json.values(x);
-                if ("SrBuff".equals(Json.action(x)) && Json.size(v) >= 4 && Json.intOr(v.get(0), 0) == 4 && Json.isInt(v.get(3))) {
-                    return Json.asLong(v.get(3));
-                }
-            }
-        }
-        return null;
+        List<HitBuff> c = skillBuffSet(skill, level).caster();
+        return c.isEmpty() ? null : c.get(0).buff();
     }
 
-    /**
-     * the skill's own SrBuff list (not inside an SrDamage): [1, n, (flags, buff, chance /2^20 when flags & 2) x n] of
-     * the level entry, else b16 - 2010134 [1, 3, 1, 1021012, 1, 1071171, 1, 1071172] = 기절 + 도발 1 + 도발 2.
-     */
+    /** the BuffAttach list of the skill's own SrBuff (2010134 [1, 3, 1, 1021012, 1, 1071171, 1, 1071172]). */
     public List<HitBuff> skillBuffs(long skill, int level) {
-        JsonNode r = row(skill);
-        List<HitBuff> out = new ArrayList<>();
-        if (r == null) {
-            return out;
-        }
-        JsonNode e = pick(levelEntries(r.get("b17"), true), level);
-        for (JsonNode scope : new JsonNode[] {e, r.get("b16")}) {
-            if (scope == null || !scope.isObject() || !out.isEmpty()) {
-                continue;
-            }
-            for (JsonNode x : Json.values(scope)) {
-                JsonNode v = Json.values(x);
-                if (!"SrBuff".equals(Json.action(x)) || Json.size(v) < 4) {
-                    continue;
-                }
-                int n = (int) Json.intOr(v.get(1), 1);
-                int p = 2;
-                for (int i = 0; i < n && p + 1 < v.size(); i++) {
-                    long flags = Json.intOr(v.get(p), 1);
-                    if (!Json.isInt(v.get(p + 1))) {
-                        break;
-                    }
-                    long buff = Json.asLong(v.get(p + 1));
-                    double chance = 1.0;
-                    p += 2;
-                    if ((flags & 2) != 0 && p < v.size()) {
-                        chance = Json.intOr(v.get(p), 1048576) / 1048576.0;
-                        p++;
-                    }
-                    out.add(new HitBuff(buff, chance));
-                }
-            }
-        }
-        return out;
+        return skillBuffSet(skill, level).attach();
     }
 
     /**
@@ -806,6 +827,36 @@ public final class SkillData {
             return null;
         }
         return new DamageCoef(f.getOrDefault(0, 1.0), f.getOrDefault(3, 0.0), f.getOrDefault(4, 0.0));
+    }
+
+    /**
+     * the damage terms of SrDamage (base record + level entry, the level wins): bit 0 = weapon attack multiplier, bit 1 =
+     * flat bonus, bit 3 = the ATTRIBUTE the bonus scales with (74 힘 · 75 지능 · 76 민첩 · 77 재빠름 · 78 체력 - not a number:
+     * texts '무기 공격력 {dmgDamage:x100}%+{dmgAttrBonusBase} {dmgAttrBonusRatio}%', '추가피해: 0.5초당 강인함의 125%'), bit 4
+     * = that attribute's ratio. T1 bleed ticks (2070013 '380000' [74, 0.05, 0.1]) dealt 1 - 2 at low levels = 힘 x 0.05..0.07.
+     * Null when the skill has no SrDamage.
+     */
+    public record DamageTerms(double weapon, double bonus, int attr, double attrRatio) {
+    }
+
+    public DamageTerms damageTerms(long skill, int level) {
+        Map<Integer, Double> f = damageFields(skill, level);
+        if (f.isEmpty()) {
+            return null;
+        }
+        return new DamageTerms(f.getOrDefault(0, 0.0), f.getOrDefault(1, 0.0), (int) Math.rint(f.getOrDefault(3, 0.0)), f.getOrDefault(4, 0.0));
+    }
+
+    /** AttrTable column of a damage / heal / reflect attribute id (74..78), null for others. */
+    public static String attrColumn(int attr) {
+        return switch (attr) {
+            case 74 -> "str";
+            case 75 -> "itl";
+            case 76 -> "dex";
+            case 77 -> "agi";
+            case 78 -> "sta";
+            default -> null;
+        };
     }
 
     /**
@@ -936,6 +987,12 @@ public final class SkillData {
             return Numbers.f32Bits(b);
         }
         return b < 1000 ? b : 0;
+    }
+
+    /** the [6, f32 radius] of a skill's base record in packet units (x 4), 0 when it has none (a single-target skill). */
+    public double shapeRadius(long skill) {
+        JsonNode r = row(skill);
+        return 4 * recordRadius(r == null ? null : r.get("b16"));
     }
 
     /** the skill record's target circle: the last [6, radius] pair with a float radius 0.5 .. 50 (stRangeFar, LIKELY). */

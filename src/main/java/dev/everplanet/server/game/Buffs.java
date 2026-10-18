@@ -76,6 +76,7 @@ public final class Buffs {
         s.send("PdStatArchive", StatArchive.buff(pid, serial, buff, true, s.ctx().clock().tickMs()),
                 String.format("gen(buff %d %s serial %d ON, %s, duration %d ms)", buff, table().name(buff), serial, why, dur));
         s.guardians().buffOn(buff);
+        s.linkedBuffs().onPlayer(buff, serial);
         if (dur > 0) {
             s.after(dur / 1000.0, () -> expire(group, serial));
         }

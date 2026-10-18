@@ -53,6 +53,7 @@ public final class GameSession {
     private final Rooms rooms;
     private final Minions minions;
     private final Guardians guardians;
+    private final LinkedBuffs linkedBuffs;
     private final NpcWalkers npcWalkers;
 
     // zone
@@ -156,6 +157,7 @@ public final class GameSession {
         this.rooms = new Rooms(this);
         this.minions = new Minions(this);
         this.guardians = new Guardians(this);
+        this.linkedBuffs = new LinkedBuffs(this);
         this.npcWalkers = new NpcWalkers(this);
     }
 
@@ -486,6 +488,10 @@ public final class GameSession {
 
     Guardians guardians() {
         return guardians;
+    }
+
+    LinkedBuffs linkedBuffs() {
+        return linkedBuffs;
     }
 
     public MonsterAi monsters() {

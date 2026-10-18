@@ -56,6 +56,8 @@ public final class LiveMonster {
     public boolean sightAggro;
     public double alertTime;
     public double chaseTime;
+    /** buff elements the player's skills put on this monster: buff group -> {element serial, buff id}. */
+    public final java.util.Map<Long, long[]> debuffs = new java.util.HashMap<>();
     /** debuffs (seconds of the session clock): no move until, no action until, slowed by slowFactor until. */
     public double holdUntil;
     public double stunUntil;
