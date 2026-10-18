@@ -167,7 +167,8 @@ class EntryFlowReplayTest {
                     assertEquals(LoginMessages.syncTickClientTick(req.body()), new PacketReader(got.get(0), 4).u32(), "tick echo");
                 }
                 case "PqSyncDateTime" -> expect(got, fx.s2c(LOGIN, "PrSyncDateTime", 0));
-                case "PqLogin" -> expect(got, fx.s2c(LOGIN, "PrLogin", 0));
+                case "PqLogin" -> expect(got, dev.everplanet.server.protocol.LoginContent.withLists(fx.s2c(LOGIN, "PrLogin", 0),
+                        dev.everplanet.server.protocol.LoginContent.korean(new dev.everplanet.server.data.DataRoot(ReferenceData.root()))));
                 case "PqWorldList" -> expect(got, fx.s2c(LOGIN, "PrWorldList", 0));
                 case "PqWorldSelect" -> assertEquals(53, single(got, "PrWorldSelect").length);
                 case "PqWorldMoveIn" -> expect(got, fx.s2c(WORLD_SELECT, "PrWorldMoveIn", 0));

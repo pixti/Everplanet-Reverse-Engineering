@@ -57,7 +57,12 @@ public final class EntryHandlers {
     public void register(MessageDispatcher d) {
         d.register("PqSyncTick", this::onSyncTick)
                 .register("PqSyncDateTime", (c, b) -> reply(c, "PrSyncDateTime"))
-                .register("PqLogin", (c, b) -> replyMark(c, "PrLogin", Milestone.LOGIN))
+                .register("PqLogin", (c, b) -> {
+                    // T1-1 PrLogin with the Korean ContentDb lists (hidden NPCs / quests / maps / achievements, WORK.md 4.62)
+                    c.send("PrLogin", dev.everplanet.server.protocol.LoginContent.withLists(profile.reply("PrLogin"), ctx.services().data().contentKr()),
+                            "fixture + ContentDb kr lists");
+                    ctx.mark(Milestone.LOGIN, c.id());
+                })
                 .register("PqWorldList", (c, b) -> replyMark(c, "PrWorldList", Milestone.WORLD_LIST))
                 .register("PqWorldSelect", this::onWorldSelect)
                 .register("PqWorldMoveIn", this::onWorldMoveIn)

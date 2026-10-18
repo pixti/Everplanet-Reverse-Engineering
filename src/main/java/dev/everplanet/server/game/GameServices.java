@@ -66,6 +66,7 @@ public final class GameServices {
                 snaps.capturedMonsters());
         this.navigation = new Navigation(root, world, snaps, config.game().uncapturedMaps());
         this.mapEntry = new MapEntry(world, snaps, data.monsters(), config.game().uncapturedMaps());
+        this.mapEntry.hideNpcs(() -> data.contentKr().npcs());
         this.npcs = new NpcData(root, world, snaps);
         this.quests = new QuestData(root);
         this.pairs = CapturedPairs.load(root);

@@ -40,6 +40,7 @@ public final class GameData {
     private final BuffData buffs;
     private final CombatData combat;
     private final WorldData worldData;
+    private final Lazy<dev.everplanet.server.protocol.LoginContent.Lists> contentKr;
     private final MonsterCatalog monsters;
     private final Lazy<ZoneSnapshots> snapshots;
     private final ProfessionData professions;
@@ -78,6 +79,7 @@ public final class GameData {
         this.rooms = new RoomData(root);
         this.jobSkills = new dev.everplanet.server.character.JobSkills(root);
         this.crops = new dev.everplanet.server.planet.CropData(root);
+        this.contentKr = Lazy.of(() -> dev.everplanet.server.protocol.LoginContent.korean(root));
     }
 
     public AchievementData achievements() {
@@ -110,6 +112,11 @@ public final class GameData {
 
     public ProfessionData professions() {
         return professions;
+    }
+
+    /** the Korean ContentDb lists for PrLogin (LoginContent). */
+    public dev.everplanet.server.protocol.LoginContent.Lists contentKr() {
+        return contentKr.get();
     }
 
     public DataRoot root() {

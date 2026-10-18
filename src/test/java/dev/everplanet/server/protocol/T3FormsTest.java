@@ -132,6 +132,27 @@ class T3FormsTest {
         assertEquals("e4660a6a3101000000000000000000000000000000000000", hex(PacketWriter.message("PrPlanetAreaCommand").u32(305).zeros(16).toBytes()));
     }
 
+    /** PrLogin content block: T3's Korean lists (hiddenNpc 8, hiddenQuest 12, hiddenAchv 152) from ContentDb kr. */
+    @Test
+    void loginContentKorean() {
+        var root = new dev.everplanet.server.data.DataRoot(dev.everplanet.server.ReferenceData.root());
+        org.junit.jupiter.api.Assumptions.assumeTrue(root.exists(dev.everplanet.server.data.DataRoot.GAMEDB_K + "ContentDb.bml.xml"));
+        LoginContent.Lists kr = LoginContent.korean(root);
+        assertEquals(List.of(4081059L, 4009999L, 4081071L, 4080035L, 4081092L, 4081110L, 4081111L, 4081184L), kr.npcs());
+        assertEquals(12, kr.quests().size());
+        assertEquals(152, kr.achievements().size());
+        assertEquals(9, kr.dungeonMaps().size());
+        assertEquals(0x400000L | 65 << 10, kr.dungeonMaps().get(0));
+        // a T1-shaped login with empty lists: the lists land in their places, the trailing bytes stay
+        PacketWriter t1 = PacketWriter.message("PrLogin").u32(0).u32(0).u16(0).u32(0).u32(0).wstr("a").u8(12).u16(0).u8(186).u32(0).u8(0).u32(0).u8(0).u8(0);
+        t1.u32(0).u32(100).u32(82).u32(12).u32(0).u32(0).u32(0).u32(0).u32(0).u32(0).u32(0).u32(100).zeros(5).u8(0).zeros(3).u32(0).u32(0).u32(0).u32(0)
+                .u32(0).zeros(5).u8(0).zeros(5).u32(7);
+        byte[] out = LoginContent.withLists(t1.toBytes(), kr);
+        PacketReader r = new PacketReader(out, out.length - 4);
+        assertEquals(7, r.u32());
+        assertEquals(t1.toBytes().length + 4 * (9 + 8 + 12 + 152), out.length);
+    }
+
     /** pets and decoys (T3 2030125 황제 독수리, 2040004 허수아비): appear, follow, server-run hits. */
     @Test
     void minionAndDecoy() {

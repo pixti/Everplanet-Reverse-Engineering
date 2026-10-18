@@ -36,6 +36,7 @@ public final class MapEntry {
     private final ZoneSnapshots snapshots;
     private final MonsterCatalog monsters;
     private final boolean uncapturedMaps;
+    private java.util.function.Supplier<java.util.Collection<Long>> hiddenNpcs = List::of;
 
     public MapEntry(World world, ZoneSnapshots snapshots, MonsterCatalog monsters, boolean uncapturedMaps) {
         this.world = world;
@@ -44,8 +45,20 @@ public final class MapEntry {
         this.uncapturedMaps = uncapturedMaps;
     }
 
-    /** the entry packets of a map; {@code clock} = server tick written into reactor appears. */
+    /** NPC ids the client's country hides (ContentDb kr hiddenNpc): never placed (T3 #13). */
+    public void hideNpcs(java.util.function.Supplier<java.util.Collection<Long>> ids) {
+        hiddenNpcs = ids;
+    }
+
+    /** the entry packets of a map without the country-hidden NPCs; {@code clock} = server tick written into reactor appears. */
     public List<Packet> packets(long mapId, long clock) {
+        List<Packet> out = allPackets(mapId, clock);
+        java.util.Collection<Long> hidden = hiddenNpcs.get();
+        out.removeIf(p -> p.cls().equals("PdNpcAppear") && p.body().length >= 12 && hidden.contains(new dev.everplanet.server.protocol.PacketReader(p.body(), 8).u32()));
+        return out;
+    }
+
+    private List<Packet> allPackets(long mapId, long clock) {
         ZoneSnapshots.Snapshot z = snapshots.zone(mapId);
         MapState ms = world.map(mapId);
         List<Packet> out = new ArrayList<>();
