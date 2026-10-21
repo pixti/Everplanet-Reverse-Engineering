@@ -299,6 +299,43 @@ public final class BuffData {
         return g != 0 ? g : buff;
     }
 
+    /**
+     * the ratio stats of a buff: b20 [n][(17, stat code, f32 ratio) | (25, code, op, f32) ...] - code = 1 + the index of the
+     * K stat name table 0xe62518 (CONFIRMED by the buff texts: 40 xpBonus '사냥 경험치 2배' 1.0, 41 xpBonusPlusEvent, 42 couple,
+     * 43 vitalityFree '기력 소모 없음', 53 marbleDropRateBonus, 54 itemDropRateBonus '아이템 드롭률 2배' 1.0, 55 cardDropRate).
+     * Returns {code: value} of the kind 17 entries.
+     */
+    public java.util.Map<Integer, Double> ratioStats(long buff) {
+        JsonNode r = row(buff);
+        JsonNode b20 = r == null ? null : r.get("b20");
+        java.util.Map<Integer, Double> out = new java.util.HashMap<>();
+        if (b20 == null || Json.size(b20) < 1) {
+            return out;
+        }
+        int n = (int) Json.intOr(b20.get(0), 0);
+        int i = 1;
+        for (int k = 0; k < n && i < Json.size(b20); k++) {
+            long kind = Json.intOr(b20.get(i), 0);
+            if (kind == 17 && i + 2 < Json.size(b20) && Json.isInt(b20.get(i + 2))) {
+                out.merge((int) Json.intOr(b20.get(i + 1), 0), Numbers.f32Bits(Json.asLong(b20.get(i + 2)) & 0xffffffffL), Double::sum);
+                i += 3;
+            } else if (kind == 25) {
+                i += 4;
+            } else {
+                break;                  // another entry form: the rest is not read
+            }
+        }
+        return out;
+    }
+
+    public static final int STAT_XP_BONUS = 40;
+    public static final int STAT_XP_BONUS_EVENT = 41;
+    public static final int STAT_XP_BONUS_COUPLE = 42;
+    public static final int STAT_VITALITY_FREE = 43;
+    public static final int STAT_MARBLE_DROP = 53;
+    public static final int STAT_ITEM_DROP = 54;
+    public static final int STAT_CARD_DROP = 55;
+
     public long durationMs(long buff) {
         JsonNode r = row(buff);
         return r == null ? 0 : Json.intOr(r.get("b12"), 0);

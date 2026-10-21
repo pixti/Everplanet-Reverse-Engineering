@@ -54,8 +54,13 @@ public final class Loot {
         if (s.options().drops()) {
             MonsterCatalog cat = s.data().monsters();
             List<Long> items = new ArrayList<>();
+            // buffs: itemDropRateBonus (행운의 부적 '2배' = 1.0) on every drop, cardDropRate on monster cards (ItemClass 115)
+            double itemBonus = 1 + s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_ITEM_DROP);
+            double cardBonus = s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_CARD_DROP);
             for (MonsterCatalog.Drop d : cat.drops(m.monsterId)) {
-                if (s.rng().nextDouble() < d.rate()) {
+                Integer cls = s.data().items().itemClass(d.item());
+                double k = itemBonus + (cls != null && cls == 115 ? cardBonus : 0);
+                if (s.rng().nextDouble() < d.rate() * k) {
                     items.add(d.item());
                 }
             }
@@ -74,7 +79,17 @@ public final class Loot {
             CombatData combat = s.data().combat();
             Progression pg = s.data().progression();
             long money = CombatData.isSpecialRank(rank) ? pg.moneyAmount(lvl) : pg.moneyDrop(lvl, s.rng());
-            money = (long) (money * combat.rankMod("money", rank) * s.dungeons().mod("money"));
+            money = (long) (money * combat.rankMod("money", rank) * s.dungeons().mod("money")
+                    * (1 + s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_MARBLE_DROP)));
+            // 행운의 보상 (GameConstDb LuckyRewardTable): normal 0.2 % / veteran 0.3 % / chief 0.4 % (bosses 0) - the
+            // monster's money x modrateMoney 50 (T3 notice '행운의 보상(드물게 마블 50배)'); one pile, the fountain drop look
+            // (dropAniType 2, Fx/Etc/coinBlast) is not reproduced (UNKNOWN packet)
+            double luck = rank == 2 ? 0.003 : rank == 3 ? 0.004 : rank < 2 ? 0.002 : 0;      // rank 2 veteran, 3 chief, 4 / 5 bosses
+            if (luck > 0 && s.rng().nextDouble() < luck) {
+                long lucky = (money > 0 ? money : (long) (pg.moneyAmount(lvl) * combat.rankMod("money", rank))) * 50;
+                s.log("lucky reward: money " + money + " -> " + lucky + " (x50)");
+                money = lucky;
+            }
             if (money > 0) {
                 long inst = s.ctx().newItemInstance();
                 s.ground().put(inst, new GameSession.GroundItem(0, 0, money));
@@ -105,7 +120,8 @@ public final class Loot {
         }
         long[] xp = Progression.mobXp(lvl, c.level());
         // the dungeon difficulty rate is in the base too (T1 i1 / i2: base 340 = 2 x 170, gained 680)
-        double xm = s.data().combat().rankMod("xp", m.rank()) * s.dungeons().mod("xp");
+        double xm = s.data().combat().rankMod("xp", m.rank()) * s.dungeons().mod("xp") * (1 + s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_XP_BONUS)
+                + s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_XP_BONUS_EVENT) + s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_XP_BONUS_COUPLE));
         long gained = (long) (xp[0] * xm);
         long base = (long) (xp[1] * xm);
         if (c.vitality() <= 0) {        // no vitality: the basic EXP only, no '기력 +N' part (LIKELY - vitalityZeroToolTip)
@@ -115,7 +131,9 @@ public final class Loot {
         Progression.XpResult r;
         int sp;
         synchronized (c) {
-            c.useVitality(Progression.vitalityCost(gained, c.level()));
+            if (s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_VITALITY_FREE) <= 0) {     // '기력 소모 없음' buffs
+                c.useVitality(Progression.vitalityCost(gained, c.level()));
+            }
             r = s.data().progression().addXp(c.level(), c.exp(), gained);
             c.setProgress(r.level(), r.exp());
             sp = c.usedSkillPoints();

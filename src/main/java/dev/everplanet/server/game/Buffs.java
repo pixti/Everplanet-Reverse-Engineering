@@ -41,6 +41,17 @@ public final class Buffs {
         return s.data().buffs();
     }
 
+    /** the sum of one ratio stat over the active buffs (BuffData.ratioStats), 0 without. */
+    public double ratio(int stat) {
+        double sum = 0;
+        synchronized (pc()) {
+            for (ActiveBuff b : pc().buffs().values()) {
+                sum += table().ratioStats(b.buff).getOrDefault(stat, 0.0);
+            }
+        }
+        return sum;
+    }
+
     /**
      * turns a buff on; returns its serial, or the running buff's serial when the family rules keep the old one (T3 #288,
      * BuffTable b2 gid / b3 glevel / nonoverridable): an active buff of the same gid with a higher glevel blocks it, a

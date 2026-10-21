@@ -22,6 +22,15 @@ class VitalityTest {
     }
 
     @Test
+    void buffRatioStats() {
+        var b = new dev.everplanet.server.skill.BuffData(new dev.everplanet.server.data.DataRoot(dev.everplanet.server.ReferenceData.root()));
+        assertEquals(java.util.Map.of(40, 1.0, 43, 1.0), b.ratioStats(1013022), "사냥 경험치 2배 + 기력 보호");
+        assertEquals(1.0, b.ratioStats(1301040).get(54), "행운의 부적 I: item drop x2");
+        assertEquals(1.0, b.ratioStats(1118534).get(55), "card drop x2");
+        assertEquals(0.5, b.ratioStats(1118014).get(41), 1e-6, "경험자의 쿠키 I: +50 % xp");
+    }
+
+    @Test
     void dailyRefill() {
         assertEquals(2_000_000, Progression.refilledVitality(0));
         assertEquals(4_000_000, Progression.refilledVitality(3_000_000));

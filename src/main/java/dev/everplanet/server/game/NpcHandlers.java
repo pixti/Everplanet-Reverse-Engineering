@@ -440,7 +440,9 @@ public final class NpcHandlers {
         Progression.XpResult xr;
         int used;
         synchronized (pc) {
-            pc.useVitality(Progression.vitalityCost(gained, pc.level()));
+            if (s.buffs().ratio(dev.everplanet.server.skill.BuffData.STAT_VITALITY_FREE) <= 0) {
+                pc.useVitality(Progression.vitalityCost(gained, pc.level()));
+            }
             xr = s.data().progression().addXp(pc.level(), pc.exp(), gained);
             pc.setProgress(xr.level(), xr.exp());
             used = pc.usedSkillPoints();
