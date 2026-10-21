@@ -85,7 +85,8 @@ public final class MovementHandlers {
                 .register("PqResetIndun", (c, b) -> {
                     // T3 3/3: echo + 0. localhost keeps no per-dungeon entry limit, so there is nothing to reset
                     long v = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
-                    c.game().send("PrResetIndun", GameMessages.resetIndun(v), String.format("gen(dungeon reset 0x%08X, T3 form)", v));
+                    c.game().dungeons().forgetLeft();
+                    c.game().send("PrResetIndun", GameMessages.resetIndun(v), String.format("gen(dungeon reset 0x%08X, T3 form: the left instance is gone)", v));
                 })
                 .register("PqQueryDungeonStatus", (c, b) -> {
                     long dun = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;

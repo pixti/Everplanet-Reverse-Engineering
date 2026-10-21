@@ -82,6 +82,11 @@ public final class Dungeons {
         run = null;
     }
 
+    /** PqResetIndun: the left instance is dropped (the next entry makes a new one). */
+    void forgetLeft() {
+        left = null;
+    }
+
     private Run leftFor(long dungeon) {
         return left != null && left.id == dungeon && System.currentTimeMillis() - leftAt < KEEP_MS ? left : null;
     }
