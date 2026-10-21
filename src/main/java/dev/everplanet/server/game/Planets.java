@@ -14,6 +14,7 @@ import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.WorldMessages;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -302,8 +303,13 @@ public final class Planets {
         Long oldBuff = data().levelBuff(lv);
         Long buff = data().levelBuff(lv + 1);
         if (buff != null && !buff.equals(oldBuff) && s.options().planetBuffOnEntry()) {
-            s.send("PdStatArchive", StatArchive.buff(s.playerId(), PlanetData.ENTRY_BUFF_SERIAL, buff, true, s.ctx().clock().tickMs()),
-                    "gen(planet star blessing " + oldBuff + " -> " + buff + ")");
+            // the old blessing shares the serial: OFF in the same message, else the client keeps both icons (T1 0x56dbd2)
+            List<StatArchive.BuffElement> els = new ArrayList<>();
+            if (oldBuff != null) {
+                els.add(new StatArchive.BuffElement(PlanetData.ENTRY_BUFF_SERIAL, oldBuff, false, 0));
+            }
+            els.add(new StatArchive.BuffElement(PlanetData.ENTRY_BUFF_SERIAL, buff, true, s.ctx().clock().tickMs()));
+            s.send("PdStatArchive", StatArchive.buffs(s.playerId(), els), "gen(planet star blessing " + oldBuff + " -> " + buff + ")");
         }
         s.save("planet level up");
     }

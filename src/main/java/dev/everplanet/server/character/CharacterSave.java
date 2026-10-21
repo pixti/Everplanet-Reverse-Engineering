@@ -167,6 +167,9 @@ public class CharacterSave {
         public long buff;
         public double t;
         public long dur;
+        /** stack count when above 1 (BuffTable b11), else left out. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public Integer stacks;
     }
 
     @JsonAnySetter

@@ -23,6 +23,8 @@ public final class ActiveBuff {
     public Object region;
     /** follow-up buff attached when this one runs out (BuffTable b18 with b19 = 0), or null. */
     public Long next;
+    /** stack count (1..BuffTable b11 maxStackAmount): the u8 at element +0x10. */
+    public int stacks = 1;
 
     public ActiveBuff(long group, long serial, long buff, double startTime, long durationMs, Long tick, boolean timerStarted) {
         this.group = group;

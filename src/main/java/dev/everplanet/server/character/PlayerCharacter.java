@@ -147,7 +147,9 @@ public final class PlayerCharacter {
         if (s.buffs != null) {
             for (CharacterSave.SavedBuff b : s.buffs) {
                 if (b.dur > 0 && b.t + b.dur / 1000.0 > now + 1) {
-                    c.buffs.put(b.group, new ActiveBuff(b.group, b.serial, b.buff, b.t, b.dur, null, false));
+                    ActiveBuff a = new ActiveBuff(b.group, b.serial, b.buff, b.t, b.dur, null, false);
+                    a.stacks = b.stacks == null ? 1 : Math.max(1, b.stacks);
+                    c.buffs.put(b.group, a);
                     maxSerial = Math.max(maxSerial, b.serial);
                 }
             }
@@ -302,6 +304,7 @@ public final class PlayerCharacter {
                 x.buff = b.buff;
                 x.t = b.startTime;
                 x.dur = b.durationMs;
+                x.stacks = b.stacks > 1 ? b.stacks : null;
                 s.buffs.add(x);
             }
         });

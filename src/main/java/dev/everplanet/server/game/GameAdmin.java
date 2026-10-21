@@ -96,6 +96,13 @@ public final class GameAdmin {
             case "save" -> save();
             case "job" -> changeJob(intArg(a, "job"));
             case "cash" -> setCash(longOrNull(a, "cash"), longOrNull(a, "ep"));
+            case "buff" -> {
+                long id = intArg(a, "id");
+                s.buffs().on(id, "admin");
+                var b = s.player().buffs().get(s.data().buffs().group(id));
+                say("버프 " + id + " " + s.data().buffs().name(id) + (b == null ? " 안 붙음" : " 중첩 " + b.stacks + " / " + s.data().buffs().maxStack(id)));
+                yield b == null ? null : b.stacks;
+            }
             default -> throw new IllegalArgumentException("알 수 없는 op '" + op + "'");
         };
     }

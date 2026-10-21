@@ -104,6 +104,15 @@ public final class BuffData {
         return r == null ? 0 : Json.intOr(r.get("b3"), 0);
     }
 
+    /**
+     * maxStackAmount (b11, CONFIRMED name: client XML loader offset 0x2c; 145 rows, 2..99): how many times the buff stacks
+     * when it is attached again (T1 0x5efe95 tooltip 'maxStackAmount_d' when > 1). 1 = no stacking.
+     */
+    public int maxStack(long buff) {
+        JsonNode r = row(buff);
+        return r == null ? 1 : (int) Math.max(1, Json.intOr(r.get("b11"), 1));
+    }
+
     /** a buff that acts when its holder hits: chance and the linked buff (b17 14, b23 [3, chance /2^20, buff]). */
     public record OnHit(double chance, long linkedBuff) {
     }

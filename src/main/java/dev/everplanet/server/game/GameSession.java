@@ -554,7 +554,7 @@ public final class GameSession {
 
     /**
      * T3 (K exe, 132 B PdChaMoveZone): the active buffs ride inside the zone change, after the player id -
-     * [u32 n][n x (serial, buff, 9 B 0, u8 1, u32 tick = field2, vint elapsed ms, 5 B 0)] instead of u32 0, so the client
+     * [u32 n][n x (serial, buff, 9 B 0, u8 stacks, u32 tick = field2, vint elapsed ms, 5 B 0)] instead of u32 0, so the client
      * creates the character with them (no OFF / ON flicker). The ride element in this list is a localhost extension
      * (T3 had none). --zone-buffs ack = T1 form (sent after the ack instead).
      */
@@ -571,7 +571,7 @@ public final class GameSession {
         PacketWriter w = new PacketWriter(body.length + 32 * els.size()).bytes(Arrays.copyOfRange(body, 0, 32)).u32(els.size());
         byte[] tick = Arrays.copyOfRange(body, 24, 28);
         for (long[] e : els) {
-            w.u32(e[0]).u32(e[1]).zeros(9).u8(1).bytes(tick).vint((int) e[2]).zeros(5);
+            w.u32(e[0]).u32(e[1]).zeros(9).u8((int) Math.min(e[3], 0xff)).bytes(tick).vint((int) e[2]).zeros(5);
         }
         w.bytes(Arrays.copyOfRange(body, 36, body.length));
         zoneBuffsInMoveZone = true;

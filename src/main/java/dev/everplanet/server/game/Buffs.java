@@ -41,12 +41,12 @@ public final class Buffs {
         return s.data().buffs();
     }
 
-    /** the sum of one ratio stat over the active buffs (BuffData.ratioStats), 0 without. */
+    /** the sum of one ratio stat over the active buffs (BuffData.ratioStats) times their stacks (T3 #294), 0 without. */
     public double ratio(int stat) {
         double sum = 0;
         synchronized (pc()) {
             for (ActiveBuff b : pc().buffs().values()) {
-                sum += table().ratioStats(b.buff).getOrDefault(stat, 0.0);
+                sum += table().ratioStats(b.buff).getOrDefault(stat, 0.0) * b.stacks;
             }
         }
         return sum;
@@ -79,19 +79,35 @@ public final class Buffs {
         }
         long serial = c.nextBuffSerial();
         ActiveBuff old;
+        int stacks = 1;
         synchronized (c) {
             old = c.buffs().get(group);
-            c.buffs().put(group, new ActiveBuff(group, serial, buff, GameSession.wallNow(), dur, s.ctx().clock().tickMs(), true));
+            if (old != null && old.buff == buff && table().maxStack(buff) > 1) {
+                stacks = Math.min(table().maxStack(buff), old.stacks + 1);
+            }
+            ActiveBuff now = new ActiveBuff(group, serial, buff, GameSession.wallNow(), dur, s.ctx().clock().tickMs(), true);
+            now.stacks = stacks;
+            c.buffs().put(group, now);
         }
         long pid = s.playerId();
-        if (old != null) {
+        boolean stacked = old != null && old.buff == buff && table().maxStack(buff) > 1;
+        if (stacked) {
+            // stacking (T3 #294: attached again = stack + 1 up to b11, the duration starts over - LIKELY): the old serial
+            // OFF and the new one ON with the count in one message (T1 0x56dbd2 merge), so its timers and b21 ticks end
+            s.send("PdStatArchive", StatArchive.buffs(pid, List.of(new StatArchive.BuffElement(old.serial, buff, 0, 0),
+                            new StatArchive.BuffElement(serial, buff, stacks, s.ctx().clock().tickMs()))),
+                    String.format("gen(buff %d %s serial %d -> %d stack %d / %d, %s, duration %d ms)", buff, table().name(buff), old.serial, serial,
+                            stacks, table().maxStack(buff), why, dur));
+        } else if (old != null) {
             s.send("PdStatArchive", StatArchive.buff(pid, old.serial, old.buff, false, 0),
                     "gen(buff " + old.buff + " serial " + old.serial + " OFF: replaced)");
             s.guardians().buffOff(old.buff, "buff " + old.buff + " replaced");
         }
-        s.send("PdStatArchive", StatArchive.buff(pid, serial, buff, true, s.ctx().clock().tickMs()),
-                String.format("gen(buff %d %s serial %d ON, %s, duration %d ms)", buff, table().name(buff), serial, why, dur));
-        s.guardians().buffOn(buff);
+        if (!stacked) {
+            s.send("PdStatArchive", StatArchive.buff(pid, serial, buff, true, s.ctx().clock().tickMs()),
+                    String.format("gen(buff %d %s serial %d ON, %s, duration %d ms)", buff, table().name(buff), serial, why, dur));
+            s.guardians().buffOn(buff);
+        }
         if (periodic) {
             s.linkedBuffs().onPlayer(buff, serial);
         }
@@ -342,7 +358,7 @@ public final class Buffs {
 
     // ---- zone changes ---------------------------------------------------------------------------------------------------
 
-    /** {serial, buff, elapsed ms} to carry into the next zone: the ride and the non-region buffs still running. */
+    /** {serial, buff, elapsed ms, stacks} to carry into the next zone: the ride and the non-region buffs still running. */
     public List<long[]> zoneElements() {
         PlayerCharacter c = pc();
         double now = GameSession.wallNow();
@@ -352,7 +368,7 @@ public final class Buffs {
             Long rb = rideBuff(riding);
             if (rb != null) {
                 double since = c.rideStart() > 0 ? c.rideStart() : now;
-                out.add(new long[] {riding, rb, Math.max(0, (long) ((now - since) * 1000))});
+                out.add(new long[] {riding, rb, Math.max(0, (long) ((now - since) * 1000)), 1});
             }
         }
         synchronized (c) {
@@ -363,7 +379,7 @@ public final class Buffs {
                 if (b.durationMs > 0 && (long) (b.durationMs - (now - b.startTime) * 1000) <= 500) {
                     continue;
                 }
-                out.add(new long[] {b.serial, b.buff, Math.max(0, (long) ((now - b.startTime) * 1000))});
+                out.add(new long[] {b.serial, b.buff, Math.max(0, (long) ((now - b.startTime) * 1000)), b.stacks});
             }
         }
         return out;
@@ -405,7 +421,7 @@ public final class Buffs {
                     b.tick = (tickNow - (long) ((now - b.startTime) * 1000)) & 0xffffffffL;
                 }
                 elems.add(new StatArchive.BuffElement(b.serial, b.buff, false, 0));
-                elems.add(new StatArchive.BuffElement(b.serial, b.buff, true, b.tick));
+                elems.add(new StatArchive.BuffElement(b.serial, b.buff, b.stacks, b.tick));
                 if (!b.timerStarted && left != null) {
                     b.timerStarted = true;
                     start.add(new double[] {left, b.group, b.serial});

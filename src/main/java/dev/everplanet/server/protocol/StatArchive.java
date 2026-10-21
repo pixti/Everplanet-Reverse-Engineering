@@ -238,16 +238,25 @@ public final class StatArchive {
 
     // ---- buffs ---------------------------------------------------------------------------------------------------------
 
-    /** one buff element: [u32 serial][u32 buff][9 B 0][u8 1][u32 tick][6 B 0] on, [u8 0][10 B 0] off. */
-    public record BuffElement(long serial, long buff, boolean on, long tick) {
+    /**
+     * one buff element (reader T1 0x437840): [u32 serial][u32 buff][u8 k = 0][u32 +8][u32 +0xc][u8 stacks][u32 tick]
+     * [vint +0x18][u8 +0x1c][u32 +0x38]. The u8 at +0x10 is the stack count, not an on flag (CONFIRMED static): the unit
+     * merge T1 0x56dbd2 appends an element whose count is non-zero without looking for its serial and removes the serial
+     * when it is 0; the buff icon T1 0x9d367a writes the count on the icon when it is above 1. A new count therefore goes
+     * as [old serial 0] then [serial n] in one message, or the icon doubles.
+     */
+    public record BuffElement(long serial, long buff, int stacks, long tick) {
+        public BuffElement(long serial, long buff, boolean on, long tick) {
+            this(serial, buff, on ? 1 : 0, tick);
+        }
     }
 
     public static byte[] buffs(long player, List<BuffElement> elements) {
         PacketWriter w = archive(BUFF_MASK).u32(player).u32(elements.size());
         for (BuffElement e : elements) {
             w.u32(e.serial()).u32(e.buff()).zeros(9);
-            if (e.on()) {
-                w.u8(1).u32(e.tick()).zeros(6);
+            if (e.stacks() > 0) {
+                w.u8(Math.min(e.stacks(), 0xff)).u32(e.tick()).zeros(6);
             } else {
                 w.u8(0).zeros(10);
             }
