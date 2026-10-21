@@ -433,9 +433,13 @@ public final class NpcHandlers {
         ents.addAll(withdrawQuestItems(s, q));
         long base = rule.expUnits() * Progression.mobs(rule.level(), rule.level());
         long gained = Progression.XP_RATE * base;
+        if (pc.vitality() <= 0) {
+            gained = (long) (gained * Progression.ZERO_VITALITY_XP);
+        }
         Progression.XpResult xr;
         int used;
         synchronized (pc) {
+            pc.useVitality(Progression.vitalityCost(gained, pc.level()));
             xr = s.data().progression().addXp(pc.level(), pc.exp(), gained);
             pc.setProgress(xr.level(), xr.exp());
             used = pc.usedSkillPoints();

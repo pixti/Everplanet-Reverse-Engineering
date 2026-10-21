@@ -61,6 +61,7 @@ public class CharacterSave {
     public Integer gender;
     public Integer rebirthUses;
     public String rebirthDay;
+    public String vitalityDay;
     public List<Integer> listLook;
     public Map<String, Integer> look;
     public String created;

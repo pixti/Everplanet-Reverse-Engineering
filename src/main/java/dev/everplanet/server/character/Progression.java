@@ -33,6 +33,24 @@ public final class Progression {
     /** float32 values of the client table @0xe85884 (the reference widens them exactly like this). */
     private static final float[] TABLE = {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.45f, 0.27f, 0.16f, 0.1f, 0.06f, 0.05f};
     public static final int XP_RATE = 2;
+    /** GameConstDb baseMaxVitality / refilledVitality / zeroVitalityXpRatio. */
+    public static final long MAX_VITALITY = 4_000_000;
+    public static final long REFILLED_VITALITY = 2_000_000;
+    public static final double ZERO_VITALITY_XP = 0.33;
+
+    /** a day's refill: + refilledVitality up to baseMaxVitality. */
+    public static long refilledVitality(long vitality) {
+        return Math.min(MAX_VITALITY, Math.max(vitality, vitality + REFILLED_VITALITY));
+    }
+
+    /**
+     * vitality one EXP gain uses = ceil(gained x 500 / (10 L + 90)), L = the level before the gain, gained = the EXP given
+     * (with every rate) - T1 2026-09-29 / 10-04: 30+ kills (field and dungeon, L3 .. 12) and 10 quest reports, all exact.
+     */
+    public static long vitalityCost(long gained, int level) {
+        long d = mobs(level, level);
+        return gained <= 0 ? 0 : (gained * 500 + d - 1) / d;
+    }
 
     /** class order = PqChaCreate class choice 1..9. */
     public static final List<String> CLASSES = List.of("fighter", "magician", "archer", "rogue", "vampire", "guarder", "erif", "aron", "bomby");

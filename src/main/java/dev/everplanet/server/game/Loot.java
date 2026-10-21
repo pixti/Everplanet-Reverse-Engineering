@@ -107,9 +107,13 @@ public final class Loot {
         double xm = s.data().combat().rankMod("xp", m.rank()) * s.dungeons().mod("xp");
         long gained = (long) (xp[0] * xm);
         long base = (long) (xp[1] * xm);
+        if (c.vitality() <= 0) {
+            gained = (long) (gained * Progression.ZERO_VITALITY_XP);         // GameConstDb zeroVitalityXpRatio (LIKELY: on the given EXP)
+        }
         Progression.XpResult r;
         int sp;
         synchronized (c) {
+            c.useVitality(Progression.vitalityCost(gained, c.level()));
             r = s.data().progression().addXp(c.level(), c.exp(), gained);
             c.setProgress(r.level(), r.exp());
             sp = c.usedSkillPoints();

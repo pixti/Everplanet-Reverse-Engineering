@@ -87,6 +87,7 @@ public final class PlayerCharacter {
     private int waypointUses;
     private int rebirthUses;
     private String rebirthDay;
+    private String vitalityDay;
 
     // my planet
     private Map<String, Object> planet;
@@ -188,6 +189,7 @@ public final class PlayerCharacter {
         c.waypointUses = s.waypointUses;
         c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
         c.rebirthDay = s.rebirthDay;
+        c.vitalityDay = s.vitalityDay;
         c.professions.load(s.professions, s.recipes, s.professionPractice);
         c.mailbox.load(s.posts, s.attendance);
         c.wallet.load(s);
@@ -250,6 +252,7 @@ public final class PlayerCharacter {
         s.gender = gender;
         s.rebirthUses = rebirthUses;
         s.rebirthDay = rebirthDay;
+        s.vitalityDay = vitalityDay;
         s.listLook = listLook;
         s.look = look;
         s.created = created;
@@ -353,8 +356,32 @@ public final class PlayerCharacter {
         usedSkillPoints = n;
     }
 
-    public long vitality() {
+    public synchronized long vitality() {
         return vitality;
+    }
+
+    /** vitality used by one EXP gain (never below 0); the new value. */
+    public synchronized long useVitality(long cost) {
+        vitality = Math.max(0, vitality - cost);
+        return vitality;
+    }
+
+    /**
+     * once per local day: + GameConstDb refilledVitality (2,000,000) up to baseMaxVitality (4,000,000). The refill time of
+     * the original server is UNKNOWN (localhost: the first character select of a day); the first day of a save only starts
+     * counting. true when vitality was added.
+     */
+    public synchronized boolean refreshVitality(String today) {
+        if (today.equals(vitalityDay)) {
+            return false;
+        }
+        boolean first = vitalityDay == null;
+        vitalityDay = today;
+        if (first || vitality >= Progression.MAX_VITALITY) {
+            return false;
+        }
+        vitality = Progression.refilledVitality(vitality);
+        return true;
     }
 
     public synchronized int skillLevel(long skill) {

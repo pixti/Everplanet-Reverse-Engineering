@@ -208,6 +208,9 @@ public final class EntryHandlers {
         } else if (cid != null && cid != ac.get().charId()) {
             c.game().log("PqChaSelect character " + cid + ": " + (e != null ? "deletion pending" : "not on the roster") + " - keeping " + ac.get().charId());
         }
+        if (ac.get().refreshVitality(java.time.LocalDate.now().toString())) {
+            c.game().log("vitality: daily refill -> " + ac.get().vitality());
+        }
         ac.save("character select");
         PlayerCharacter pc = ac.get();
         pc.setRiding(null, 0);
