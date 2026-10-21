@@ -72,7 +72,8 @@ public final class Planets {
             pc().setPlanetOrigin(origin);
         }
         int flag = pl.get("flag") instanceof Number n ? n.intValue() : 0;
-        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level());
+        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level(),
+                pl.get("bgm") instanceof Number b ? b.longValue() : null);
         s.setPlanetPending(true);
         s.sendMoveZone(mz, true, "gen(my planet '" + pl.get("name") + "', owner " + pid + ", T1 157 B form)");
         s.mark("PLANET_ENTER");
@@ -314,7 +315,7 @@ public final class Planets {
         }
         List<byte[]> ents = pc().inventory().removeItem(seed, 1);
         own().put("bgm", bgm);
-        s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), 0x400).u8((int) bgm).toBytes(), "gen(planet BGM " + bgm + " as info b18, GUESS field)");
+        s.send("PdPlanetOp", PlanetData.hillOp(s.playerId(), bgm), "gen(planet BGM " + bgm + " in the hill area payload)");
         s.send("PrPlanetAreaCommand", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetAreaCommand").u32(0), ents, null).toBytes(),
                 "gen(planet BGM -> " + bgm + ", star seed -1, answer form GUESS)");
         s.save("planet bgm");

@@ -152,9 +152,27 @@ public final class PlanetData {
 
     /** ... with the planet level (settings byte 0 = info b4, PdPlanetOp 0x4; T1 5 = PlanetDb initialLevel). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level) {
+        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, null);
+    }
+
+    /** the hill area record without a payload in the settings: [2][type 2][0][x 4][y 2][L 0] (WORK.md 4.80). */
+    private static final byte[] HILL_RECORD = {2, 2, 0, 4, 2, 0};
+
+    /** ... with the planet BGM in the hill area payload [u8 1][u8 PlanetBgm id] (K reader 0x4e4d20, BGM window 0x985a80). */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm) {
         byte[] settings = SETTINGS.clone();
         settings[0] = (byte) level;
         settings[2] = (byte) flag;
+        if (bgm != null) {
+            int at = indexOf(settings, HILL_RECORD);
+            byte[] withBgm = new byte[settings.length + 2];
+            System.arraycopy(settings, 0, withBgm, 0, at + 5);
+            withBgm[at + 5] = 2;
+            withBgm[at + 6] = 1;
+            withBgm[at + 7] = (byte) (long) bgm;
+            System.arraycopy(settings, at + 6, withBgm, at + 8, settings.length - at - 6);
+            settings = withBgm;
+        }
         byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(settings).toBytes();
         return PacketWriter.message("PdChaMoveZone").u32(3).u32(owner).zeros(8).u32(0).u32(field2).u32(player).u32(0)
                 .f32((float) ENTER_POS[0]).f32((float) ENTER_POS[1]).f32((float) ENTER_POS[2])
@@ -175,6 +193,11 @@ public final class PlanetData {
     /** op 0x4: the planet level (info b4, merge 0x4ed400). */
     public static byte[] levelOp(long owner, int level) {
         return planetOp(owner, 0x4).u8(level).toBytes();
+    }
+
+    /** op 0x8000 on the hill area: the same record with the BGM payload [u8 1][u8 id] (overwrite by area number). */
+    public static byte[] hillOp(long owner, long bgm) {
+        return planetOp(owner, 0x8000).u8(2).u8(2).u8(0).u8(4).u8(2).u8(2).u8(1).u8((int) bgm).toBytes();
     }
 
     /** op 0x0800: furniture [u16 index][u32 item][16 B 0][u16 x][u16 y][u16 0][u16 dir] (T3 2/2). */
