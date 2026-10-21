@@ -16,8 +16,12 @@ import java.util.Map;
  */
 public final class MapFile {
 
-    /** a MoRegion circle the client tests itself (PuChaEsNotify). */
-    public record Region(long region, double[] pos, double radius) {
+    /** a MoRegion circle the client tests itself (PuChaEsNotify); tag = its map file tag ('dungeonClearPortal' = where a cleared dungeon's exit portal stands), or "". */
+    public record Region(long region, double[] pos, double radius, String tag) {
+
+        public Region(long region, double[] pos, double radius) {
+            this(region, pos, radius, "");
+        }
     }
 
     /** a MoBreakable with its first BreakableSpawn candidate. */
@@ -59,7 +63,7 @@ public final class MapFile {
             double[] p = Numbers.floats(e.getAttribute("pos"));
             if (Numbers.isDigits(id) && p.length >= 3) {
                 String r = e.getAttribute("radius");
-                out.add(new Region(Long.parseLong(id), new double[] {p[0], p[1], p[2]}, r.isEmpty() ? 0 : Double.parseDouble(r)));
+                out.add(new Region(Long.parseLong(id), new double[] {p[0], p[1], p[2]}, r.isEmpty() ? 0 : Double.parseDouble(r), e.getAttribute("tag")));
             }
         }
         return out;

@@ -314,10 +314,16 @@ public final class Dungeons {
         // exit position: the reactor whose 'clear' state shows the exit-gate model (i1 5010037 = T1 1/1); other dungeons:
         // next to the player (position UNKNOWN, localhost choice)
         Spawns.Reactor gate = ms.reactors().values().stream().filter(r -> gateModel(r.reactorId())).findFirst().orElse(null);
+        var spot = ms.regions().stream().filter(r -> "dungeonClearPortal".equals(r.tag())).findFirst().orElse(null);
         double x;
         double y;
         String where;
-        if (gate != null) {
+        if (gate == null && spot != null) {
+            // the map file's MoRegion tag="dungeonClearPortal" (31 regions) marks the exit portal's place
+            x = spot.pos()[0];
+            y = spot.pos()[1];
+            where = "region tag dungeonClearPortal " + spot.region();
+        } else if (gate != null) {
             x = gate.pos()[0];
             y = gate.pos()[1];
             where = "exit gate reactor " + gate.reactorId();
