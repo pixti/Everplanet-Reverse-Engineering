@@ -203,14 +203,18 @@ public final class Vitals {
 
     /**
      * 'revive nearby' uses: stat archive bit 97 (mask byte 12 0x02) u8 (T1 reader 0x975d29, K apply 0x5760b1).
-     * GameConstDb baseMaxRebirthCount 5; refill timing UNKNOWN -> back to 5 each local day. Without it the K client had 0
-     * and refused the 'here' button.
+     * GameConstDb baseMaxRebirthCount 5, + refilledRebirthCount 2 a local day (PlayerCharacter.refreshRebirthUses). Without
+     * it the K client had 0 and refused the 'here' button. A day's refill of the travel receiver uses goes too (byte 11 0x80, T1 form).
      */
     public void sendRebirthUses(String why) {
         PlayerCharacter c = pc();
-        c.refreshRebirthUses(java.time.LocalDate.now().toString());
+        boolean warp = c.refreshRebirthUses(java.time.LocalDate.now().toString());
         s.send("PdChangeLevel", StatArchive.changeLevelField(12, 0x02, new byte[] {(byte) Math.max(0, c.rebirthUses())}),
                 "gen(revive-nearby uses " + c.rebirthUses() + ", bit 97, " + why + ")");
+        if (warp) {
+            s.send("PdChangeLevel", StatArchive.changeLevelField(11, 0x80, new byte[] {(byte) Math.max(0, c.waypointUses())}),
+                    "gen(travel receiver uses refilled -> " + c.waypointUses() + ", T1 form)");
+        }
     }
 
     /** natural recovery every 30 s out of combat (T1 40 ticks). */

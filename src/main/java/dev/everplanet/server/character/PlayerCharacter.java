@@ -28,6 +28,9 @@ public final class PlayerCharacter {
 
     private static final Logger LOG = Logger.getLogger(PlayerCharacter.class.getName());
     public static final int REBIRTH_USES_MAX = 5;          // GameConstDb baseMaxRebirthCount
+    public static final int REBIRTH_REFILL = 2;            // refilledRebirthCount (K closeRebirthMsg_d '하루에 %d번' shows it)
+    public static final int WARP_USES_MAX = 5;             // baseMaxWarpCount
+    public static final int WARP_REFILL = 1;               // refilledWarpCount
 
     // identity / look
     private long charId;
@@ -636,12 +639,25 @@ public final class PlayerCharacter {
         return rebirthUses;
     }
 
-    /** refills the 'revive nearby' uses once per local day (refill rule UNKNOWN: localhost choice). */
-    public synchronized void refreshRebirthUses(String today) {
-        if (!today.equals(rebirthDay)) {
-            rebirthDay = today;
-            rebirthUses = REBIRTH_USES_MAX;
+    /**
+     * once per local day: 'revive nearby' uses + refilledRebirthCount 2 up to baseMaxRebirthCount 5 (K 0x9e9b67 shows the
+     * refill as '하루에 2번만 가까운 곳에서 부활'), travel-receiver uses + refilledWarpCount 1 up to baseMaxWarpCount 5. The day
+     * boundary of the original server is UNKNOWN (localhost: the local date); the first day of a save only starts counting.
+     * true when the travel-receiver uses changed (the client has them from PrChaSelect's template part otherwise).
+     */
+    public synchronized boolean refreshRebirthUses(String today) {
+        if (today.equals(rebirthDay)) {
+            return false;
         }
+        boolean first = rebirthDay == null;
+        rebirthDay = today;
+        if (first) {
+            return false;
+        }
+        rebirthUses = Math.max(rebirthUses, Math.min(REBIRTH_USES_MAX, rebirthUses + REBIRTH_REFILL));
+        int before = waypointUses;
+        waypointUses = Math.max(waypointUses, Math.min(WARP_USES_MAX, waypointUses + WARP_REFILL));
+        return waypointUses != before;
     }
 
     public synchronized void useRebirth() {
