@@ -57,6 +57,7 @@ public final class MovementHandlers {
                 .register("PuPlanetEnter", (c, b) -> c.game().planets().enter(PlanetData.enterOwner(b)))
                 .register("PqPlanetLeave", (c, b) -> c.game().planets().leave())
                 .register("PqPlanetCreate", (c, b) -> c.game().planets().create(b))
+                .register("PqPlanetLevelUp", (c, b) -> c.game().planets().levelUp())
                 .register("PuEnterRoom", (c, b) -> c.game().rooms().enter(b))
                 .register("PuRoomTryChangeMap", (c, b) -> c.game().rooms().tryChangeMap(b))
                 .register("PuRoomChangeMapAck", (c, b) -> c.game().rooms().changeMapAck())

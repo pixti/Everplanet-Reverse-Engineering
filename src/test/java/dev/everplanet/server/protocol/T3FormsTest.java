@@ -114,18 +114,18 @@ class T3FormsTest {
     /** my planet commands of the T3 2nd capture (flag 471.8 .., furniture 2292.5 / 2298.9). */
     @Test
     void planetCommands() {
-        assertEquals("2d37cf5b01000000010000001000000003", hex(PlanetData.planetOp(16).u8(3).toBytes()));
+        assertEquals("2d37cf5b01000000010000001000000003", hex(PlanetData.planetOp(1, 16).u8(3).toBytes()));
         assertEquals("2d37cf5b01000000010000000008000001009a787d010000000000000000000000000000000062003f0000000b01",
-                hex(PlanetData.furnitureOp(1, 25000090, 0x62, 0x3f, 0x010b)));
+                hex(PlanetData.furnitureOp(1, 1, 25000090, 0x62, 0x3f, 0x010b)));
         assertEquals("2d37cf5b010000000100000000080000020044787d010000000000000000000000000000000069004a0000000100",
-                hex(PlanetData.furnitureOp(2, 25000004, 0x69, 0x4a, 0x0001)));
+                hex(PlanetData.furnitureOp(1, 2, 25000004, 0x69, 0x4a, 0x0001)));
         // field (경작): planted 8967.6, watered 9020.7, harvested 10816.9
         assertEquals("2d37cf5b01000000010000000080000003030000051b0226d19800deb4e706000000000000000000000000ee0200000000",
-                hex(PlanetData.fieldOp(10015014, 0x06e7b4deL, 0, 750)));
+                hex(PlanetData.fieldOp(1, 10015014, 0x06e7b4deL, 0, 750)));
         assertEquals("2d37cf5b01000000010000000080000003030000051b0226d19800deb4e706deb4f5060000000000000000ee0200000000",
-                hex(PlanetData.fieldOp(10015014, 0x06e7b4deL, 0x06f5b4deL, 750)));
+                hex(PlanetData.fieldOp(1, 10015014, 0x06e7b4deL, 0x06f5b4deL, 750)));
         assertEquals("2d37cf5b01000000010000000080000003030000051b0200000000deb4b608000000000000000000000000ee0200000000",
-                hex(PlanetData.fieldOp(0, 0x08b6b4deL, 0, 750)));
+                hex(PlanetData.fieldOp(1, 0, 0x08b6b4deL, 0, 750)));
         assertEquals("1d43413700000000000000000000000000000000040000000100000005ed0301",
                 hex(StatArchive.inventoryBlock(PacketWriter.message("PrPlanetFurniAdd").u32(0), List.of(InventoryEntry.remove(1005, 1)), null).toBytes()));
         assertEquals("0dbdba7e1b01000000000000040000004cd1a4c2b8d23100", hex(PacketWriter.message("PrPlanetMemberAdd").u32(283).u32(0).wstr("테스트1").toBytes()));

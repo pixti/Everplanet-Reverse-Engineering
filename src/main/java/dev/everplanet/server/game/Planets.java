@@ -72,7 +72,7 @@ public final class Planets {
             pc().setPlanetOrigin(origin);
         }
         int flag = pl.get("flag") instanceof Number n ? n.intValue() : 0;
-        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag);
+        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level());
         s.setPlanetPending(true);
         s.sendMoveZone(mz, true, "gen(my planet '" + pl.get("name") + "', owner " + pid + ", T1 157 B form)");
         s.mark("PLANET_ENTER");
@@ -96,7 +96,7 @@ public final class Planets {
         s.reactors().all().clear();
         s.reactors().put(PlanetData.SPRING_INST, PlanetData.SPRING_ID, app);
         s.send("PdReactorAppear", app, "gen(planet spring 15000007)");
-        Long buff = data().levelBuff(data().initialLevel());
+        Long buff = data().levelBuff(level());
         // star blessing: T1 gave it on entry (free server); the original player remembers it from filling the spring
         if (buff != null && s.options().planetBuffOnEntry()) {
             s.send("PdStatArchive", StatArchive.buff(pid, PlanetData.ENTRY_BUFF_SERIAL, buff, true, s.ctx().clock().tickMs()),
@@ -111,10 +111,50 @@ public final class Planets {
         List<Map<String, Object>> furni = furniture();
         for (int i = 0; i < furni.size(); i++) {
             Map<String, Object> f = furni.get(i);
-            s.send("PdPlanetOp", PlanetData.furnitureOp(i + 1, num(f, "item"), (int) num(f, "x"), (int) num(f, "y"), (int) num(f, "dir")),
+            s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), i + 1, num(f, "item"), (int) num(f, "x"), (int) num(f, "y"), (int) num(f, "dir")),
                     "gen(planet furniture " + num(f, "item") + " again after the entry - GUESS: the entry block form of furniture is UNKNOWN)");
         }
         s.log("planet entered: 7 NPCs + spring, buff " + buff + ", " + furni.size() + " furniture");
+    }
+
+    /** the own planet's level (saved in the planet map; a new planet = PlanetDb initialLevel 5). */
+    int level() {
+        Object l = own().get("level");
+        return l instanceof Number n ? n.intValue() : data().initialLevel();
+    }
+
+    /**
+     * PqPlanetLevelUp (empty, '플래닛 메뉴 > 플래닛 레벨 올리기', K 2026-10-21) -> star seeds off, level + 1: PdStatArchive
+     * inventory + PdPlanetOp 0x4 [u8 level] + PrPlanetLevelUp [u32 0]. The menu shows 'character level L, star seeds n'
+     * for a level L planet (K: L5 5 / 1, L6 6 / 1 while the xp rows are 5: 1, 6: 1, 7: 2): the character must be at least
+     * the planet's level and the seeds are the PlanetDb xp row of the CURRENT level (WORK.md 4.80). Refusal [u32 1] (GUESS).
+     */
+    public void levelUp() {
+        if (!s.inPlanet()) {
+            return;
+        }
+        int lv = level();
+        PlanetData.Level row = data().level(lv);
+        long seeds = row == null ? 0 : row.seedItem();
+        String refusal = row == null || lv >= data().maxLevel() ? "max level " + lv
+                : pc().level() < lv ? "character level " + pc().level() + " < " + lv
+                : pc().inventory().countOf(seeds) < row.seeds() ? "star seeds " + pc().inventory().countOf(seeds) + " < " + row.seeds() : null;
+        if (refusal != null) {
+            s.send("PrPlanetLevelUp", PacketWriter.message("PrPlanetLevelUp").u32(1).toBytes(), "gen(planet level up refused: " + refusal + ", GUESS form)");
+            return;
+        }
+        List<byte[]> ents = pc().inventory().removeItem(seeds, row.seeds());
+        own().put("level", lv + 1);
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(planet level up: star seeds " + seeds + " -" + row.seeds() + ")");
+        s.send("PdPlanetOp", PlanetData.levelOp(s.playerId(), lv + 1), "gen(planet level " + lv + " -> " + (lv + 1) + ")");
+        s.send("PrPlanetLevelUp", PacketWriter.message("PrPlanetLevelUp").u32(0).toBytes(), "gen(planet level up ok)");
+        Long oldBuff = data().levelBuff(lv);
+        Long buff = data().levelBuff(lv + 1);
+        if (buff != null && !buff.equals(oldBuff) && s.options().planetBuffOnEntry()) {
+            s.send("PdStatArchive", StatArchive.buff(s.playerId(), PlanetData.ENTRY_BUFF_SERIAL, buff, true, s.ctx().clock().tickMs()),
+                    "gen(planet star blessing " + oldBuff + " -> " + buff + ")");
+        }
+        s.save("planet level up");
     }
 
     private static long num(Map<String, Object> m, String k) {
@@ -155,7 +195,7 @@ public final class Planets {
 
     private void sendField(String why) {
         Map<String, Object> f = field();
-        s.send("PdPlanetOp", PlanetData.fieldOp(num(f, "crop"), num(f, "time"), num(f, "watered"), (int) num(f, "soil")), "gen(field: " + why + ", T3 form)");
+        s.send("PdPlanetOp", PlanetData.fieldOp(s.playerId(), num(f, "crop"), num(f, "time"), num(f, "watered"), (int) num(f, "soil")), "gen(field: " + why + ", T3 form)");
     }
 
     /**
@@ -250,7 +290,7 @@ public final class Planets {
     public void changeFlag(byte[] body) {
         int flag = body.length >= 8 ? body[4] & 0xff : 0;
         own().put("flag", flag);
-        s.send("PdPlanetOp", PlanetData.planetOp(16).u8(flag).toBytes(), "gen(planet flag " + flag + ", T3 form)");
+        s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), 16).u8(flag).toBytes(), "gen(planet flag " + flag + ", T3 form)");
         s.send("PrPlanetChangeFlag", PacketWriter.message("PrPlanetChangeFlag").u32(0).toBytes(), "gen(planet flag answer)");
         s.save("planet flag");
     }
@@ -302,7 +342,7 @@ public final class Planets {
         f.put("dir", dir);
         furni.add(f);
         List<byte[]> ents = pc().inventory().remove(slot, 1).entries();
-        s.send("PdPlanetOp", PlanetData.furnitureOp(furni.size(), item, x, y, dir), "gen(furniture " + item + " at " + x + "," + y + ", T3 form)");
+        s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), furni.size(), item, x, y, dir), "gen(furniture " + item + " at " + x + "," + y + ", T3 form)");
         s.send("PrPlanetFurniAdd", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetFurniAdd").u32(0), ents, null).toBytes(), "gen(furniture slot " + slot + " -1)");
         s.save("planet furniture");
     }

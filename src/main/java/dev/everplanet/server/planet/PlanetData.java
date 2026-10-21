@@ -33,7 +33,7 @@ public final class PlanetData {
     private static final byte[] T1_ENTER = HexFormat.of().parseHex(
             "057a6e6b03000000ff08000000000000000000000000000000000000ff080000000000000000084200001c4200000000ffffffff0000000000"
             + "000000000000000000000000000150000000ff0800000300000088d798b0e5b00600000088d798b0e5b00cd598b7dbb20501000000000000"
-            + "0000000000000000000000000200000001010003040002020001010000000000000000000000000000000000");
+            + "0000000000000000000000000200000001010003040002020004020000000000000000000000000000000000");
     private static final byte[] BLOCK_MARK = HexFormat.of().parseHex("50000000ff08000003000000");
     private static final int BLOCK_AT = indexOf(T1_ENTER, BLOCK_MARK) + 4;
     private static final int BLOCK_LEN = 80;
@@ -46,13 +46,18 @@ public final class PlanetData {
     public static final double[] ENTER_POS = {34.0, 39.0, 0.0};
     /** planet objects (T1 6604.37, identical on every entry): {slot, NPC id, x4, y4}. */
     public static final long[][] NPCS = {{0, 4000029, 157, 143}, {1, 4000001, 152, 149}, {2, 4000002, 137, 176}, {3, 4000008, 127, 154},
-            {4, 4000012, 111, 173}, {5, 4000013, 169, 146}, {7, 4000004, 65, 64}};
+            {4, 4000012, 111, 173}, {5, 4000013, 169, 146}, {7, 4000004, 161, 96}};
     public static final long SPRING_INST = 0x701FE006L;
     public static final long SPRING_ID = 15000007;
     public static final long DAILY_REFUSED = 437;
     public static final long ENTRY_BUFF_SERIAL = 0x0D1F2A;
 
-    private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs) {
+    private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs, Map<Integer, Level> levels,
+                      int maxLevel) {
+    }
+
+    /** a PlanetDb PlanetLevel xp row: star seeds (item) of that row, furniture limit, star blessing. */
+    public record Level(int level, int seeds, long seedItem, int maxFurniture, Long buff) {
     }
 
     private final Lazy<Db> db;
@@ -65,7 +70,9 @@ public final class PlanetData {
         List<long[]> wells = new ArrayList<>();
         List<double[]> extra = new ArrayList<>();
         Map<Integer, Long> buffs = new HashMap<>();
+        Map<Integer, Level> levels = new HashMap<>();
         int initial = 1;
+        int max = 1;
         if (root.exists(DataRoot.GAMEDB_K + "PlanetDb.bml.xml")) {
             XmlFile x = root.kGameDb("PlanetDb");
             for (Element e : x.all("WellLevel")) {
@@ -81,13 +88,21 @@ public final class PlanetData {
             if (lv != null && lv.hasAttribute("initialLevel")) {
                 initial = Integer.parseInt(lv.getAttribute("initialLevel"));
             }
+            if (lv != null && lv.hasAttribute("maxLevel")) {
+                max = Integer.parseInt(lv.getAttribute("maxLevel"));
+            }
             for (Element e : x.all("xp")) {
-                if (e.hasAttribute("bonusBuffId")) {
-                    buffs.put(Integer.parseInt(e.getAttribute("level")), Long.parseLong(e.getAttribute("bonusBuffId")));
+                int l = Integer.parseInt(e.getAttribute("level"));
+                Long buff = e.hasAttribute("bonusBuffId") ? Long.parseLong(e.getAttribute("bonusBuffId")) : null;
+                if (buff != null) {
+                    buffs.put(l, buff);
                 }
+                levels.put(l, new Level(l, e.hasAttribute("seedCount") ? Integer.parseInt(e.getAttribute("seedCount")) : 0,
+                        e.hasAttribute("seedItemId") ? Long.parseLong(e.getAttribute("seedItemId")) : 0,
+                        e.hasAttribute("maxFurniCount") ? Integer.parseInt(e.getAttribute("maxFurniCount")) : 0, buff));
             }
         }
-        return new Db(wells, extra, initial, buffs);
+        return new Db(wells, extra, initial, buffs, levels, max);
     }
 
     private static int indexOf(byte[] data, byte[] pat) {
@@ -111,6 +126,15 @@ public final class PlanetData {
         return db.get().initialLevel();
     }
 
+    public int maxLevel() {
+        return db.get().maxLevel();
+    }
+
+    /** the PlanetLevel xp row of a level, or null. */
+    public Level level(int level) {
+        return db.get().levels().get(level);
+    }
+
     /** star blessing of a planet level (PlanetDb xp bonusBuffId), or null. */
     public Long levelBuff(int level) {
         return db.get().buffs().get(level);
@@ -123,7 +147,13 @@ public final class PlanetData {
 
     /** ... with the planet flag (PqPlanetChangeFlag; settings byte 2: T1 0, T3 03 / 20 after its flag changes). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag) {
+        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, SETTINGS[0]);
+    }
+
+    /** ... with the planet level (settings byte 0 = info b4, PdPlanetOp 0x4; T1 5 = PlanetDb initialLevel). */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level) {
         byte[] settings = SETTINGS.clone();
+        settings[0] = (byte) level;
         settings[2] = (byte) flag;
         byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(settings).toBytes();
         return PacketWriter.message("PdChaMoveZone").u32(3).u32(owner).zeros(8).u32(0).u32(field2).u32(player).u32(0)
@@ -132,14 +162,24 @@ public final class PlanetData {
                 .bytes(Arrays.copyOfRange(T1_ENTER, BLOCK_AT + BLOCK_LEN, T1_ENTER.length)).toBytes();
     }
 
-    /** PdPlanetOp [u32 1][u32 1][u32 op] + payload (T3: op 16 flag [u8], 0x0800 furniture, 0x8000 field, 0x400 [u8 0]). */
-    public static PacketWriter planetOp(long op) {
-        return PacketWriter.message("PdPlanetOp").u32(1).u32(1).u32(op);
+    /**
+     * PdPlanetOp [u32 owner][u32 1][u32 op] + payload (T3: op 16 flag [u8], 0x0800 furniture, 0x8000 field, 0x400 [u8 0]).
+     * The first u32 is the planet's OWNER: the K handler 0x7a8370 applies the elements only when it equals the owner of
+     * the planet zone the player is in (T3's owner was character 1, hence its 1; Java sent 1 for every owner until
+     * 2026-10-21, so the K client dropped every furniture / field / flag / level op - WORK.md 4.80).
+     */
+    public static PacketWriter planetOp(long owner, long op) {
+        return PacketWriter.message("PdPlanetOp").u32(owner).u32(1).u32(op);
+    }
+
+    /** op 0x4: the planet level (info b4, merge 0x4ed400). */
+    public static byte[] levelOp(long owner, int level) {
+        return planetOp(owner, 0x4).u8(level).toBytes();
     }
 
     /** op 0x0800: furniture [u16 index][u32 item][16 B 0][u16 x][u16 y][u16 0][u16 dir] (T3 2/2). */
-    public static byte[] furnitureOp(int index, long item, int x, int y, int dir) {
-        return planetOp(0x0800).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
+    public static byte[] furnitureOp(long owner, int index, long item, int x, int y, int dir) {
+        return planetOp(owner, 0x0800).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
     }
 
     /** the field soil of a new planet (T3 entry block: e8 03). */
@@ -150,8 +190,8 @@ public final class PlanetData {
      * [u32 0][u32 0][u16 soil][u16 0][u16 0] (T3 3/3: planted, watered, harvested; the leading bytes as T3 sent them -
      * field number 3 of a level 1 planet LIKELY, the others UNKNOWN).
      */
-    public static byte[] fieldOp(long crop, long time, long watered, int soil) {
-        return planetOp(0x8000).u8(3).u8(3).u16(0).u8(5).u8(0x1b).u8(2).u32(crop).u32(time).u32(watered).u32(0).u32(0)
+    public static byte[] fieldOp(long owner, long crop, long time, long watered, int soil) {
+        return planetOp(owner, 0x8000).u8(3).u8(3).u16(0).u8(5).u8(0x1b).u8(2).u32(crop).u32(time).u32(watered).u32(0).u32(0)
                 .u16(soil).u16(0).u16(0).toBytes();
     }
 
