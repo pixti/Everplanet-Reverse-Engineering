@@ -54,8 +54,11 @@ public final class PlanetData {
     public static final long ENTRY_BUFF_SERIAL = 0x0D1F2A;
 
     private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs, Map<Integer, Level> levels,
-                      int maxLevel) {
+                      int maxLevel, Map<Integer, List<int[]>> acquire) {
     }
+
+    /** area type numbers of the info record (K 0x4e4cb0 sizes: 1 3x3, 2 2x2, 3 / 4 1x1, 5 4x4) = PlanetDb AreaTemplate order. */
+    public static final List<String> AREA_TYPES = List.of("", "house", "hill", "field", "lava", "lake");
 
     /** a PlanetDb PlanetLevel xp row: star seeds (item) of that row, furniture limit, star blessing. */
     public record Level(int level, int seeds, long seedItem, int maxFurniture, Long buff) {
@@ -72,6 +75,7 @@ public final class PlanetData {
         List<double[]> extra = new ArrayList<>();
         Map<Integer, Long> buffs = new HashMap<>();
         Map<Integer, Level> levels = new HashMap<>();
+        Map<Integer, List<int[]>> acquire = new HashMap<>();
         int initial = 1;
         int max = 1;
         if (root.exists(DataRoot.GAMEDB_K + "PlanetDb.bml.xml")) {
@@ -102,8 +106,15 @@ public final class PlanetData {
                         e.hasAttribute("seedItemId") ? Long.parseLong(e.getAttribute("seedItemId")) : 0,
                         e.hasAttribute("maxFurniCount") ? Integer.parseInt(e.getAttribute("maxFurniCount")) : 0, buff));
             }
+            for (Element a : x.all("PlanetAreaAcquire")) {
+                List<int[]> ps = new ArrayList<>();
+                for (Element p : XmlFile.all(a, "Param")) {
+                    ps.add(new int[] {Integer.parseInt(p.getAttribute("seedCount")), Integer.parseInt(p.getAttribute("requiredLevel"))});
+                }
+                acquire.put(AREA_TYPES.indexOf(a.getAttribute("type")), ps);
+            }
         }
-        return new Db(wells, extra, initial, buffs, levels, max);
+        return new Db(wells, extra, initial, buffs, levels, max, acquire);
     }
 
     private static int indexOf(byte[] data, byte[] pat) {
@@ -125,6 +136,12 @@ public final class PlanetData {
 
     public int initialLevel() {
         return db.get().initialLevel();
+    }
+
+    /** {star seeds, required planet level} of the n-th (0-based) added area of a type (PlanetAreaAcquire Param), or null. */
+    public int[] acquireCost(int type, int nth) {
+        List<int[]> ps = db.get().acquire().get(type);
+        return ps == null || nth < 0 || nth >= ps.size() ? null : ps.get(nth);
     }
 
     public int maxLevel() {
@@ -161,7 +178,7 @@ public final class PlanetData {
 
     /** ... with the planet BGM in the hill area payload [u8 1][u8 PlanetBgm id] (K reader 0x4e4d20, BGM window 0x985a80). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm) {
-        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, bgm, AREA_HOME[1], AREA_HOME[2]);
+        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, bgm, AREA_HOME[1], AREA_HOME[2], List.of());
     }
 
     /** default chunk of the house (area 1) and the hill (area 2) - T1; index = area number. */
@@ -182,7 +199,7 @@ public final class PlanetData {
 
     /** ... with the house / hill chunks of the saved planet (PuPlanetAreaChange). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm,
-                                       int[] house, int[] hill) {
+                                       int[] house, int[] hill, List<int[]> added) {
         byte[] settings = SETTINGS.clone();
         settings[0] = (byte) level;
         settings[2] = (byte) flag;
@@ -201,6 +218,24 @@ public final class PlanetData {
             withBgm[at + 7] = (byte) (long) bgm;
             System.arraycopy(settings, at + 6, withBgm, at + 8, settings.length - at - 6);
             settings = withBgm;
+        }
+        if (!added.isEmpty()) {
+            // added areas ({number, type, x, y}, no payload) after the hill record; the area count before the house record
+            int end = k + 6 + (bgm != null ? 2 : 0);
+            byte[] grown = new byte[settings.length + 6 * added.size()];
+            System.arraycopy(settings, 0, grown, 0, end);
+            int p = end;
+            for (int[] a : added) {
+                grown[p++] = (byte) a[0];
+                grown[p++] = (byte) a[1];
+                grown[p++] = 0;
+                grown[p++] = (byte) a[2];
+                grown[p++] = (byte) a[3];
+                grown[p++] = 0;
+            }
+            System.arraycopy(settings, end, grown, p, settings.length - end);
+            grown[h - 4] = (byte) (2 + added.size());
+            settings = grown;
         }
         byte[] block = new PacketWriter(128).u32(owner).wstr(ownerName).wstr(planetName).bytes(settings).toBytes();
         return PacketWriter.message("PdChaMoveZone").u32(3).u32(owner).zeros(8).u32(0).u32(field2).u32(player).u32(0)
@@ -225,8 +260,8 @@ public final class PlanetData {
     }
 
     /** op 0x8000 on the hill area: the same record with the BGM payload [u8 1][u8 id] (overwrite by area number). */
-    public static byte[] hillOp(long owner, long bgm) {
-        return planetOp(owner, 0x8000).u8(2).u8(2).u8(0).u8(4).u8(2).u8(2).u8(1).u8((int) bgm).toBytes();
+    public static byte[] hillOp(long owner, long bgm, int[] hill) {
+        return planetOp(owner, 0x8000).u8(2).u8(2).u8(0).u8(hill[0]).u8(hill[1]).u8(2).u8(1).u8((int) bgm).toBytes();
     }
 
     /** op 0x0800: furniture [u16 index][u32 item][16 B 0][u16 x][u16 y][u16 0][u16 dir] (T3 2/2). */

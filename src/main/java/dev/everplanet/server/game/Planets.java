@@ -74,7 +74,7 @@ public final class Planets {
         }
         int flag = pl.get("flag") instanceof Number n ? n.intValue() : 0;
         byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level(),
-                pl.get("bgm") instanceof Number b ? b.longValue() : null, areaPos(1), areaPos(2));
+                pl.get("bgm") instanceof Number b ? b.longValue() : null, areaPos(1), areaPos(2), addedAreas());
         s.setPlanetPending(true);
         s.sendMoveZone(mz, true, "gen(my planet '" + pl.get("name") + "', owner " + pid + ", T1 157 B form)");
         s.mark("PLANET_ENTER");
@@ -156,6 +156,20 @@ public final class Planets {
                 r.u8();
             }
             byte[] rec = java.util.Arrays.copyOfRange(body, start, r.position());
+            if ((mask & 0x10000) != 0) {
+                addArea(no, rec[1] & 0xff, x, y, mask, rec);
+                continue;
+            }
+            if ((mask & 0x20000) != 0 && no > 2) {
+                for (Map<String, Object> a : addedList()) {
+                    if (num(a, "no") == no) {
+                        a.put("x", x);
+                        a.put("y", y);
+                    }
+                }
+                s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), mask).bytes(rec).toBytes(), String.format("gen(planet area %d -> chunk %d,%d)", no, x, y));
+                continue;
+            }
             if ((mask & 0x20000) == 0 || (no != 1 && no != 2)) {
                 s.log(String.format("PuPlanetAreaChange element mask 0x%X area %d: not generated", mask, no));
                 continue;
@@ -169,6 +183,48 @@ public final class Planets {
         // the K client redraws only fields on an area op (0x746ed0): the planet is entered again so the moved house / hill
         // terrain shows (GUESS - how the original server refreshed it is not known)
         enter(s.playerId());
+    }
+
+    /** areas added in 플래닛 개발하기 (밭 · 용암 · 호수): saved maps {no, type, x, y}. */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> addedList() {
+        Object a = own().get("added_areas");
+        if (!(a instanceof List<?>)) {
+            a = new java.util.ArrayList<Map<String, Object>>();
+            own().put("added_areas", a);
+        }
+        return (List<Map<String, Object>>) a;
+    }
+
+    private List<int[]> addedAreas() {
+        return addedList().stream().map(a -> new int[] {(int) num(a, "no"), (int) num(a, "type"), (int) num(a, "x"), (int) num(a, "y")}).toList();
+    }
+
+    /**
+     * an area added in 플래닛 개발하기 (PuPlanetAreaChange mask 0x10000 = insert, the PdPlanetOp element form): the cost is the
+     * PlanetAreaAcquire Param of the type's next area (field 1st / 2nd: 5 star seeds at planet level 10 ..). The new area is
+     * saved, echoed as a PdPlanetOp, the seeds go. GUESS: the insert form of the request was read from the menu data, the
+     * client's drag could not be driven - WORK.md 4.81.
+     */
+    private void addArea(int no, int type, int x, int y, long mask, byte[] rec) {
+        long nth = addedList().stream().filter(a -> num(a, "type") == type).count();
+        int[] cost = data().acquireCost(type, (int) nth);
+        long seed = 206061001L;
+        String refusal = cost == null ? "no more areas of type " + type : level() < cost[1] ? "planet level " + level() + " < " + cost[1]
+                : pc().inventory().countOf(seed) < cost[0] ? "star seeds " + pc().inventory().countOf(seed) + " < " + cost[0] : null;
+        if (refusal != null) {
+            s.log("PuPlanetAreaChange add area " + no + " type " + type + ": refused (" + refusal + ")");
+            return;
+        }
+        List<byte[]> ents = pc().inventory().removeItem(seed, cost[0]);
+        Map<String, Object> a = new LinkedHashMap<>();
+        a.put("no", no);
+        a.put("type", type);
+        a.put("x", x);
+        a.put("y", y);
+        addedList().add(a);
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(planet area " + PlanetData.AREA_TYPES.get(Math.min(type, 5)) + " added: star seeds -" + cost[0] + ")");
+        s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), mask).bytes(rec).toBytes(), String.format("gen(planet area %d type %d added at %d,%d)", no, type, x, y));
     }
 
     /** the NPCs (and for the house the well) of an area again at their places for its saved chunk. */
@@ -387,7 +443,7 @@ public final class Planets {
         }
         List<byte[]> ents = pc().inventory().removeItem(seed, 1);
         own().put("bgm", bgm);
-        s.send("PdPlanetOp", PlanetData.hillOp(s.playerId(), bgm), "gen(planet BGM " + bgm + " in the hill area payload)");
+        s.send("PdPlanetOp", PlanetData.hillOp(s.playerId(), bgm, areaPos(2)), "gen(planet BGM " + bgm + " in the hill area payload)");
         s.send("PrPlanetAreaCommand", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetAreaCommand").u32(0), ents, null).toBytes(),
                 "gen(planet BGM -> " + bgm + ", star seed -1, answer form GUESS)");
         s.save("planet bgm");
