@@ -166,7 +166,7 @@ public final class ProfessionHandlers {
         PacketWriter w = PacketWriter.message("PrProduceFromRecipe").u32(1).u8(great ? 1 : 0);
         s.send("PrProduceFromRecipe", StatArchive.inventoryBlock(w, ents, null).toBytes(),
                 "gen(produced " + item + " x" + ar.added() + (great ? " GREAT" : "") + " from recipe " + id + ", GUESS form)");
-        s.loot().itemMissions(item);
+        s.loot().acquired(item);
         s.reactors().practice(r.profession());
         AchievementHandlers.count(s, AchievementHandlers.PRODUCE_FROM_RECIPE, r.profession(), 1, false);
         s.save("crafting");

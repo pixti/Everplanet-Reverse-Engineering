@@ -184,7 +184,7 @@ public final class ItemHandlers {
         }
         for (byte[] e : ents) {
             if (e[0] == 3) {
-                s.loot().itemMissions(new PacketReader(e, 4).u32());
+                s.loot().acquired(new PacketReader(e, 4).u32());
             }
         }
         s.mark("ITEM_USE");
@@ -242,7 +242,7 @@ public final class ItemHandlers {
         List<byte[]> ents = new ArrayList<>(ar.entries());
         ents.add(inv.moneyDelta(-price));
         s.send("PrShopBuy", GameMessages.shopBuy(item, ar.added(), ents), String.format("gen(shop buy %d x%d -%d, npc 0x%08X)", item, ar.added(), price, npc));
-        s.loot().itemMissions(item);
+        s.loot().acquired(item);
         s.mark("SHOP_BUY");
     }
 
@@ -281,7 +281,7 @@ public final class ItemHandlers {
         List<byte[]> ents = new ArrayList<>(ar.entries());
         ents.add(inv.moneyDelta(-money));
         s.send("PrShopRebuy", GameMessages.shopRebuy(it[0], ar.added(), ents), String.format("gen(shop rebuy %d x%d -%d)", it[0], ar.added(), money));
-        s.loot().itemMissions(it[0]);
+        s.loot().acquired(it[0]);
         s.mark("SHOP_REBUY");
     }
 
@@ -312,6 +312,7 @@ public final class ItemHandlers {
             return;
         }
         s.send("PrRepair", GameMessages.repair(rr.entries()), "gen(repair type " + kind + ": cost " + rr.total() + ")");
+        AchievementHandlers.count(s, AchievementHandlers.REPAIR, 0, 1, false);       // T1 2026-09-30: PrRepair then the kind 41 updates
         s.mark("REPAIR");
     }
 

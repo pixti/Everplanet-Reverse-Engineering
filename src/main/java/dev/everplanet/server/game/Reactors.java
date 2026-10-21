@@ -183,7 +183,7 @@ public final class Reactors {
                 if (ar.added() > 0) {
                     s.send("PdItemGet", GameMessages.pdItemGet(item), "gen(reactor give " + item + ")");
                     s.send("PdStatArchive", StatArchive.inventory(pid, ar.entries()), "gen(item " + item + " -> bag)");
-                    s.loot().itemMissions(item);
+                    s.loot().acquired(item);
                 }
             }
         }
@@ -631,7 +631,7 @@ public final class Reactors {
                     }
                     pend.addAll(ar.entries());
                     s.send("PdStatArchive", StatArchive.inventory(pid, pend), "gen(reactor " + (why.isEmpty() ? "" : why + ", ") + "gives " + ic[0] + " x" + ar.added() + ")");
-                    s.loot().itemMissions(ic[0]);
+                    s.loot().acquired(ic[0]);
                 }
             }
             case "PiGiveDungeonReward" -> s.dungeons().giveReward();
@@ -640,7 +640,7 @@ public final class Reactors {
                     Inventory.AddResult ar = inv.add(g[0], (int) g[1]);
                     if (ar.added() > 0) {
                         s.send("PdStatArchive", StatArchive.inventory(pid, ar.entries()), "gen(reactor random give " + g[0] + " x" + ar.added() + ")");
-                        s.loot().itemMissions(g[0]);
+                        s.loot().acquired(g[0]);
                     }
                 }
             }
@@ -915,7 +915,7 @@ public final class Reactors {
                     ents.addAll(ar.entries());
                     if (ar.added() > 0) {
                         got.add(it[0] + " x" + ar.added());
-                        s.loot().itemMissions(it[0]);
+                        s.loot().acquired(it[0]);
                     }
                     break;
                 }

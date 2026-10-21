@@ -172,6 +172,20 @@ public final class Loot {
         return need > 0 && pc().inventory().countOf(item) >= need;
     }
 
+    /**
+     * an item came into the bags (pickup, purchase, rewards, scripts, production): the quest item missions and the
+     * achievement kinds 3 itemCollect [item] / 4 itemClassCollect [ItemClass] (K mission type table 0xe653d0, T3 #47 '구슬동자':
+     * acquisitions counted apart from the uses).
+     */
+    public void acquired(long item) {
+        itemMissions(item);
+        AchievementHandlers.count(s, AchievementHandlers.ITEM_COLLECT, item, 1, false);
+        Integer cls = s.data().items().itemClass(item);
+        if (cls != null) {
+            AchievementHandlers.count(s, AchievementHandlers.ITEM_CLASS_COLLECT, cls, 1, false);
+        }
+    }
+
     /** item missions follow the bag count of the item. */
     public void itemMissions(long item) {
         QuestLog ql = pc().quests();
@@ -293,7 +307,7 @@ public final class Loot {
             s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(pickup 0x%08X)", inst));
             s.send("PdStatArchive", StatArchive.inventory(pid, r.entries()), "gen(item " + g.item() + " -> bag)");
             s.send("PrItemGet", GameMessages.prItemGet(pid, g.item(), 0), "gen(pickup item " + g.item() + ")");
-            itemMissions(g.item());
+            acquired(g.item());
         }
         s.mark("ITEM_GET");
     }

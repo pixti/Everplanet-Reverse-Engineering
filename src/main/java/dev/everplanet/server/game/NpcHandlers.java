@@ -298,7 +298,7 @@ public final class NpcHandlers {
         }
         pc.quests().accept(q);
         s.send("PrQuestAccept", GameMessages.questAccept(q, ents), "gen(quest " + q + " accepted, items " + rule.acceptItems() + ")");
-        rule.acceptItems().forEach(ic -> s.loot().itemMissions(ic.item()));
+        rule.acceptItems().forEach(ic -> s.loot().acquired(ic.item()));
         s.mark("QUEST_ACCEPT");
     }
 
@@ -453,6 +453,8 @@ public final class NpcHandlers {
                         up ? ", LEVEL UP L" + xr.level() : ""));
         s.mark("QUEST_REPORT");
         AchievementHandlers.count(s, AchievementHandlers.QUEST_COMPLETE_COUNT, 0, pc.quests().completedIds().size(), true);
+        AchievementHandlers.count(s, AchievementHandlers.QUEST_COMPLETE, q, 1, false);
+        reward.forEach(ic -> s.loot().acquired(ic.item()));
         if (rule.repeatType() == QuestLog.DAILY) {     // the '(반복)' quests with b10 repeatCount 1 a day (197 rows, LIKELY)
             AchievementHandlers.count(s, AchievementHandlers.DAILY_QUEST, 0, 1, false);
         }

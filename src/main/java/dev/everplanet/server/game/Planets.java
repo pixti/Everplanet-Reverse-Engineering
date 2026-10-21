@@ -705,6 +705,7 @@ public final class Planets {
         p.put("house", r.remaining() > 0 ? r.u8() : 0);
         pc().setPlanet(p);
         s.send("PrPlanetCreate", PacketWriter.message("PrPlanetCreate").u32(0).u8(0).u16(0).toBytes(), "gen(planet '" + name + "' created)");
+        AchievementHandlers.count(s, AchievementHandlers.PLANET_CREATE, 0, 1, false);
         s.save("planet created");
     }
 

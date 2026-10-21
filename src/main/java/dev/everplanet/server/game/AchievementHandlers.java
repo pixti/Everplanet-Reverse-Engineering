@@ -34,6 +34,13 @@ public final class AchievementHandlers {
 
     /** AchvTable b9 kinds counted by the server (names = the b9 stat names). */
     public static final int HUNT = 2;
+    /** mission kinds = K mission type table 0xe653d0 index - 10 (3 itemCollect, 4 itemClassCollect, 10 dungeonClear, 25 questComplete, 31 planetCreate, 41 repair). */
+    public static final int ITEM_COLLECT = 3;
+    public static final int ITEM_CLASS_COLLECT = 4;
+    public static final int DUNGEON_CLEAR = 10;
+    public static final int QUEST_COMPLETE = 25;
+    public static final int PLANET_CREATE = 31;
+    public static final int REPAIR = 41;
     public static final int ITEM_CONSUME = 6;
     public static final int ITEM_CLASS_CONSUME = 7;
     public static final int DUNGEON_NORMAL_COUNT = 13;
