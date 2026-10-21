@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.data.DataRoot;
 import dev.everplanet.server.data.Json;
 import dev.everplanet.server.protocol.ClassHash;
+import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 
 import java.util.ArrayList;
@@ -59,6 +60,75 @@ public final class ChaSelectSerializer {
 
     public int bagSize() {
         return bagSize;
+    }
+
+    private java.util.Set<Long> hiddenAchievements = java.util.Set.of();
+
+    /**
+     * the achievements the client's country hides (PrLogin content list): left out of the template's achievement list
+     * in raw_tail. K 2026-10-21: with the Korean hidden list in PrLogin and the T1 template's entries for 11 of those
+     * achievements (16090032, 16110020 ..) the Korean client stopped right after PrChaSelect (no game connection).
+     */
+    public ChaSelectSerializer hidingAchievements(java.util.Set<Long> hidden) {
+        this.hiddenAchievements = java.util.Set.copyOf(hidden);
+        return this;
+    }
+
+    private static final int TAIL_ACHV = 63;
+    private static final int TAIL_ACHV_FIRSTS = 383;
+    private static final int ACHV_ENTRY = 24;
+
+    /**
+     * raw_tail achievement lists of the T1 template: +63 [n][(u32 achievement, u32 state, 16 B) x n] (the captured
+     * character's 7) and +383 [n][(u8, u32 achievement, u32, u32, u32, wstr name) x n] (12 entries naming other
+     * players of the Thai server - first achievers, LIKELY). The first loses the hidden achievements, the second is
+     * emptied (no other players here). Any other layout is left as it is.
+     */
+    static byte[] achievementLists(byte[] tail, java.util.Set<Long> hidden) {
+        try {
+            PacketReader r = new PacketReader(tail, TAIL_ACHV);
+            long n = r.u32();
+            if (n > 64 || TAIL_ACHV + 4 + n * ACHV_ENTRY > TAIL_ACHV_FIRSTS) {
+                return tail;
+            }
+            PacketWriter w = new PacketWriter(tail.length).bytes(java.util.Arrays.copyOfRange(tail, 0, TAIL_ACHV));
+            List<byte[]> keep = new ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                int at = TAIL_ACHV + 4 + i * ACHV_ENTRY;
+                long id = new PacketReader(tail, at).u32();
+                if (id < 16_000_000 || id >= 17_000_000) {
+                    return tail;
+                }
+                if (!hidden.contains(id)) {
+                    keep.add(java.util.Arrays.copyOfRange(tail, at, at + ACHV_ENTRY));
+                }
+            }
+            w.u32(keep.size());
+            keep.forEach(w::bytes);
+            int after1 = TAIL_ACHV + 4 + (int) n * ACHV_ENTRY;
+            w.bytes(java.util.Arrays.copyOfRange(tail, after1, TAIL_ACHV_FIRSTS));
+            PacketReader q = new PacketReader(tail, TAIL_ACHV_FIRSTS);
+            long m = q.u32();
+            if (m > 64) {
+                return tail;
+            }
+            for (int i = 0; i < m; i++) {
+                q.u8();
+                long id = q.u32();
+                if (id < 16_000_000 || id >= 17_000_000) {
+                    return tail;
+                }
+                q.u32();
+                q.u32();
+                q.u32();
+                q.wstr();
+            }
+            w.u32(0);
+            w.bytes(java.util.Arrays.copyOfRange(tail, q.position(), tail.length));
+            return w.toBytes();
+        } catch (RuntimeException e) {
+            return tail;
+        }
     }
 
     /** total item records = 30 worn + 6 bags + 24 bank. */
@@ -190,6 +260,9 @@ public final class ChaSelectSerializer {
                     raw = repeatList(raw, save);
                 }
                 if (g.name().equals("raw_tail")) {
+                    if (!hiddenAchievements.isEmpty()) {
+                        raw = achievementLists(raw, hiddenAchievements);
+                    }
                     raw = clientSettings(raw, save);
                 }
                 if (g.name().equals("raw_d")) {

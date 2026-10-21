@@ -51,15 +51,34 @@ class CharacterGoldenTest {
 
     @Test
     void prChaSelectFromTheSavesMatchesPython() throws Exception {
+        // the Python bytes = the template tail as captured (without the Korean hidden-achievement clean-up, WORK.md 4.78)
+        ChaSelectSerializer plain = new ChaSelectSerializer(new DataRoot(ReferenceData.root()), 48);
         for (long id : List.of(899L, 900L, 901L)) {
-            assertEquals(golden.path("prChaSelect_bag48").path(Long.toString(id)).asText(), hex(data48.chaSelect().serialize(readSave(id))),
+            assertEquals(golden.path("prChaSelect_bag48").path(Long.toString(id)).asText(), hex(plain.serialize(readSave(id))),
                     "PrChaSelect of character " + id);
         }
     }
 
+    /** K 2026-10-21: no achievement Korea hides and no other server's first achievers in the template tail. */
+    @Test
+    void prChaSelectLeavesOutKoreanHiddenAchievements() throws Exception {
+        byte[] b = data48.chaSelect().serialize(readSave(899));
+        java.util.Set<Long> hidden = new java.util.HashSet<>(data48.contentKr().achievements());
+        int found = 0;
+        for (int i = 0; i + 4 <= b.length; i++) {
+            long v = (b[i] & 0xffL) | (b[i + 1] & 0xffL) << 8 | (b[i + 2] & 0xffL) << 16 | (b[i + 3] & 0xffL) << 24;
+            if (hidden.contains(v)) {
+                found++;
+            }
+        }
+        assertEquals(0, found, "hidden achievement ids in PrChaSelect");
+        assertEquals(golden.path("prChaSelect_bag48").path("899").asText().length() / 2 - 2 * 24 - 402, b.length,
+                "2 hidden entries of the first list and the 12 first-achiever entries (402 B) gone");
+    }
+
     @Test
     void templateCharacterWithTwentyFourSlotBags() {
-        ChaSelectSerializer s = data24.chaSelect();
+        ChaSelectSerializer s = new ChaSelectSerializer(new DataRoot(ReferenceData.root()), 24);     // Python bytes: tail as captured
         assertEquals(golden.path("prChaSelect_template_bag24").asText(), hex(s.serialize(s.defaultSave())));
     }
 

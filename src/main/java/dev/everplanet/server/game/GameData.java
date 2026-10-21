@@ -64,7 +64,8 @@ public final class GameData {
         this.items = new ItemData(root);
         this.progression = new Progression(root);
         this.repairCost = new RepairCost(items);
-        this.chaSelect = Lazy.of(() -> new ChaSelectSerializer(root, bagSize));
+        // the Korean hidden achievements (PrLogin) stay out of the template achievement list (K 2026-10-21, WORK.md 4.78)
+        this.chaSelect = Lazy.of(() -> new ChaSelectSerializer(root, bagSize).hidingAchievements(new java.util.HashSet<>(contentKr().achievements())));
         this.factory = Lazy.of(() -> new CharacterFactory(root, items, progression));
         this.skills = new SkillData(root);
         this.buffs = new BuffData(root);
