@@ -42,8 +42,12 @@ public final class Inventory {
     public record RemoveResult(Long item, int removed, List<byte[]> entries) {
     }
 
-    /** result of {@link #move}: the kind 6 entry, or the reason the client rules refuse it. */
-    public record MoveResult(byte[] entry, long itemFrom, long itemTo, String refusal) {
+    /** result of {@link #move}: the kind 6 entry (plus, rarely, a second one: the swapped-out equipment going to its own tab), the items, or the refusal. */
+    public record MoveResult(byte[] entry, long itemFrom, long itemTo, String refusal, byte[] extra) {
+
+        public MoveResult(byte[] entry, long itemFrom, long itemTo, String refusal) {
+            this(entry, itemFrom, itemTo, refusal, null);
+        }
     }
 
     /** result of {@link #repair}. */
@@ -431,9 +435,34 @@ public final class Inventory {
         if (kf == Equipment.SlotKind.WORN && n >= 0 && !full) {
             return refuse("worn slot moves must be whole (client sends -1)");
         }
+        if (full && b != null && kf == Equipment.SlotKind.WORN && kt == Equipment.SlotKind.BAG && fits(a.item, to, charLevel) != null
+                && fits(b.item, from, charLevel) == null) {
+            // the same swap sent the other way round ([worn][bag]): handled as [bag][worn]
+            int t = from;
+            from = to;
+            to = t;
+            Stack x = a;
+            a = b;
+            b = x;
+            kf = slotKind(from);
+            kt = slotKind(to);
+        }
         String why = fits(a.item, to, charLevel);
+        Integer own = null;
         if (why == null && b != null && full) {
             why = fits(b.item, from, charLevel);
+            if (why != null && kt == Equipment.SlotKind.WORN && kf == Equipment.SlotKind.BAG) {
+                // T3 #29: a quest hat over a normal hat - the worn one goes to a free slot of ITS tab instead of the refusal
+                int bag = bagFor(b.item);
+                for (int sl = bag; sl < bag + bagSize(bag) && own == null; sl++) {
+                    if (!slots.containsKey(sl)) {
+                        own = sl;
+                    }
+                }
+                if (own != null) {
+                    why = null;
+                }
+            }
         }
         if (why != null) {
             return refuse(why);
@@ -451,6 +480,12 @@ public final class Inventory {
         }
         long ia = a.item;
         long ib = b != null ? b.item : 0;
+        if (own != null) {
+            slots.put(to, a);
+            slots.remove(from);
+            slots.put(own, b);
+            return new MoveResult(InventoryEntry.move(from, to, -1, ia, ib), ia, ib, null, InventoryEntry.move(from, own, -1, ib, 0));
+        }
         if (full) {
             if (b != null) {
                 slots.put(from, b);

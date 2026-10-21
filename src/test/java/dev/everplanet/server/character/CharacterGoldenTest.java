@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
@@ -161,6 +162,25 @@ class CharacterGoldenTest {
             assertEquals(cls >= 8 ? CharacterFactory.HERO_START_MAP : CharacterFactory.START_MAP, s.map, "start map of class " + cls);
             assertEquals(cls >= 8 ? 30 : 1, s.level, "start level of class " + cls);
         }
+    }
+
+    /** T3 #29: a quest hat (bag 800) over a worn normal hat (bag 200) - the normal hat goes to its own tab. */
+    @Test
+    void equipSwapAcrossTabs() {
+        ItemData items = data48.items();
+        Inventory inv = new Inventory(items, 48);
+        int capSlot = Equipment.equipSlots(items, 231027000L).get(0);
+        long cap = java.util.stream.LongStream.range(201040001L, 201049999L)
+                .filter(i -> items.known(i) && Equipment.equipSlots(items, i).equals(List.of(capSlot)) && items.equipInfo(i).minLevel() <= 1)
+                .findFirst().orElseThrow();
+        inv.put(capSlot, cap, 1, null);
+        inv.put(800, 231027000L, 1, null);
+        Inventory.MoveResult r = inv.move(capSlot, 800, -1, 50);
+        assertNull(r.refusal(), r.refusal());
+        assertEquals(231027000L, inv.itemAt(capSlot));
+        assertEquals(cap, inv.itemAt(200), "the normal hat in the first free slot of the equipment tab");
+        assertNull(inv.itemAt(800));
+        assertNotNull(r.extra());
     }
 
     @Test

@@ -351,7 +351,7 @@ public final class ItemHandlers {
                 }
             }
         }
-        s.send("PrInvenMove", GameMessages.invenMove(List.of(mr.entry())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
+        s.send("PrInvenMove", GameMessages.invenMove(mr.extra() == null ? List.of(mr.entry()) : List.of(mr.entry(), mr.extra())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
                 mr.itemTo() != 0 ? " (swap with " + mr.itemTo() + ")" : "", n));
         s.mark("INVEN_MOVE");
     }
