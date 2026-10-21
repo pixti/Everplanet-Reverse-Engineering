@@ -63,6 +63,8 @@ class CraftHandlersTest {
         assertEquals("818407510100df00000000000000000000000000000004000000030000000172850563021a07df00" + IDENTIFIED,
                 hex(CraftHandlers.identifyAnswer(223,
                         List.of(InventoryEntry.money(-4275), InventoryEntry.remove(611, 26), InventoryEntry.update(223, h(IDENTIFIED))))));
+        // refused: both bytes 0 (K 0x8fbf20 shows ItemIdentify.error and ends the waiting state), the slot, an empty archive
+        assertEquals("81840751" + "0000" + "df000000" + "00".repeat(16), hex(CraftHandlers.identifyRefused(223)));
         assertEquals("926466480000000000000000000000000000000004000000020000000565020107df00" + GEM,
                 hex(CraftHandlers.gemAnswer("PrGemAttach", 0, List.of(InventoryEntry.remove(613, 1), InventoryEntry.update(223, h(GEM))))));
         assertEquals("40f711100000000000000000000000000000000004000000030000000563020f07c90005631b000c5c001d0000028100036502016f88480c",

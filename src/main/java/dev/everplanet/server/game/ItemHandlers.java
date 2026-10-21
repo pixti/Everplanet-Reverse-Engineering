@@ -452,14 +452,18 @@ public final class ItemHandlers {
         Long skill = body.length >= 8 ? new PacketReader(body, 4).u32() : null;
         Progression.SkillRule rule = skill == null ? null : s.data().progression().skillRule(skill);
         if (rule == null) {
-            s.log("PqSchoolSkillLearn " + skill + ": not in SkillTable - not answered");
+            // K 0x7ab390 applies nothing when the code is not 0 (no message, no waiting state): a plain refusal
+            s.send("PrSchoolSkillLearn", PacketWriter.message("PrSchoolSkillLearn").u32(1).zeros(16).toBytes(),
+                    "gen(skill " + skill + " learn refused: not in SkillTable)");
             return;
         }
         PlayerCharacter pc = pc(s);
         int cur = pc.skillLevel(skill);
         int next = cur + 1;
         if (next > rule.maxLevel()) {
-            s.log("PqSchoolSkillLearn " + skill + " already at max level " + rule.maxLevel() + " - not answered");
+            // K 0x7ab390 applies nothing when the code is not 0 (no message, no waiting state): a plain refusal
+            s.send("PrSchoolSkillLearn", PacketWriter.message("PrSchoolSkillLearn").u32(1).zeros(16).toBytes(),
+                    "gen(skill " + skill + " learn refused: already at max level " + rule.maxLevel() + ")");
             return;
         }
         Integer req = next - 1 < rule.requiredLevels().size() ? rule.requiredLevels().get(next - 1) : null;

@@ -56,6 +56,15 @@ public final class CraftHandlers {
         return StatArchive.inventoryBlock(PacketWriter.message("PrItemIdentify").u8(1).u8(0).u32(slot), entries, null).toBytes();
     }
 
+    /**
+     * identify refused: [u8 0][u8 0][slot] + an empty archive. K handler 0x7b5250 passes the two bytes to the identify
+     * window 0x8fbf20, which clears its waiting flag (+0x58) and shows 'ItemIdentify.error' (UI 13) when both are 0
+     * (CONFIRMED static); without an answer the window stays waiting.
+     */
+    static byte[] identifyRefused(int slot) {
+        return PacketWriter.message("PrItemIdentify").u8(0).u8(0).u32(slot).zeros(16).toBytes();
+    }
+
     static byte[] gemAnswer(String cls, int code, List<byte[]> entries) {
         PacketWriter w = PacketWriter.message(cls).u32(code);
         return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
@@ -175,15 +184,16 @@ public final class CraftHandlers {
         int slot = (int) new PacketReader(body, 4).u32();
         Equip e = equip(s, slot, "PqItemIdentify");
         if (e == null) {
+            s.send("PrItemIdentify", identifyRefused(slot), "gen(identify slot " + slot + " refused: no equipment)");
             return;
         }
         if (ItemRecord.sockets(e.record()) != null) {
-            s.log("PqItemIdentify slot " + slot + ": already identified - not answered (client: gemSocket_AlreadyIdentified)");
+            s.send("PrItemIdentify", identifyRefused(slot), "gen(identify slot " + slot + " refused: already identified)");
             return;
         }
         long[] cost = identifyCost(s.data().repairCost().itemValue(e.item()).value(), e.grade());
         if (e.inv().money() < cost[0] || e.inv().countOf(CraftData.STAR_DUST) < cost[1]) {
-            s.log("PqItemIdentify slot " + slot + ": cost " + cost[0] + " / dust " + cost[1] + " not payable - not answered");
+            s.send("PrItemIdentify", identifyRefused(slot), "gen(identify slot " + slot + " refused: cost " + cost[0] + " / dust " + cost[1] + " not payable)");
             return;
         }
         ItemData.EquipInfo info = s.data().items().equipInfo(e.item());
