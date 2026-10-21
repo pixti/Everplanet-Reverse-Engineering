@@ -977,10 +977,38 @@ public final class Reactors {
             s.log("reactor warp " + n + " " + dest + " " + dummy + ": no target / not enterable - not done");
             return;
         }
+        Integer minLevel = ms == null || ms.key() == null ? null : eieldMinLevel(ms.key());
+        if (minLevel != null && s.player().level() < minLevel) {
+            // event fields eN (EieldDataTable minLevel 10, e16 1 - T3 data audit M3): the message of LeieldEnterNotAllowedLevel (348)
+            String t = s.data().stringBag().text("eieldEnterNotAllowedLevel");
+            s.send("PdUiMessage", GameMessages.uiMessage(10, t != null ? t : "현재 레벨로는 입장할 수 없습니다.", ""),
+                    "gen(event field " + ms.key() + " refused: level " + s.player().level() + " < " + minLevel + ")");
+            return;
+        }
         var mv = s.services().navigation().buildMoveZone(dest, null, false, pos, s.playerId(), 0);
         if (mv.moveZone() != null) {
             s.sendMoveZone(mv.moveZone(), true, "gen(reactor warp -> map " + dest + " " + dummy + ")");
         }
+    }
+
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, Integer> EIELD_LEVELS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** EieldDataTable minLevel of an event field map key 'eN:..', or null. */
+    private Integer eieldMinLevel(String key) {
+        if (!key.startsWith("e")) {
+            return null;
+        }
+        int c = key.indexOf(':');
+        String num = key.substring(1, c > 0 ? c : key.length());
+        if (num.isEmpty() || !num.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        if (EIELD_LEVELS.isEmpty() && s.data().root().exists(dev.everplanet.server.data.DataRoot.GAMEDB_K + "EieldDataTable.bml.xml")) {
+            for (org.w3c.dom.Element e : s.data().root().kGameDb("EieldDataTable").all("EieldData")) {
+                EIELD_LEVELS.put(Integer.parseInt(e.getAttribute("id")), Integer.parseInt(e.getAttribute("minLevel")));
+            }
+        }
+        return EIELD_LEVELS.get(Integer.parseInt(num));
     }
 
     // ---- breakables -----------------------------------------------------------------------------------------------------
