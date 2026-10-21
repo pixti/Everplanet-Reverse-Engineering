@@ -344,7 +344,13 @@ final class MonsterBrains {
             if (ctx(a.arg(1)) != null && a.arg(3).isstring()) {
                 String key = a.arg(3).tojstring();
                 String t = s.data().stringBag().text(key);
-                s.monsterScripts().notice(t != null ? t : key, "AI " + a.arg(2).tojstring() + " " + key);
+                int type = GameMessages.uiMessageType(a.arg(2).tojstring());
+                if (type < 0) {
+                    s.monsterScripts().notice(t != null ? t : key, "AI " + a.arg(2).tojstring() + " " + key);
+                } else {
+                    String text = s.data().stringBag().resolve(t != null ? t : key);
+                    s.send("PdUiMessage", GameMessages.uiMessage(type, text, ""), "gen(AI " + a.arg(2).tojstring() + " (" + type + ") '" + text + "')");
+                }
             }
             return LuaValue.NONE;
         });

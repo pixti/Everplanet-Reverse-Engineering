@@ -259,6 +259,19 @@ public final class GameMessages {
     }
 
     /**
+     * the K names of the types (table 0xe62804, value = index + 5 - the PiNotice texts fit: 10 '경기장 밖으로 이동할 수 없습니다'
+     * error, 12 the gift box notices, 13 '첫 번째 촛불이 켜졌습니다' uiAlert, 17 smallNotice).
+     */
+    public static final List<String> UI_MESSAGE_TYPES = List.of("worldChat", "messengerChat", "game", "system", "systemUndertone", "error",
+            "errorNoUiSound", "notice", "uiAlert", "uiAlertUpper", "megaphoneWorld", "megaphoneStar", "smallNotice");
+
+    /** the type value of a K name ('uiAlert' -> 13), or -1. */
+    public static int uiMessageType(String name) {
+        int i = UI_MESSAGE_TYPES.indexOf(name);
+        return i < 0 ? -1 : i + 5;
+    }
+
+    /**
      * PdUiMessage [u32 type][wstr text][wstr extra] (T3 3/3: types 11 / 12): the K handler 0x79f0d0 shows the text with the
      * style of entry {@code type} of its UI style table (the same call shows result codes with type 10, 13). The PiNotice
      * data carry the type (10 / 12 / 13 / 17).
