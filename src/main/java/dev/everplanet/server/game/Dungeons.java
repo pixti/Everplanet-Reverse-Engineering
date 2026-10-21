@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.data.Json;
 import dev.everplanet.server.dungeon.DungeonData;
 import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.item.ItemExpiry;
+import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
@@ -12,6 +14,7 @@ import dev.everplanet.server.world.MapState;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.Spawns;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -461,12 +464,13 @@ public final class Dungeons {
             ents.add(inv.moneyDelta(money));
             got.add("money " + money);
         }
-        for (double[] it : t.items()) {
-            if (s.rng().nextDouble() < it[0]) {
-                Inventory.AddResult r = inv.add((long) it[1], 1);
+        for (DungeonData.RewardItem it : t.items()) {
+            if (s.rng().nextDouble() < it.pb()) {
+                Integer exp = ItemExpiry.packed(it.expire(), LocalDateTime.now());
+                Inventory.AddResult r = inv.add(it.item(), 1, exp);
                 if (r.added() > 0) {
                     ents.addAll(r.entries());
-                    got.add("item " + (long) it[1]);
+                    got.add("item " + it.item() + (exp == null ? "" : " until " + ItemRecord.unpackDate(exp)));
                 }
                 break;                                          // one equipment item at most (T1 1/1)
             }

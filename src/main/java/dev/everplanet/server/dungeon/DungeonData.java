@@ -29,8 +29,12 @@ public final class DungeonData {
     public record Mission(String type, long target, int goal, String desc) {
     }
 
+    /** one DungeonRewardItem: chance, the ItemDelta item and its expireDateDelta (ItemExpiry, may be empty). */
+    public record RewardItem(double pb, long item, String expire) {
+    }
+
     /** reward table of one difficulty: money range, items with probability, star seed item. */
-    public record Reward(long moneyMin, long moneyMax, List<double[]> items, Long seed, List<WorldDrop> worldDrops) {
+    public record Reward(long moneyMin, long moneyMax, List<RewardItem> items, Long seed, List<WorldDrop> worldDrops) {
     }
 
     /** DungeonWorldDrop [level][pb][type]: a world drop roll of that table type (treasureHighClass ..) at that level. */
@@ -91,11 +95,11 @@ public final class DungeonData {
     }
 
     private static Reward reward(Element rw) {
-        List<double[]> items = new ArrayList<>();
+        List<RewardItem> items = new ArrayList<>();
         for (Element it : XmlFile.all(rw, "DungeonRewardItem")) {
             Element delta = XmlFile.first(it, "ItemDelta");
             if (delta != null && it.hasAttribute("pb")) {
-                items.add(new double[] {XmlFile.number(it.getAttribute("pb")), Double.parseDouble(delta.getAttribute("itemId"))});
+                items.add(new RewardItem(XmlFile.number(it.getAttribute("pb")), Long.parseLong(delta.getAttribute("itemId")), delta.getAttribute("expireDateDelta")));
             }
         }
         String seed = rw.getAttribute("starSeedItemId");

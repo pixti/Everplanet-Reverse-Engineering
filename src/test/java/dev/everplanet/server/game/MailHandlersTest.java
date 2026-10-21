@@ -36,11 +36,11 @@ class MailHandlersTest {
 
     @Test
     void wireTimeMatchesTheT3Dates() {
-        // T3 post 1 of the 2026-10-08 session: sent 0x52a5b4dd, expires 0x52a5b4fb (+30 days)
-        assertEquals(0x52a5b4ddL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 8, 11, 45, 14)));
-        assertEquals(0x52a5b4fbL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 8, 11, 45, 14).plusDays(Mailbox.EXPIRE_DAYS)));
-        // T3 unread list of the 2026-10-05 session: 0x43c0b4da
-        assertEquals(0x43c0b4daL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 5, 9, 38, 8)));
+        // T3 post 1 of the 2026-10-08 23:28 session: sent 0x52a5b4dd = 23:30:28, expires 0x52a5b4fb (+30 days)
+        assertEquals(0x52a5b4ddL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 8, 23, 30, 28)));
+        assertEquals(0x52a5b4fbL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 8, 23, 30, 28).plusDays(Mailbox.EXPIRE_DAYS)));
+        // T3 unread list of the 2026-10-05 19:09 session: 0x43c0b4da = 19:16:16
+        assertEquals(0x43c0b4daL, Mailbox.wireTime(LocalDateTime.of(2026, 10, 5, 19, 16, 16)));
     }
 
     /** PrPostSend of the T3 2nd capture: money split into 2,000,000 entries, then the sent slots. */
@@ -60,18 +60,18 @@ class MailHandlersTest {
 
     @Test
     void answersMatchT3() {
-        Mailbox.Post p1 = new Mailbox.Post(1, SENDER, TITLE, BODY, 0x52a5b4ddL, 0x52a5b4fbL, false, 203069296L, 1);
+        Mailbox.Post p1 = new Mailbox.Post(1, SENDER, TITLE, BODY, 0x52a5b4ddL, 0x52a5b4fbL, false, 203069296L, 1, null);
         assertEquals("ce7c09160000000001000000"
                         + "010600000074c7a4bcb8d2b4c601c690c7000000000600000074c7a4bcb8d22000f4bcc1c0ddb4a552fbb4a55200000000000100000070971a0c000000000001000000",
                 hex(MailHandlers.postBox(List.of(p1))));
-        Mailbox.Post p4 = new Mailbox.Post(4, SENDER, TITLE, BODY, 0x0224b4deL, 0x0224b4fcL, true, 203069296L, 1);
+        Mailbox.Post p4 = new Mailbox.Post(4, SENDER, TITLE, BODY, 0x0224b4deL, 0x0224b4fcL, true, 203069296L, 1, null);
         String head4 = "0406000000" + "74c7a4bcb8d2b4c601c690c7" + "00000000" + "06000000" + "74c7a4bcb8d22000f4bcc1c0" + "deb42402fcb42402" + "01"
                 + "11000000ecb231c15cd52000" + "74c7a4bcb8d22000f4bcc1c044c720001bbc3cc738c194c62e00";
         assertEquals("d8140f1501" + head4 + "00000000" + "00" + "01000000" + "00" + "0170971a0c", hex(MailHandlers.readAnswer(p4)));
-        Mailbox.Post taken = new Mailbox.Post(4, SENDER, TITLE, BODY, 0x0224b4deL, 0x0224b4fcL, true, 0, 0);
+        Mailbox.Post taken = new Mailbox.Post(4, SENDER, TITLE, BODY, 0x0224b4deL, 0x0224b4fcL, true, 0, 0, null);
         assertEquals("f2b4a26a0000000001" + head4 + "000000000000000000" + "000000000000000000000000040000" + "00" + "01000000" + "039d010170971a0c",
                 hex(MailHandlers.changedAnswer(taken, List.of(InventoryEntry.set(413, 203069296L, 1)))));
-        Mailbox.Post unread = new Mailbox.Post(1, SENDER, TITLE, BODY, 0x43c0b4daL, 0, false, 0, 0);
+        Mailbox.Post unread = new Mailbox.Post(1, SENDER, TITLE, BODY, 0x43c0b4daL, 0, false, 0, 0, null);
         assertEquals("61f915500100000001060000007" + "4c7a4bcb8d2b4c601c690c7060000007" + "4c7a4bcb8d22000f4bcc1c0dab4c043",
                 hex(MailHandlers.unreadList(List.of(unread))));
     }
@@ -101,8 +101,8 @@ class MailHandlersTest {
     void attendanceCalendar() {
         ReferenceData.require("extracted/official/GameDb/@kr/AttendanceCalendarTable.bml.xml");
         AttendanceData d = new AttendanceData(new DataRoot(ReferenceData.root()));
-        assertEquals(new AttendanceData.Reward(203069296L, 1), d.daily(10));
-        assertEquals(List.of(new AttendanceData.Reward(203031003L, 10)), d.accumulated(1, 11));
+        assertEquals(new AttendanceData.Reward(203069296L, 1, ""), d.daily(10));
+        assertEquals(List.of(new AttendanceData.Reward(203031003L, 10, "")), d.accumulated(1, 11));
         assertEquals(List.of(), d.accumulated(1, 3));
     }
 

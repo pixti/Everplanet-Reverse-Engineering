@@ -64,6 +64,10 @@ public final class ItemHandlers {
                     }
                 })
                 .register("PqSchoolSkillLearn", (c, b) -> learn(c.game(), b))
+                .register("PuTryExpireItem", (c, b) -> expireItems(c.game(), "PuTryExpireItem"))
+                .register("PuTryUnlockItem", (c, b) -> c.game().log("PuTryUnlockItem: item locks are not kept - nothing to unlock"))
+                .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
+                .register("PuTryExpireVehicle", (c, b) -> c.game().log("PuTryExpireVehicle: vehicles carry no expiry here - nothing expired"))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
                 .register("PuCharActivity_InteractWithReactor", (c, b) -> c.game().log(String.format("InteractWithReactor 0x%08X - cast, answered at PqReactorTrigger",
                         b.length >= 8 ? new PacketReader(b, 4).u32() : 0)))
@@ -76,6 +80,27 @@ public final class ItemHandlers {
 
     private PlayerCharacter pc(GameSession s) {
         return s.player();
+    }
+
+    /**
+     * PuTryExpireItem (empty body: the client saw an item date pass, K message 0x1de77508) and each zone ack (why null,
+     * logged only when something went): every stack
+     * whose expiry date (record flag 0x10) is due leaves the bags in one PdStatArchive inventory block (answer form
+     * LIKELY: the original reply is not captured).
+     */
+    static void expireItems(GameSession s, String why) {
+        List<byte[]> ents = new ArrayList<>();
+        List<long[]> gone = s.player().inventory().removeExpired(java.time.LocalDateTime.now(), ents);
+        if (gone.isEmpty()) {
+            if (why != null) {
+                s.log(why + ": no item past its expiry date");
+            }
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        gone.forEach(g -> sb.append(' ').append(g[1]).append(" x").append(g[2]).append(" @").append(g[0]));
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(" + (why == null ? "zone ack" : why) + ": expired" + sb + ")");
+        s.save("items expired");
     }
 
     /** item script actions handed to the reactor engine (Reactors.action). */

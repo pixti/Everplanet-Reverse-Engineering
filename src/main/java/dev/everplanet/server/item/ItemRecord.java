@@ -3,6 +3,9 @@ package dev.everplanet.server.item;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -230,6 +233,76 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
             w.u8(i).u32(s.gems().get(i));
         }
         return splice(rec, at[6], at[7], w.toBytes(), sub(rec, at) | 0x40, at[0]);
+    }
+
+    // ---- expiry date (record flag 0x10) ---------------------------------------------------------------------------------
+
+    /**
+     * the client's date type (K 0xae83d0 builds it, 0xae8140 reads the year back, CONFIRMED static): [u16 days since
+     * 1900-01-01][u16 second of the day / 4]; 'none' = (0xffff, 0) (global 0xe7f07c). Packed here as days | quarter << 16.
+     * The item reader (T1 0xa24f30) stores flag 0x10 [u16][u16] at item +0x10 / +0x12 - the T3 rental weapons (의적 임대
+     * 단검 / 보조단검) carried 2026-10-15 21:22:32 there (LIKELY: the expiry).
+     */
+    public static final LocalDate DATE_BASE = LocalDate.of(1900, 1, 1);
+
+    public static int packDate(LocalDateTime t) {
+        long days = ChronoUnit.DAYS.between(DATE_BASE, t.toLocalDate());
+        return (int) days | (t.toLocalTime().toSecondOfDay() / 4) << 16;
+    }
+
+    public static LocalDateTime unpackDate(int packed) {
+        return DATE_BASE.plusDays(packed & 0xffff).atStartOfDay().plusSeconds((long) (packed >>> 16) * 4);
+    }
+
+    /** byte offset where the 0x10 field is (or would be inserted): after the equipment object and the serial; -1 = unknown. */
+    private static int expiryOffset(byte[] rec) {
+        PacketReader r = new PacketReader(rec);
+        int flags = r.u8();
+        if ((flags & 1) != 0) {
+            r.u32();
+        }
+        if ((flags & 2) != 0) {
+            r.vint();
+        }
+        int p = r.position();
+        if ((flags & 4) != 0) {
+            int[] at = layout(rec);
+            if (at == null) {
+                return -1;
+            }
+            int sub = sub(rec, at);
+            if ((sub & 0x700) != 0) {
+                return -1;
+            }
+            p = at[7] + ((sub & 0x80) != 0 ? 4 : 0);
+        }
+        return p + ((flags & 8) != 0 ? 8 : 0);
+    }
+
+    /** the packed expiry date of a record, or null without one (or with an unknown layout). */
+    public static Integer expiry(byte[] rec) {
+        if (rec.length == 0 || (rec[0] & 0x10) == 0) {
+            return null;
+        }
+        int p = expiryOffset(rec);
+        return p < 0 ? null : (int) new PacketReader(rec, p).u32();
+    }
+
+    /** a copy with this packed expiry date (flag 0x10 set, the field added or replaced); null = removed. */
+    public static byte[] withExpiry(byte[] rec, Integer packed) {
+        int p = expiryOffset(rec);
+        if (p < 0) {
+            throw new IllegalArgumentException("record layout unknown");
+        }
+        boolean has = (rec[0] & 0x10) != 0;
+        byte[] field = packed == null ? new byte[0] : new PacketWriter(4).u32(packed & 0xffffffffL).toBytes();
+        byte[] out = new byte[rec.length - (has ? 4 : 0) + field.length];
+        System.arraycopy(rec, 0, out, 0, p);
+        System.arraycopy(field, 0, out, p, field.length);
+        int rest = p + (has ? 4 : 0);
+        System.arraycopy(rec, rest, out, p + field.length, rec.length - rest);
+        out[0] = (byte) (packed == null ? rec[0] & ~0x10 : rec[0] | 0x10);
+        return out;
     }
 
     /** a copy of {@code rec} with a new durability. */

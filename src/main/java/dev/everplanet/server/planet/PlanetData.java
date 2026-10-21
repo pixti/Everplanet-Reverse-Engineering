@@ -53,7 +53,7 @@ public final class PlanetData {
     public static final long DAILY_REFUSED = 437;
     public static final long ENTRY_BUFF_SERIAL = 0x0D1F2A;
 
-    private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs, Map<Integer, Level> levels,
+    private record Db(List<long[]> wells, List<double[]> extra, List<String> extraExpire, int initialLevel, Map<Integer, Long> buffs, Map<Integer, Level> levels,
                       int maxLevel, Map<Integer, List<int[]>> acquire, List<Grade> grades, int maxGrade) {
     }
 
@@ -80,6 +80,7 @@ public final class PlanetData {
     private static Db load(DataRoot root) {
         List<long[]> wells = new ArrayList<>();
         List<double[]> extra = new ArrayList<>();
+        List<String> extraExpire = new ArrayList<>();
         Map<Integer, Long> buffs = new HashMap<>();
         Map<Integer, Level> levels = new HashMap<>();
         Map<Integer, List<int[]>> acquire = new HashMap<>();
@@ -97,6 +98,7 @@ public final class PlanetData {
             for (Element e : x.all("WellItem")) {
                 extra.add(new double[] {XmlFile.number(e.hasAttribute("pb") ? e.getAttribute("pb") : "F1"), Double.parseDouble(e.getAttribute("itemId")),
                         e.hasAttribute("count") ? Double.parseDouble(e.getAttribute("count")) : 1});
+                extraExpire.add(e.getAttribute("expireDateDelta"));
             }
             Element lv = x.first("PlanetLevel");
             if (lv != null && lv.hasAttribute("initialLevel")) {
@@ -137,7 +139,7 @@ public final class PlanetData {
                         g.hasAttribute("gradeUpSeedItemId") ? Long.parseLong(g.getAttribute("gradeUpSeedItemId")) : 0, bonus));
             }
         }
-        return new Db(wells, extra, initial, buffs, levels, max, acquire, grades, maxGrade);
+        return new Db(wells, extra, extraExpire, initial, buffs, levels, max, acquire, grades, maxGrade);
     }
 
     private static int indexOf(byte[] data, byte[] pat) {
@@ -368,6 +370,12 @@ public final class PlanetData {
             }
         }
         return it;
+    }
+
+    /** the WellItem expireDateDelta of a PiPlanetDailyGift index (d+5T00:00:00 for 별빛 담은 이슬), or "" (ItemExpiry). */
+    public String dailyGiftExpire(int idx) {
+        List<String> ex = db.get().extraExpire();
+        return idx >= 0 && idx < ex.size() ? ex.get(idx) : "";
     }
 
     /** {item, count} of one PiPlanetDailyGift index, or null. */

@@ -159,6 +159,9 @@ public class CharacterSave {
         public boolean read;
         public long item;
         public int count;
+        /** packed expiry date of the attachment (ItemRecord.packDate), left out when none. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public Integer itemExpire;
     }
 
     public static class SavedBuff {

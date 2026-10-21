@@ -17,7 +17,7 @@ import java.util.Map;
 public final class AttendanceData {
 
     /** one reward item. */
-    public record Reward(long item, int count) {
+    public record Reward(long item, int count, String expire) {
     }
 
     private record Calendar(Reward daily, Map<Integer, List<Reward>> byAccum) {
@@ -33,13 +33,13 @@ public final class AttendanceData {
         Map<Integer, Calendar> out = new HashMap<>();
         for (Element c : x.all("AttendanceCalendar")) {
             Element d = XmlFile.first(c, "DefaultReward");
-            Reward daily = d == null ? null : new Reward(Long.parseLong(d.getAttribute("itemId")), 1);
+            Reward daily = d == null ? null : new Reward(Long.parseLong(d.getAttribute("itemId")), 1, d.getAttribute("expireDateDelta"));
             Map<Integer, List<Reward>> acc = new HashMap<>();
             for (Element r : XmlFile.all(c, "AttendanceReward")) {
                 List<Reward> items = new ArrayList<>();
                 for (Element i : XmlFile.all(r, "ItemDelta")) {
                     String n = i.getAttribute("count");
-                    items.add(new Reward(Long.parseLong(i.getAttribute("itemId")), n.isEmpty() ? 1 : Integer.parseInt(n)));
+                    items.add(new Reward(Long.parseLong(i.getAttribute("itemId")), n.isEmpty() ? 1 : Integer.parseInt(n), i.getAttribute("expireDateDelta")));
                 }
                 acc.put(Integer.parseInt(r.getAttribute("accum")), List.copyOf(items));
             }

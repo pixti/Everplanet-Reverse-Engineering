@@ -4,6 +4,7 @@ import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.Mailbox;
 import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.item.InventoryEntry;
+import dev.everplanet.server.item.ItemExpiry;
 import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.network.MessageDispatcher;
@@ -134,10 +135,10 @@ public final class MailHandlers {
         int days = box.attendedInMonth(now.toLocalDate());
         List<AttendanceData.Reward> bonus = data.accumulated(month, days);
         for (AttendanceData.Reward r : rewards) {
-            box.add(ATTENDANCE_SENDER, ATTENDANCE_TITLE, ATTENDANCE_BODY, r.item(), r.count(), now);
+            box.add(ATTENDANCE_SENDER, ATTENDANCE_TITLE, ATTENDANCE_BODY, r.item(), r.count(), ItemExpiry.packed(r.expire(), now), now);
         }
         for (AttendanceData.Reward r : bonus) {
-            box.add(ATTENDANCE_SENDER, BONUS_TITLE, days + "일 출석 보상입니다.", r.item(), r.count(), now);
+            box.add(ATTENDANCE_SENDER, BONUS_TITLE, days + "일 출석 보상입니다.", r.item(), r.count(), ItemExpiry.packed(r.expire(), now), now);
         }
         s.save("attendance");
         // K 0x7b2190 fills the 'postBox' window without a null check: a list of 1+ posts before the window exists crashes
@@ -176,7 +177,7 @@ public final class MailHandlers {
             s.log("post attachment request " + id + ": no attachment - not answered");
             return;
         }
-        var added = pc.inventory().add(p.item(), p.count());
+        var added = pc.inventory().add(p.item(), p.count(), p.itemExpire());
         if (added.added() == 0) {
             s.log("post attachment request " + id + ": bags full - not answered");
             return;

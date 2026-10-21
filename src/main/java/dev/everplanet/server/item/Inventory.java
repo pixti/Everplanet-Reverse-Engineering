@@ -1,5 +1,6 @@
 package dev.everplanet.server.item;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -7,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 
 /**
@@ -26,11 +28,19 @@ public final class Inventory {
         long item;
         int count;
         byte[] record;
+        /** packed expiry date (ItemRecord.packDate, record flag 0x10), kept when the record is regenerated; null = none. */
+        Integer expire;
 
         Stack(long item, int count, byte[] record) {
             this.item = item;
             this.count = count;
             this.record = record;
+            this.expire = record == null ? null : ItemRecord.expiry(record);
+        }
+
+        Stack(long item, int count, byte[] record, Integer expire) {
+            this(item, count, record);
+            this.expire = expire;
         }
     }
 
@@ -104,7 +114,7 @@ public final class Inventory {
             byte[] rec = st.record;
             if (rec == null) {
                 int max = data.maxDurability(st.item);
-                rec = ItemRecord.create(st.item, st.count, max);
+                rec = st.expire != null ? recordOf(st) : ItemRecord.create(st.item, st.count, max);
                 if (max > 0) {
                     st.record = rec;
                 }
@@ -214,18 +224,26 @@ public final class Inventory {
 
     /** puts count x item into its bag: stack first, then free slots. Equipment gets a full record (kind 3 + record). */
     public synchronized AddResult add(long item, int count) {
+        return add(item, count, null);
+    }
+
+    /**
+     * the same with an expiry date (packed, null = none): it stacks only onto stacks with the same date, and its entries
+     * carry the full record with the date (a short [03][item][n] record would drop it on the client).
+     */
+    public synchronized AddResult add(long item, int count, Integer expire) {
         List<byte[]> out = new ArrayList<>();
         int left = count;
         int cap = data.maxStack(item);
         int bag = bagFor(item);
         for (int s = bag; s < bag + bagSize(bag); s++) {
             Stack e = slots.get(s);
-            if (left > 0 && e != null && e.item == item && e.count < cap) {
+            if (left > 0 && e != null && e.item == item && e.count < cap && Objects.equals(e.expire, expire)) {
                 int n = Math.min(cap - e.count, left);
                 e.count += n;
                 left -= n;
                 e.record = null;
-                out.add(InventoryEntry.set(s, item, e.count));
+                out.add(expire == null ? InventoryEntry.set(s, item, e.count) : InventoryEntry.setRecord(s, recordOf(e)));
             }
         }
         for (int s = bag; s < bag + bagSize(bag) && left > 0; s++) {
@@ -239,8 +257,15 @@ public final class Inventory {
                 // equipment: the kind 3 entry carries the full record (equipment object) - without it the client tooltip
                 // shows the name only (K report 2026-10-06)
                 byte[] rec = ItemRecord.create(item, n, max);
-                slots.put(s, new Stack(item, n, rec));
+                if (expire != null) {
+                    rec = ItemRecord.withExpiry(rec, expire);
+                }
+                slots.put(s, new Stack(item, n, rec, expire));
                 out.add(InventoryEntry.setRecord(s, rec));
+            } else if (expire != null) {
+                Stack st = new Stack(item, n, null, expire);
+                slots.put(s, st);
+                out.add(InventoryEntry.setRecord(s, recordOf(st)));
             } else {
                 slots.put(s, new Stack(item, n, null));
                 out.add(InventoryEntry.set(s, item, n));
@@ -363,10 +388,10 @@ public final class Inventory {
      * Entries: every old slot removed, then every new slot set. Localhost rule (T1 answered sorts with nothing moved).
      */
     public synchronized List<byte[]> sortBag(int bag) {
-        record Old(int slot, long item, int count, byte[] record) {
+        record Old(int slot, long item, int count, byte[] record, Integer expire) {
         }
         List<Old> old = new ArrayList<>();
-        slots.subMap(bag, bag + bagSize(bag)).forEach((s, e) -> old.add(new Old(s, e.item, e.count, e.record)));
+        slots.subMap(bag, bag + bagSize(bag)).forEach((s, e) -> old.add(new Old(s, e.item, e.count, e.record, e.expire)));
         if (old.isEmpty()) {
             return List.of();
         }
@@ -376,7 +401,7 @@ public final class Inventory {
             int cap = data.maxStack(o.item);
             if (o.record == null && cap > 1) {
                 for (Stack m : merged) {
-                    if (m.item == o.item && m.record == null && m.count < cap) {
+                    if (m.item == o.item && m.record == null && m.count < cap && Objects.equals(m.expire, o.expire)) {
                         int n = Math.min(cap - m.count, cnt);
                         m.count += n;
                         cnt -= n;
@@ -389,7 +414,7 @@ public final class Inventory {
                     continue;
                 }
             }
-            merged.add(new Stack(o.item, cnt, o.record));
+            merged.add(new Stack(o.item, cnt, o.record, o.expire));
         }
         merged.sort(Comparator.comparingInt((Stack m) -> {
             Integer c = data.itemClass(m.item);
@@ -404,7 +429,8 @@ public final class Inventory {
             Stack m = merged.get(k);
             int s = bag + k;
             slots.put(s, m);
-            ents.add(m.record != null ? InventoryEntry.setRecord(s, m.record) : InventoryEntry.set(s, m.item, m.count));
+            byte[] rec = m.record != null ? m.record : m.expire != null ? recordOf(m) : null;
+            ents.add(rec != null ? InventoryEntry.setRecord(s, rec) : InventoryEntry.set(s, m.item, m.count));
         }
         return ents;
     }
@@ -474,6 +500,9 @@ public final class Inventory {
             if (b != null && b.item != a.item) {
                 return refuse("split onto a different item");
             }
+            if (b != null && !Objects.equals(a.expire, b.expire)) {
+                return refuse("split onto a stack with another expiry date");
+            }
             if (b != null && b.count + n > data.maxStack(b.item)) {
                 return refuse("split over the stack limit " + data.maxStack(b.item));
             }
@@ -498,7 +527,7 @@ public final class Inventory {
                 b.count += n;
                 b.record = null;
             } else {
-                slots.put(to, new Stack(a.item, n, null));
+                slots.put(to, new Stack(a.item, n, null, a.expire));
             }
             a.count -= n;
             a.record = null;
@@ -663,6 +692,35 @@ public final class Inventory {
             }
         }
         return null;
+    }
+
+    /** a generated record of a stack with its expiry date: [create(item, count)] + flag 0x10. */
+    private byte[] recordOf(Stack st) {
+        if (st.record != null) {
+            return st.record;
+        }
+        byte[] rec = ItemRecord.create(st.item, st.count, data.maxDurability(st.item));
+        return st.expire == null ? rec : ItemRecord.withExpiry(rec, st.expire);
+    }
+
+    /** the packed expiry date of a slot, or null. */
+    public synchronized Integer expireAt(int slot) {
+        Stack e = slots.get(slot);
+        return e == null ? null : e.expire;
+    }
+
+    /** removes every stack whose expiry date is at or before {@code now}: {slot, item, count} of each, entries in {@code out}. */
+    public synchronized List<long[]> removeExpired(LocalDateTime now, List<byte[]> out) {
+        List<long[]> gone = new ArrayList<>();
+        for (Integer s : new ArrayList<>(slots.keySet())) {
+            Stack e = slots.get(s);
+            if (e.expire != null && !ItemRecord.unpackDate(e.expire).isAfter(now)) {
+                slots.remove(s);
+                out.add(InventoryEntry.remove(s, e.count));
+                gone.add(new long[] {s, e.item, e.count});
+            }
+        }
+        return gone;
     }
 
     /** places a full record into a slot (character creation, captured replies). */

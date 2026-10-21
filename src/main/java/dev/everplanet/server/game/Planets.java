@@ -5,6 +5,7 @@ import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.data.Json;
 import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.item.InventoryEntry;
+import dev.everplanet.server.item.ItemExpiry;
 import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
@@ -14,6 +15,7 @@ import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.WorldMessages;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -858,7 +860,7 @@ public final class Planets {
             }
         }
         if (g != null) {
-            Inventory.AddResult ar = c.inventory().add(g[0], (int) g[1]);
+            Inventory.AddResult ar = c.inventory().add(g[0], (int) g[1], ItemExpiry.packed(data().dailyGiftExpire(idx), LocalDateTime.now()));
             if (ar.added() > 0 && r != null) {
                 r.pendingInv.addAll(ar.entries());
                 r.pendingWhy = (r.pendingWhy + " daily gift " + g[0] + " x" + ar.added()).strip();

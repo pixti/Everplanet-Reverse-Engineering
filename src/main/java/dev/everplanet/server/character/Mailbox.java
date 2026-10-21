@@ -13,24 +13,26 @@ import java.util.TreeSet;
  * Posts and the attendance record of a character (T3 2nd capture; Java-only save keys {@code posts}, {@code attendance}).
  *
  * <p>Post ids are one byte on the wire (PdOnOpenPostBox element [u8 id]), so the smallest free id 1..255 is used.
- * Times are the wire form: low 16 bits = days since 1900-01-01, high 16 bits = seconds of the day / 2 (LIKELY: the
- * T3 posts of the 2026-10-05 and 2026-10-08 sessions decode to those dates; a post expires 30 days later, T3 4/4).
+ * Times are the client date type (K 0xae83d0, ItemRecord.packDate): low 16 bits = days since 1900-01-01, high 16 bits =
+ * seconds of the day / 4 (CONFIRMED: the T3 post 0x52a5b4dd = 2026-10-08 23:30:28, two minutes into that 23:28 capture;
+ * read as / 2 before, which gave 11:45); a post expires 30 days later, T3 4/4.
  */
 public final class Mailbox {
 
     public static final int EXPIRE_DAYS = 30;
     private static final LocalDate DAY_ZERO = LocalDate.of(1900, 1, 1);
 
-    /** one post; {@code item} 0 = no attachment. */
-    public record Post(int id, String sender, String title, String body, long sent, long expire, boolean read, long item, int count) {
+    /** one post; {@code item} 0 = no attachment; {@code itemExpire} = the attachment's packed expiry date (ItemRecord), or null. */
+    public record Post(int id, String sender, String title, String body, long sent, long expire, boolean read, long item, int count,
+                       Integer itemExpire) {
 
         Post withRead() {
-            return new Post(id, sender, title, body, sent, expire, true, item, count);
+            return new Post(id, sender, title, body, sent, expire, true, item, count, itemExpire);
         }
 
         Post withTaken(int n) {
-            return n >= count ? new Post(id, sender, title, body, sent, expire, read, 0, 0)
-                    : new Post(id, sender, title, body, sent, expire, read, item, count - n);
+            return n >= count ? new Post(id, sender, title, body, sent, expire, read, 0, 0, null)
+                    : new Post(id, sender, title, body, sent, expire, read, item, count - n, itemExpire);
         }
     }
 
@@ -40,11 +42,16 @@ public final class Mailbox {
     /** the wire time of a moment. */
     public static long wireTime(LocalDateTime t) {
         long day = ChronoUnit.DAYS.between(DAY_ZERO, t.toLocalDate());
-        return (t.toLocalTime().toSecondOfDay() / 2L) << 16 | (day & 0xffff);
+        return (t.toLocalTime().toSecondOfDay() / 4L) << 16 | (day & 0xffff);
     }
 
     /** adds a post; null when all 255 ids are taken. */
     public synchronized Post add(String sender, String title, String body, long item, int count, LocalDateTime now) {
+        return add(sender, title, body, item, count, null, now);
+    }
+
+    /** the same with an attachment expiry date (packed, null = none). */
+    public synchronized Post add(String sender, String title, String body, long item, int count, Integer itemExpire, LocalDateTime now) {
         int id = 1;
         while (posts.containsKey(id)) {
             id++;
@@ -52,7 +59,7 @@ public final class Mailbox {
         if (id > 255) {
             return null;
         }
-        Post p = new Post(id, sender, title, body, wireTime(now), wireTime(now.plusDays(EXPIRE_DAYS)), false, item, count);
+        Post p = new Post(id, sender, title, body, wireTime(now), wireTime(now.plusDays(EXPIRE_DAYS)), false, item, count, itemExpire);
         posts.put(id, p);
         return p;
     }
@@ -115,7 +122,7 @@ public final class Mailbox {
         attended.clear();
         if (saved != null) {
             for (CharacterSave.SavedPost s : saved) {
-                posts.put(s.id, new Post(s.id, s.sender, s.title, s.body, s.sent, s.expire, s.read, s.item, s.count));
+                posts.put(s.id, new Post(s.id, s.sender, s.title, s.body, s.sent, s.expire, s.read, s.item, s.count, s.itemExpire));
             }
         }
         if (days != null) {
@@ -136,6 +143,7 @@ public final class Mailbox {
             s.read = p.read();
             s.item = p.item();
             s.count = p.count();
+            s.itemExpire = p.itemExpire();
             out.add(s);
         }
         return out;
