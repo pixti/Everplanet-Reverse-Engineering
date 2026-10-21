@@ -125,6 +125,22 @@ class PlanetFurnitureTest {
             List<byte[]> again = game.exchange(PacketWriter.message("PqPlanetFurniAdd").u32(slot).u32(FURNI).u32(0x50).u32(0x50).u32(0).u16(0).u16(0).toBytes());
             assertEquals(hex(PlanetData.furnitureOp(owner, 1, FURNI, 0x50, 0x50, 0)), hex(only(again, "PdPlanetOp")));
 
+            // furniture action on 1 -> state echo [0][no][0][value][time]; on a missing one -> 311
+            List<byte[]> act = game.exchange(PacketWriter.message("PuPlanetFurniAction").u16(1).u16(0).u32(2).toBytes());
+            assertEquals("0000000001000000" + "02000000", hex(only(act, "PdPlanetFurniAction")).substring(8, 32));
+            assertEquals(311, new PacketReader(only(game.exchange(PacketWriter.message("PuPlanetFurniAction").u16(7).u16(0).u32(2).toBytes()),
+                    "PdPlanetFurniAction"), 4).u32());
+
+            // guestbook: the owner's welcome (number 1) and a post (2); delete 2
+            game.exchange(PacketWriter.message("PqPlanetBoardPost").u32(owner).u32(1).wstr("안녕").u16(0).toBytes());
+            game.exchange(PacketWriter.message("PqPlanetBoardPost").u32(owner).u32(0).wstr("글").u16(0).toBytes());
+            assertEquals(hex(PacketWriter.message("PrPlanetBoardDelete").u32(0).u32(owner).u32(2).toBytes()),
+                    hex(only(game.exchange(PacketWriter.message("PqPlanetBoardDelete").u32(owner).u32(2).toBytes()), "PrPlanetBoardDelete")));
+            byte[] load = only(game.exchange(PacketWriter.message("PqPlanetBoardLoad").u32(owner).toBytes()), "PrPlanetBoardLoad");
+            assertEquals(1, new PacketReader(load, 12).u32(), "one post left");
+            assertEquals(304, new PacketReader(only(game.exchange(PacketWriter.message("PqPlanetBoardDelete").u32(owner).u32(2).toBytes()),
+                    "PrPlanetBoardDelete"), 4).u32());
+
             // grade up: planet level 5 < 40 -> PdPlanetGradeUp [290]
             List<byte[]> grade = game.exchange(PacketWriter.message("PuPlanetGradeUp").toBytes());
             assertEquals(1, grade.size());

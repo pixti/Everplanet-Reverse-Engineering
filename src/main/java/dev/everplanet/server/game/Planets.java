@@ -122,6 +122,11 @@ public final class Planets {
             s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), i + 1, num(f, "item"), (int) num(f, "x"), (int) num(f, "y"), (int) num(f, "dir")),
                     "gen(planet furniture " + num(f, "item") + " again after the entry - GUESS: the entry block form of furniture is UNKNOWN)");
         }
+        for (Map<String, Object> f : furni) {
+            if (f.get("act") instanceof Number v) {
+                s.send("PdPlanetFurniAction", furnitureAction((int) num(f, "no"), v.longValue(), 0), "gen(furniture " + num(f, "no") + " state " + v + " again)");
+            }
+        }
         s.log("planet entered: 7 NPCs + spring, buff " + buff + ", " + furni.size() + " furniture");
     }
 
@@ -751,6 +756,72 @@ public final class Planets {
             board.sort(Comparator.comparingLong(p -> ((Number) p.get("no")).longValue()));
         }
         s.send("PrPlanetBoardPost", PacketWriter.message("PrPlanetBoardPost").u32(0).u32(owner).u32(no).toBytes(), "gen(board post " + no + " kind " + kind + ")");
+    }
+
+    /**
+     * PqPlanetBoardDelete [u32 board owner][u32 post key] (K 0x98dd80: window +0x44, the list row's 'key' = the post number
+     * of PrPlanetBoardLoad) -> the post goes, PrPlanetBoardDelete [u32 0][u32 owner][u32 key] (b12, the PrPlanetBoardPost
+     * form - LIKELY). Not the own board / no such post: [u32 304].
+     */
+    public void boardDelete(byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long owner = r.u32();
+        long key = r.u32();
+        boolean own = owner == s.playerId() || owner == pc().charId();
+        boolean gone;
+        synchronized (pc()) {
+            gone = own && pc().planetBoard().removeIf(p -> ((Number) p.get("no")).longValue() == key);
+        }
+        int code = gone ? ResultCodes.SUCCESS : ResultCodes.PLANET_INVALID_COMMAND;
+        s.send("PrPlanetBoardDelete", PacketWriter.message("PrPlanetBoardDelete").u32(code).u32(owner).u32(key).toBytes(),
+                "gen(board post " + key + (gone ? " deleted" : " not deleted: " + (own ? "no such post" : "another planet's board")) + ")");
+        if (gone) {
+            s.save("planet board delete");
+        }
+    }
+
+    /** PuPlanetEnterByCname [wstr name] ('이름으로 플래닛 방문'): the own name enters the own planet; other players do not exist here. */
+    public void enterByName(byte[] body) {
+        String name = body.length >= 8 ? PacketReader.afterHash(body).wstr() : "";
+        if (name.equals(pc().name())) {
+            enter(s.playerId());
+        } else {
+            s.log("PuPlanetEnterByCname '" + name + "': other players' planets do not exist on localhost - not answered");
+        }
+    }
+
+    /**
+     * PuPlanetFurniAction [u16 furniture number][2 B][u32 value] (K 0x8b9300: the furniture's +0x44 number, the chosen action)
+     * -> PdPlanetFurniAction [u32 code][u16 number][2 B][u32 value][u32 time] - the K handler 0x7a8d70 gives code 0 to
+     * 0x74bc50 (number, value, {1, zone base tick + time}) = the furniture state list of the entry block (CONFIRMED form),
+     * a code != 0 shows its message (311 cannot act). time = ms since the planet zone's tick (GUESS). The state is saved and
+     * sent again after the next entry with time 0 (GUESS).
+     */
+    public void furnitureAction(byte[] body) {
+        if (!s.inPlanet() || body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int no = r.u16();
+        r.u16();
+        long value = r.u32();
+        Map<String, Object> f = furnitureNo(no);
+        if (f == null || (lifted != null && lifted == no)) {
+            s.send("PdPlanetFurniAction", PacketWriter.message("PdPlanetFurniAction").u32(ResultCodes.PLANET_CANNOT_ACT_FURNI).u16(no).u16(0).u32(value).u32(0).toBytes(),
+                    "gen(furniture " + no + " action refused 311: " + (f == null ? "no such furniture" : "lifted") + ")");
+            return;
+        }
+        f.put("act", value);
+        long time = Math.max(0, s.ctx().clock().tickMs() - s.ctx().clock().zoneTick(0));
+        s.send("PdPlanetFurniAction", furnitureAction(no, value, time), "gen(furniture " + no + " action " + value + ")");
+        s.save("planet furniture action");
+    }
+
+    private static byte[] furnitureAction(int no, long value, long time) {
+        return PacketWriter.message("PdPlanetFurniAction").u32(ResultCodes.SUCCESS).u16(no).u16(0).u32(value).u32(time).toBytes();
     }
 
     /** an empty ranking list (no other planets on localhost); form checked with the original reader. */

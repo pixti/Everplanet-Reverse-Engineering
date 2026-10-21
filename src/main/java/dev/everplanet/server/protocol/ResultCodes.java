@@ -22,6 +22,7 @@ public final class ResultCodes {
     public static final int PLANET_FURNI_FULL = 307;
     public static final int PLANET_CANNOT_USAGE_DEPLOYING_FURNI = 309;
     public static final int PLANET_CANNOT_SET_AREA_HERE = 310;
+    public static final int PLANET_CANNOT_ACT_FURNI = 311;
 
     private ResultCodes() {
     }
