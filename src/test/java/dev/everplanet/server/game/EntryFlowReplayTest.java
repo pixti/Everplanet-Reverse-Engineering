@@ -169,7 +169,13 @@ class EntryFlowReplayTest {
                     assertEquals(ClassHash.of("PrSyncTick"), ClassHash.ofBody(got.get(0)));
                     assertEquals(LoginMessages.syncTickClientTick(req.body()), new PacketReader(got.get(0), 4).u32(), "tick echo");
                 }
-                case "PqSyncDateTime" -> expect(got, fx.s2c(LOGIN, "PrSyncDateTime", 0));
+                case "PqSyncDateTime" -> {
+                    // generated from the local clock (WORK.md 4.92): the client date of today, not the capture's
+                    byte[] dt = single(got, "PrSyncDateTime");
+                    assertEquals(8, dt.length);
+                    java.time.LocalDateTime sent = dev.everplanet.server.item.ItemRecord.unpackDate((int) new PacketReader(dt, 4).u32());
+                    assertTrue(Math.abs(java.time.Duration.between(sent, java.time.LocalDateTime.now()).toSeconds()) < 60, "now: " + sent);
+                }
                 case "PqLogin" -> expect(got, dev.everplanet.server.protocol.LoginContent.withLists(fx.s2c(LOGIN, "PrLogin", 0),
                         dev.everplanet.server.protocol.LoginContent.korean(new dev.everplanet.server.data.DataRoot(ReferenceData.root()))));
                 case "PqWorldList" -> expect(got, fx.s2c(LOGIN, "PrWorldList", 0));

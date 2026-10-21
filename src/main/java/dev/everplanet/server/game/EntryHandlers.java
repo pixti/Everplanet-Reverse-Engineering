@@ -56,7 +56,14 @@ public final class EntryHandlers {
 
     public void register(MessageDispatcher d) {
         d.register("PqSyncTick", this::onSyncTick)
-                .register("PqSyncDateTime", (c, b) -> reply(c, "PrSyncDateTime"))
+                // the client's clock for dated items / posts (tooltip '유효 기간 N일', PuTryExpireItem): [u32 client date] of now.
+                // T1 sent UTC (8/8 = capture time - 9 h), T3 local time, T2 a dummy 1; local time here, the same zone as the
+                // expiry dates (the T1 fixture value made the K client live on 2026-09-28, K check 2026-10-22)
+                .register("PqSyncDateTime", (c, b) -> {
+                    java.time.LocalDateTime now = java.time.LocalDateTime.now();
+                    c.send("PrSyncDateTime", dev.everplanet.server.protocol.PacketWriter.message("PrSyncDateTime")
+                            .u32(dev.everplanet.server.item.ItemRecord.packDate(now) & 0xffffffffL).toBytes(), "gen(server date " + now.withNano(0) + ")");
+                })
                 .register("PqLogin", (c, b) -> {
                     // T1-1 PrLogin with the Korean ContentDb lists (hidden NPCs / quests / maps / achievements, WORK.md 4.62)
                     c.send("PrLogin", dev.everplanet.server.protocol.LoginContent.withLists(profile.reply("PrLogin"), ctx.services().data().contentKr()),

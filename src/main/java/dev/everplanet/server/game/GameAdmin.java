@@ -80,7 +80,8 @@ public final class GameAdmin {
             case "heal" -> heal();
             case "set_hp_mp" -> setHpMp(longOrNull(a, "hp"), longOrNull(a, "mp"));
             case "state" -> state();
-            case "item" -> giveItem(intArg(a, "id"), a.get("count") == null ? 1 : intArg(a, "count"));
+            case "item" -> giveItem(intArg(a, "id"), a.get("count") == null ? 1 : intArg(a, "count"),
+                    a.get("expire") == null ? null : a.get("expire").toString());
             case "spawn_monster" -> spawnMonster(intArg(a, "id"), longOrNull(a, "level"), a.get("count") == null ? 1 : intArg(a, "count"), pos2(a));
             case "aggro_nearest" -> aggroNearest();
             case "dungeon_enter" -> dungeonEnter(intArg(a, "group"));
@@ -380,14 +381,23 @@ public final class GameAdmin {
 
     /** items into the bags (the same entries as a pickup). */
     public int giveItem(long item, int n) {
+        return giveItem(item, n, null);
+    }
+
+    /** the same with an expireDateDelta (d+0T00:05:00, nw0:5:0:0:0 .. - ItemExpiry), null = none. */
+    public int giveItem(long item, int n, String expire) {
         if (!s.data().items().known(item) || n <= 0) {
             say("아이템 " + item + " 없음 (Item Catalog 밖)");
             return 0;
         }
-        var r = s.player().inventory().add(item, n);
+        Integer exp = dev.everplanet.server.item.ItemExpiry.packed(expire, LocalDateTime.now());
+        var r = s.player().inventory().add(item, n, exp);
         if (r.entries().isEmpty()) {
             say("가방에 자리가 없습니다");
             return 0;
+        }
+        if (exp != null) {
+            say("만료 " + dev.everplanet.server.item.ItemRecord.unpackDate(exp));
         }
         s.send("PdStatArchive", StatArchive.inventory(s.playerId(), r.entries()), "gen(test command item " + item + " x" + r.added() + ")");
         say("아이템 " + item + " x" + r.added());
