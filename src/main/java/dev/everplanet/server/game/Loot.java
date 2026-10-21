@@ -8,6 +8,7 @@ import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.monster.MonsterCatalog;
 import dev.everplanet.server.protocol.GameMessages;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.quest.QuestData;
 
@@ -193,7 +194,8 @@ public final class Loot {
     public void pickUp(long inst) {
         GameSession.GroundItem g = s.ground().remove(inst);
         if (g == null) {
-            s.log(String.format("PqItemGet 0x%08X: no such item on the ground - not answered", inst));
+            s.send("PrItemGet", GameMessages.prItemGet(ResultCodes.CANNOT_ACQUIRE_ITEM, s.playerId(), 0, 0),
+                    String.format("gen(PqItemGet 0x%08X: no such item on the ground - refused 174)", inst));
             return;
         }
         long pid = s.playerId();
@@ -206,7 +208,8 @@ public final class Loot {
             Inventory.AddResult r = inv.add(g.item(), g.count());
             if (r.added() == 0) {
                 s.ground().put(inst, g);
-                s.log(String.format("PqItemGet 0x%08X: bag for %d full - not answered", inst, g.item()));
+                int code = ResultCodes.invenFull(inv.bagFor(g.item()));
+                s.send("PrItemGet", GameMessages.prItemGet(code, pid, g.item(), 0), String.format("gen(PqItemGet 0x%08X: bag for %d full - refused %d)", inst, g.item(), code));
                 return;
             }
             s.send("PcZoRemove", GameMessages.zoRemove(inst), String.format("gen(pickup 0x%08X)", inst));

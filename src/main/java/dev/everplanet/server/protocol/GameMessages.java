@@ -260,7 +260,12 @@ public final class GameMessages {
 
     /** PrItemGet [0][0][player][player] + item [1][item][0][0] | money [0][amount][0] (13 captured). */
     public static byte[] prItemGet(long player, long item, long money) {
-        PacketWriter w = PacketWriter.message("PrItemGet").u32(0).u32(0).u32(player).u32(player);
+        return prItemGet(0, player, item, money);
+    }
+
+    /** ... with a result code (K 0x7a28d0: the player's answer clears the 'picking up' flag +0x4a4, a code != 0 shows its message). */
+    public static byte[] prItemGet(int code, long player, long item, long money) {
+        PacketWriter w = PacketWriter.message("PrItemGet").u32(code).u32(0).u32(player).u32(player);
         return (item != 0 ? w.u8(1).u32(item).u32(0).u8(0) : w.u8(0).u32(money).u8(0)).toBytes();
     }
 

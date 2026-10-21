@@ -12,6 +12,19 @@ public final class ResultCodes {
     public static final int ZONE_ENTER_NOT_EXIST = 21;
     public static final int CANNOT_WHEN_DEAD = 23;
     public static final int INVEN_FULL = 149;
+    public static final int CANNOT_ACQUIRE_ITEM = 174;
+
+    /** invenFull_equip 150 / _consume 151 / _ingredient 152 / _quest 153 / _etc 154 by the bag (Inventory.bagFor), else invenFull. */
+    public static int invenFull(int bag) {
+        return switch (bag) {
+            case 200 -> 150;
+            case 400 -> 151;
+            case 600 -> 152;
+            case 800 -> 153;
+            case 1000 -> 154;
+            default -> INVEN_FULL;
+        };
+    }
     public static final int PLANET_CANNOT_MOVE_WHEN_DEAD = 273;
     public static final int PLANET_CHAR_NOT_FOUND = 283;
     public static final int PLANET_NOT_IN_PLANET = 285;
