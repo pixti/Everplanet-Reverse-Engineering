@@ -337,6 +337,20 @@ public final class ItemHandlers {
                     "gen(PqInvenMove " + from + " -> " + to + " (n " + n + ") refused " + code + ": " + mr.refusal() + ")");
             return;
         }
+        Inventory inv0 = pc(s).inventory();
+        for (int slot : new int[] {from, to}) {
+            // '영웅급 장비 착용하기' [itemGradeEquip 4] / '유물 아이템 장착' [5]: the grade (preset grade, else b46) of what is worn now
+            Long worn = inv0.slotKind(slot) == Equipment.SlotKind.WORN ? inv0.itemAt(slot) : null;
+            if (worn != null) {
+                byte[] rec = inv0.recordAt(slot);
+                Long preset = rec == null ? null : dev.everplanet.server.item.ItemRecord.parse(rec).preset();
+                Integer pg = preset == null ? null : s.data().items().presetGrade(preset);
+                int grade = pg != null ? pg : s.data().items().grade(worn);
+                for (int g = 2; g <= grade; g++) {
+                    AchievementHandlers.count(s, AchievementHandlers.GRADE_EQUIP, g, 1, true);
+                }
+            }
+        }
         s.send("PrInvenMove", GameMessages.invenMove(List.of(mr.entry())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
                 mr.itemTo() != 0 ? " (swap with " + mr.itemTo() + ")" : "", n));
         s.mark("INVEN_MOVE");

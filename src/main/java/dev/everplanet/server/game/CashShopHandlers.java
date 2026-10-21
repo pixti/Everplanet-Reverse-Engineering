@@ -162,7 +162,18 @@ public final class CashShopHandlers {
             w.addBox(product, p.price(), p.items());
         }
         s.send("PrCsPurchaseItem", echo("PrCsPurchaseItem", body, 0).toBytes(), "gen(cash purchase " + product + " x" + count + " -" + p.price() * count + ", T3 form)");
+        cashBought(s, p, count);
         s.save("cash purchase");
+    }
+
+    /** achievement kind 8 cashItemClassBuy [ItemClass] ('캐시 모자 구입 또는 선물하기' [45], hair [88], vault ticket [80]) per item bought. */
+    private static void cashBought(GameSession s, CashShopData.Product p, int count) {
+        for (long it : p.items()) {
+            Integer cls = s.data().items().itemClass(it);
+            if (cls != null) {
+                AchievementHandlers.count(s, AchievementHandlers.CASH_CLASS_BUY, cls, count, false);
+            }
+        }
     }
 
     /** puts cash items into the cash bag; null when it has too few free slots (nothing added). */
@@ -245,6 +256,7 @@ public final class CashShopHandlers {
         PacketWriter out = StatArchive.inventoryBlock(echo("PrCsPurchaseItemByEp", body, 0), ents, null).u32(w.ep());
         s.send("PrCsPurchaseItemByEp", out.toBytes(), "gen(EP purchase " + product + " -" + p.price() + ", T3 form)");
         s.send("PdCsEpRefresh", epRefresh(w.ep()), "gen(EP " + w.ep() + ")");
+        cashBought(s, p, 1);
         s.save("EP purchase");
     }
 

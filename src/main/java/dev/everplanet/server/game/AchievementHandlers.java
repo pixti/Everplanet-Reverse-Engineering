@@ -41,6 +41,9 @@ public final class AchievementHandlers {
     public static final int QUEST_COMPLETE = 25;
     public static final int PLANET_CREATE = 31;
     public static final int REPAIR = 41;
+    public static final int GRADE_EQUIP = 5;
+    public static final int CASH_CLASS_BUY = 8;
+    public static final int DUNGEON_DIFFICULTY = 11;
     public static final int ITEM_CONSUME = 6;
     public static final int ITEM_CLASS_CONSUME = 7;
     public static final int DUNGEON_NORMAL_COUNT = 13;
