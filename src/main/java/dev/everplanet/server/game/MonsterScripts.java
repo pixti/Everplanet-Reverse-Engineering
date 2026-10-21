@@ -34,7 +34,7 @@ final class MonsterScripts {
     }
 
     private MonsterRecords.Record record(LiveMonster m) {
-        return s.data().combat().record(m.monsterId);
+        return s.data().combat().record(m.monsterId, s.dungeons().difficulty());
     }
 
     /** the monster turned on the player (state 4 from idle): the 100 % events. */

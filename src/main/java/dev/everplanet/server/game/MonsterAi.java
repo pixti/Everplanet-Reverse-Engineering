@@ -280,7 +280,7 @@ public final class MonsterAi {
         if (m.approachRange > 0) {
             return m.approachRange;                  // the AI script's setMoveApproach / setMoveToUnit
         }
-        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank());
+        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank(), s.dungeons().difficulty());
         if (prof == null) {
             return CHASE_RANGE;
         }
@@ -302,7 +302,7 @@ public final class MonsterAi {
         if (m.attacking || !s.options().monsterAttack()) {
             return;
         }
-        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank());
+        CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank(), s.dungeons().difficulty());
         if (prof == null) {
             s.log(String.format("AI 0x%08X monster %d L%d: no attack profile (MonsterTable b31 / level) - does not attack", m.inst, m.monsterId, m.level));
             return;
@@ -889,7 +889,9 @@ public final class MonsterAi {
         }
         if (m.spawn != null && s.options().monsterRanks() && m.spawn.source.startsWith("world")) {
             int rank = SpawnRoller.rank(m.spawn.point, m.monsterId, s.data().combat(), true, s.rng());
-            m.spawn.reroll(rank, s.data().combat().monsterMaxHp(m.monsterId, m.level, rank));
+            Integer hp = s.data().combat().monsterMaxHp(m.monsterId, m.level, rank);
+            double k = s.dungeons().mod("hp");
+            m.spawn.reroll(rank, hp == null || k == 1.0 ? hp : Integer.valueOf((int) Math.round(hp * k)));
             Integer mx = m.spawn.maxHp();
             if (mx != null) {
                 m.maxHp = mx;

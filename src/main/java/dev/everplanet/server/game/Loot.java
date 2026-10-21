@@ -73,7 +73,7 @@ public final class Loot {
             CombatData combat = s.data().combat();
             Progression pg = s.data().progression();
             long money = CombatData.isSpecialRank(rank) ? pg.moneyAmount(lvl) : pg.moneyDrop(lvl, s.rng());
-            money = (long) (money * combat.rankMod("money", rank));
+            money = (long) (money * combat.rankMod("money", rank) * s.dungeons().mod("money"));
             if (money > 0) {
                 long inst = s.ctx().newItemInstance();
                 s.ground().put(inst, new GameSession.GroundItem(0, 0, money));
@@ -103,7 +103,8 @@ public final class Loot {
             return;
         }
         long[] xp = Progression.mobXp(lvl, c.level());
-        double xm = s.data().combat().rankMod("xp", m.rank());
+        // the dungeon difficulty rate is in the base too (T1 i1 / i2: base 340 = 2 x 170, gained 680)
+        double xm = s.data().combat().rankMod("xp", m.rank()) * s.dungeons().mod("xp");
         long gained = (long) (xp[0] * xm);
         long base = (long) (xp[1] * xm);
         Progression.XpResult r;

@@ -29,11 +29,12 @@ public final class DungeonData {
     public record Mission(String type, long target, int goal, String desc) {
     }
 
-    /** reward table of difficulty 1: money range, items with probability, star seed item. */
+    /** reward table of one difficulty: money range, items with probability, star seed item. */
     public record Reward(long moneyMin, long moneyMax, List<double[]> items, Long seed) {
     }
 
-    private record Dungeon(String name, String entrance, List<List<Mission>> layers, Reward reward) {
+    /** rewards by difficulty (EachDifficultyData; the first one of a difficulty when a raid lists one per layer). */
+    private record Dungeon(String name, String entrance, List<List<Mission>> layers, Map<Integer, Reward> rewards, boolean raid) {
     }
 
     private final Lazy<Map<Long, Dungeon>> table;
@@ -57,23 +58,29 @@ public final class DungeonData {
                 }
                 layers.add(ms);
             }
-            Element rw = XmlFile.first(d, "DungeonRewardTable");
-            Reward reward = null;
-            if (rw != null) {
-                List<double[]> items = new ArrayList<>();
-                for (Element it : XmlFile.all(rw, "DungeonRewardItem")) {
-                    Element delta = XmlFile.first(it, "ItemDelta");
-                    if (delta != null && it.hasAttribute("pb")) {
-                        items.add(new double[] {XmlFile.number(it.getAttribute("pb")), Double.parseDouble(delta.getAttribute("itemId"))});
-                    }
-                }
-                String seed = rw.getAttribute("starSeedItemId");
-                reward = new Reward(num(rw.getAttribute("moneyMin"), 0), num(rw.getAttribute("moneyMax"), 0), items,
-                        seed.chars().allMatch(Character::isDigit) && !seed.isEmpty() ? Long.parseLong(seed) : null);
+            Map<Integer, Reward> rewards = new java.util.TreeMap<>();
+            for (Element ed : XmlFile.all(d, "EachDifficultyData")) {
+                int diff = (int) num(ed.getAttribute("difficulty"), 1);
+                Element rw = XmlFile.first(ed, "DungeonRewardTable");
+                rewards.putIfAbsent(diff, rw == null ? null : reward(rw));
             }
-            out.put(Long.parseLong(d.getAttribute("id")), new Dungeon(d.getAttribute("name"), d.getAttribute("entranceMapId"), layers, reward));
+            out.put(Long.parseLong(d.getAttribute("id")), new Dungeon(d.getAttribute("name"), d.getAttribute("entranceMapId"), layers, rewards,
+                    "1".equals(d.getAttribute("baseIsForRaid"))));
         }
         return out;
+    }
+
+    private static Reward reward(Element rw) {
+        List<double[]> items = new ArrayList<>();
+        for (Element it : XmlFile.all(rw, "DungeonRewardItem")) {
+            Element delta = XmlFile.first(it, "ItemDelta");
+            if (delta != null && it.hasAttribute("pb")) {
+                items.add(new double[] {XmlFile.number(it.getAttribute("pb")), Double.parseDouble(delta.getAttribute("itemId"))});
+            }
+        }
+        String seed = rw.getAttribute("starSeedItemId");
+        return new Reward(num(rw.getAttribute("moneyMin"), 0), num(rw.getAttribute("moneyMax"), 0), items,
+                seed.chars().allMatch(Character::isDigit) && !seed.isEmpty() ? Long.parseLong(seed) : null);
     }
 
     private static long num(String s, long dflt) {
@@ -88,9 +95,30 @@ public final class DungeonData {
         return d.layers().get(layer - 1);
     }
 
-    public Reward reward(long dungeon) {
+    /** the reward table of a difficulty, else of difficulty 1. */
+    public Reward reward(long dungeon, int difficulty) {
         Dungeon d = table.get().get(dungeon);
-        return d == null ? null : d.reward();
+        if (d == null) {
+            return null;
+        }
+        Reward r = d.rewards().get(difficulty);
+        return r != null ? r : d.rewards().get(1);
+    }
+
+    public Reward reward(long dungeon) {
+        return reward(dungeon, 1);
+    }
+
+    /** the difficulties a dungeon offers (DunNormalTable EachDifficultyData: every dungeon has 1). */
+    public java.util.Set<Integer> difficulties(long dungeon) {
+        Dungeon d = table.get().get(dungeon);
+        return d == null ? java.util.Set.of(1) : d.rewards().keySet();
+    }
+
+    /** baseIsForRaid="1" (원더랜드, 검은 궁전, 얼음 성 ..): XP / money use the RaidDungeonDifficulty rates. */
+    public boolean raid(long dungeon) {
+        Dungeon d = table.get().get(dungeon);
+        return d != null && d.raid();
     }
 
     // ---- messages ----------------------------------------------------------------------------------------------------

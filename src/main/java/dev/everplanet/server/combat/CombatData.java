@@ -230,9 +230,29 @@ public final class CombatData {
         });
     }
 
-    /** the record used in this server: the default one (dungeon difficulty is not chosen yet - WORK.md 7). */
+    /** the default record (field monsters, no dungeon difficulty). */
     public MonsterRecords.Record record(long monster) {
         return MonsterRecords.pick(records(monster), 0);
+    }
+
+    /** the record of a dungeon difficulty (1..4; 0 = outside dungeons): the difficulty's own record, else the default. */
+    public MonsterRecords.Record record(long monster, int difficulty) {
+        return MonsterRecords.pick(records(monster), difficulty);
+    }
+
+    /**
+     * GameConstDb {@code <kind>ModRate_DungeonDifficultyN} (hp 1 / 2 / 5 / 10, damage 1 / 1.3 / 1.5 / 3.5, xp 2 / 3 / 6 / 10,
+     * money 1 / 1.125 / 2 / 3.5) - xp and money of raid dungeons {@code RaidDungeonDifficultyN} (xp 7.5 .., money 2 ..).
+     * 1.0 outside dungeons (difficulty 0). T1 i1 / i2 kills: the kill XP base is 2 x the field formula (difficulty 1, 20+ kills).
+     */
+    public double dungeonMod(String kind, int difficulty, boolean raid) {
+        if (difficulty <= 0) {
+            return 1.0;
+        }
+        if (raid && (kind.equals("xp") || kind.equals("money"))) {
+            return gameConst(kind, "RaidDungeonDifficulty" + difficulty, gameConst(kind, "DungeonDifficulty" + difficulty, 1.0));
+        }
+        return gameConst(kind, "DungeonDifficulty" + difficulty, 1.0);
     }
 
     /**
@@ -240,14 +260,19 @@ public final class CombatData {
      * skills = the b31 record's skills (MonsterRecords, u64 level << 32 | skill, cooldown ms). Null without skills.
      */
     public AttackProfile attackProfile(long monster, int level, int rank) {
+        return attackProfile(monster, level, rank, 0);
+    }
+
+    /** ... in a dungeon of a difficulty: its b31 record, attack x damageModRate_DungeonDifficultyN. */
+    public AttackProfile attackProfile(long monster, int level, int rank, int difficulty) {
         List<Map<String, String>> rows = presets.get().rows();
         if (level < 1 || level > rows.size()) {
             return null;
         }
         String preset = presetOf(monster);
         int melee = (int) num(rows.get(level - 1), "physMeleeDamage", 0);
-        double atk = melee * presets.get().damage().getOrDefault(preset, 1.0) * rankMod("damage", rank);
-        MonsterRecords.Record rec = record(monster);
+        double atk = melee * presets.get().damage().getOrDefault(preset, 1.0) * rankMod("damage", rank) * dungeonMod("damage", difficulty, false);
+        MonsterRecords.Record rec = record(monster, difficulty);
         List<AttackSkill> out = new ArrayList<>();
         for (MonsterRecords.Skill k : rec == null ? List.<MonsterRecords.Skill>of() : rec.skills()) {
             SkillData.MonsterSkill info = skills.monsterSkill(k.skill());

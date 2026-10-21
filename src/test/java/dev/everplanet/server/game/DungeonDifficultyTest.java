@@ -1,0 +1,77 @@
+package dev.everplanet.server.game;
+
+import dev.everplanet.server.ReferenceData;
+import dev.everplanet.server.TestClient;
+import dev.everplanet.server.TestServers;
+import dev.everplanet.server.combat.CombatData;
+import dev.everplanet.server.data.DataRoot;
+import dev.everplanet.server.dungeon.DungeonData;
+import dev.everplanet.server.network.GameServer;
+import dev.everplanet.server.protocol.ClassHash;
+import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.skill.SkillData;
+import dev.everplanet.server.world.WorldMessages;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** dungeon difficulty: GameConstDb rates, DunNormalTable difficulties, the chosen difficulty's monster HP (WORK.md 4.83). */
+class DungeonDifficultyTest {
+
+    @TempDir
+    Path saves;
+
+    @Test
+    void ratesAndTables() {
+        DataRoot root = new DataRoot(ReferenceData.root());
+        CombatData c = new CombatData(root, new SkillData(root));
+        assertEquals(1.0, c.dungeonMod("xp", 0, false), "outside dungeons");
+        assertEquals(2.0, c.dungeonMod("xp", 1, false), "T1 i1 / i2 kills: base = 2 x the field formula");
+        assertEquals(7.5, c.dungeonMod("xp", 1, true));
+        assertEquals(10.0, c.dungeonMod("hp", 4, true), "no raid rate for hp");
+        assertEquals(1.3, c.dungeonMod("damage", 2, false));
+        assertEquals(1.125, c.dungeonMod("money", 2, false));
+        DungeonData d = new DungeonData(root);
+        assertEquals(Set.of(1), d.difficulties(1));
+        assertTrue(d.difficulties(3).containsAll(List.of(1, 2)));
+        assertTrue(d.raid(42), "원더랜드");
+        assertFalse(d.raid(3));
+        assertEquals(76, d.reward(3, 2).moneyMin(), "화살가시 둥지 difficulty 2 reward");
+        assertEquals(28, d.reward(3, 1).moneyMin());
+        assertEquals(28, d.reward(3, 9).moneyMin(), "unknown difficulty -> 1");
+    }
+
+    private static List<WorldMessages.MonsterAppear> enter(TestClient c, int flag) throws IOException {
+        List<byte[]> mz = c.exchange(PacketWriter.message("PuEnterDungeon").u32(0).u32(3).u32(flag).toBytes());
+        assertTrue(mz.stream().anyMatch(f -> ClassHash.ofBody(f) == ClassHash.of("PdChaMoveZone")), "dungeon 3 entered");
+        return c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(2).toBytes()).stream()
+                .filter(f -> ClassHash.ofBody(f) == ClassHash.of("PcMonsterAppear")).map(WorldMessages::parseMonsterAppear).toList();
+    }
+
+    @Test
+    void chosenDifficultyScalesMonsterHp() throws IOException {
+        DataRoot root = new DataRoot(ReferenceData.root());
+        CombatData combat = new CombatData(root, new SkillData(root));
+        try (GameServer server = TestServers.start(saves); TestClient c = new TestClient(server.port())) {
+            c.read();
+            c.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
+            c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
+            for (int flag : new int[] {1, 2}) {
+                List<WorldMessages.MonsterAppear> ms = enter(c, flag);
+                assertFalse(ms.isEmpty(), "monsters of dungeon 3");
+                for (WorldMessages.MonsterAppear m : ms) {
+                    Integer base = combat.monsterMaxHp(m.monster(), m.level(), m.rank());
+                    assertEquals(Math.round(base * (flag == 2 ? 2.0 : 1.0)), m.hp(), "monster " + m.monster() + " rank " + m.rank() + " flag " + flag);
+                }
+            }
+        }
+    }
+}

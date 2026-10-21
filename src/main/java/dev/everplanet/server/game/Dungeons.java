@@ -31,6 +31,8 @@ public final class Dungeons {
         final Map<Integer, Integer> counts = new HashMap<>();
         boolean cleared;
         final Long origin;
+        /** the chosen difficulty (DunNormalTable EachDifficultyData 1..4). */
+        int difficulty = 1;
 
         Run(long map, long id, int layer, Long origin) {
             this.map = map;
@@ -66,7 +68,37 @@ public final class Dungeons {
         return s.services().dungeons();
     }
 
-    /** PuEnterDungeon [portal][dungeon][flag]: the portal's 'iN' target, else the dungeon id = MapDb group iN. */
+    /** the difficulty of the dungeon the player is in, 0 outside dungeons. */
+    public int difficulty() {
+        return run != null && s.curMap() != null && MapIds.isDungeon(s.curMap()) ? run.difficulty : 0;
+    }
+
+    /** GameConstDb dungeon difficulty rate of the current run (1.0 outside dungeons), kind hp / damage / xp / money. */
+    public double mod(String kind) {
+        int d = difficulty();
+        return d == 0 ? 1.0 : s.data().combat().dungeonMod(kind, d, data().raid(run.id));
+    }
+
+    /** a fresh instance map gets the run's monster HP rate (hpModRate_DungeonDifficultyN; 1.0 at difficulty 1). */
+    private void scaleHp(MapState ms, int difficulty) {
+        double k = s.data().combat().dungeonMod("hp", difficulty, false);
+        if (ms == null || k == 1.0) {
+            return;
+        }
+        ms.monsters().values().forEach(m -> {
+            Integer mx = m.maxHp();
+            if (mx != null) {
+                m.reroll(m.rank(), (int) Math.round(mx * k));
+            }
+        });
+        s.log(String.format("dungeon map 0x%X difficulty %d: monster HP x%s", ms.mapId(), difficulty, k));
+    }
+
+    /**
+     * PuEnterDungeon [portal][dungeon][flag]: the portal's 'iN' target, else the dungeon id = MapDb group iN. flag = the
+     * chosen difficulty (K sender 0x7218fa [+0x94], 0 when it equals the instance's [+0x98]; T3 first entry 1, again 0 -
+     * LIKELY): a difficulty the dungeon offers, 0 = the last run's, else 1.
+     */
     public void enter(long portal, long dungeon, long flag) {
         if (s.player().isDead()) {
             return;
@@ -82,10 +114,17 @@ public final class Dungeons {
             return;
         }
         Long origin = s.curMap() != null ? s.curMap() : (s.player().savedMap() == null ? 0L : s.player().savedMap().longValue());
-        enterMap(mid, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag %d", portal, dungeon, flag), origin, true, null);
+        int diff = flag > 0 && data().difficulties(n).contains((int) flag) ? (int) flag
+                : flag == 0 && run != null && run.id == dungeon ? run.difficulty : 1;
+        enterMap(mid, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag %d -> difficulty %d", portal, dungeon, flag, diff), origin, true, null,
+                diff);
     }
 
     void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos) {
+        enterMap(mid, dungeon, why, origin, fresh, pos, 1);
+    }
+
+    void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos, int difficulty) {
         MapState ms = fresh ? s.services().world().newDungeon(mid) : s.services().world().map(mid);
         if (ms == null) {
             return;
@@ -93,6 +132,8 @@ public final class Dungeons {
         if (fresh) {
             s.ctx().clock().resetZone(mid);
             run = new Run(mid, dungeon, MapIds.dungeonParts(mid)[1], origin != null ? origin : (run == null ? null : run.origin));
+            run.difficulty = difficulty;
+            scaleHp(ms, difficulty);
         }
         String how = "given";
         if (pos == null) {
@@ -276,7 +317,10 @@ public final class Dungeons {
             double[] pos = back != null ? dm.near(back.pos()) : null;
             long id = run != null ? run.id : n;
             Long origin = run != null ? run.origin : null;
+            int diff = run != null ? run.difficulty : 1;
             run = new Run(mid, id, layer, origin);
+            run.difficulty = diff;
+            scaleHp(dm, diff);
             enterMap(mid, id, String.format("portal 0x%08X -> %s", inst, t), null, false, pos);
             return true;
         }
@@ -286,7 +330,7 @@ public final class Dungeons {
     /** PiGiveDungeonReward (T1 i1 chest 1/1): ONE archive = money + an equipment item by pb + 1 star seed. */
     void giveReward() {
         Long id = run == null ? null : run.id;
-        DungeonData.Reward t = id == null ? null : data().reward(id);
+        DungeonData.Reward t = id == null ? null : data().reward(id, run.difficulty);
         if (t == null) {
             s.log("dungeon reward: no DungeonRewardTable for dungeon " + id);
             return;

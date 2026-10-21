@@ -119,13 +119,13 @@ final class MonsterBrains {
         if (!s.options().luaAi() || failed.contains(m.monsterId)) {
             return false;
         }
-        MonsterRecords.Record rec = s.data().combat().record(m.monsterId);
+        MonsterRecords.Record rec = s.data().combat().record(m.monsterId, s.dungeons().difficulty());
         return rec != null && rec.lua() != null && !broken.contains(rec.lua());
     }
 
     /** runs the monster's makeDecision; null when the script failed (the caller uses the plain rotation). */
     Decision decide(LiveMonster m, CombatData.AttackProfile prof, Map<Long, Double> ready, double now) {
-        MonsterRecords.Record rec = s.data().combat().record(m.monsterId);
+        MonsterRecords.Record rec = s.data().combat().record(m.monsterId, s.dungeons().difficulty());
         LuaValue fn = function(rec.lua(), m.monsterId);
         if (fn == null) {
             return null;
