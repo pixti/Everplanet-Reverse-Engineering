@@ -258,6 +258,15 @@ public final class GameMessages {
                 .u16(x).u16(y).u16(x).u16(y).u32(t).toBytes();
     }
 
+    /**
+     * PdUiMessage [u32 type][wstr text][wstr extra] (T3 3/3: types 11 / 12): the K handler 0x79f0d0 shows the text with the
+     * style of entry {@code type} of its UI style table (the same call shows result codes with type 10, 13). The PiNotice
+     * data carry the type (10 / 12 / 13 / 17).
+     */
+    public static byte[] uiMessage(int type, String text, String extra) {
+        return PacketWriter.message("PdUiMessage").u32(type).wstr(text).wstr(extra).toBytes();
+    }
+
     /** PrItemGet [0][0][player][player] + item [1][item][0][0] | money [0][amount][0] (13 captured). */
     public static byte[] prItemGet(long player, long item, long money) {
         return prItemGet(0, player, item, money);

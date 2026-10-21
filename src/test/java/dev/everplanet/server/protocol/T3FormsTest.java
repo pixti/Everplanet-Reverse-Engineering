@@ -111,6 +111,12 @@ class T3FormsTest {
         assertEquals(6, CashShopHandlersAccess.esaleCancelFee(1170));
     }
 
+    /** PdUiMessage of the T3 2nd capture (5449.2): [u32 12][wstr '사냥꾼'][wstr '']. */
+    @Test
+    void uiMessage() {
+        assertEquals("1f9ec7130c00000003000000acc0e5b0bcaf00000000", hex(GameMessages.uiMessage(12, "사냥꾼", "")));
+    }
+
     /** my planet commands of the T3 2nd capture (flag 471.8 .., furniture 2292.5 / 2298.9). */
     @Test
     void planetCommands() {

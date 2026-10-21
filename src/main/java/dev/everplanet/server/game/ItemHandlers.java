@@ -80,7 +80,7 @@ public final class ItemHandlers {
 
     /** item script actions handed to the reactor engine (Reactors.action). */
     static final java.util.Set<String> ITEM_WORLD_ACTIONS = java.util.Set.of("PiReactorCall", "PiReactorSpawn", "PiMonsterSpawn",
-            "PiMonsterAwake", "PiZoneEffect", "PiNpcSpawn", "PiBookOpen", "PiUiOpen");
+            "PiMonsterAwake", "PiZoneEffect", "PiNpcSpawn", "PiBookOpen", "PiUiOpen", "PiNotice");
 
     /**
      * PqInvenUse [slot] -> PrInvenUse (slot -1, given items) + PdQuestUpdateMission for PiQuestAchieve (T1-1 quest 20

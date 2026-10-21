@@ -689,6 +689,7 @@ public final class Reactors {
             }
             case "PiWarpZone", "PiWarpPos" -> warp(n, v);
             case "PiReactorSpawn" -> spawnReactor(r, v);
+            case "PiNotice" -> MonsterScripts.notice(s, v, argBase(v), "reactor " + (r == null ? "-" : r.reactorId));
             case "PiBuffAttach" -> {
                 if (v.size() > argBase(v) + 1) {
                     long buff = Json.asLong(v.get(argBase(v) + 1));

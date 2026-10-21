@@ -168,10 +168,7 @@ final class MonsterScripts {
                 return true;
             }
             case "PiNotice" -> {
-                String text = v.size() > b && v.get(b).isTextual() ? v.get(b).asText() : "";
-                if (!text.isEmpty()) {
-                    notice(text, "PiNotice of 0x" + Long.toHexString(m.inst));
-                }
+                notice(s, v, b, "PiNotice of 0x" + Long.toHexString(m.inst));
                 return true;
             }
             case "PiHpMpChange" -> {
@@ -182,6 +179,20 @@ final class MonsterScripts {
                 return false;
             }
         }
+    }
+
+    /**
+     * PiNotice ["", 0, 0, text, scope 1 / 3, ui type 10 / 12 / 13 / 17, item, ..] -> PdUiMessage of that type (the text's
+     * {N} = the player's name, #sb() resolved). Scope (1 server, 3 zone: LIKELY) does not matter with one player.
+     */
+    static void notice(GameSession s, com.fasterxml.jackson.databind.JsonNode v, int b, String why) {
+        String text = v.size() > b && v.get(b).isTextual() ? v.get(b).asText() : "";
+        if (text.isEmpty()) {
+            return;
+        }
+        int type = v.size() > b + 2 && dev.everplanet.server.data.Json.isInt(v.get(b + 2)) ? (int) dev.everplanet.server.data.Json.asLong(v.get(b + 2)) : 12;
+        String t = s.data().stringBag().resolve(text).replace("{N}", s.player().name());
+        s.send("PdUiMessage", GameMessages.uiMessage(type, t, ""), "gen(notice type " + type + " '" + t + "', " + why + ")");
     }
 
     /**
