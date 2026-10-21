@@ -11,6 +11,7 @@ import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.util.ArrayList;
@@ -278,7 +279,11 @@ public final class ItemHandlers {
         s.mark("REPAIR");
     }
 
-    /** PqInvenMove [from][to][i32 n] -> PrInvenMove [0][kind 6 entry]; rejected moves are not answered (codes UNKNOWN). */
+    /**
+     * PqInvenMove [from][to][i32 n] -> PrInvenMove [0][kind 6 entry]. Refused: PrInvenMove [u32 code][empty block] - the K
+     * handler 0x7bda80 shows the code's message (CONFIRMED): the equipment checks carry their codes (0x1b / 0x1c / 0x1d =
+     * item_UseChaLevelIsLow / High / JobClassNotMeet of the code table), a split over the stack limit 157, others 1 (fail).
+     */
     void move(GameSession s, byte[] body) {
         if (body.length < 16) {
             return;
@@ -289,7 +294,10 @@ public final class ItemHandlers {
         int n = r.i32();
         Inventory.MoveResult mr = pc(s).inventory().move(from, to, n, pc(s).level());
         if (mr.refusal() != null) {
-            s.log("PqInvenMove " + from + " -> " + to + " (n " + n + "): " + mr.refusal() + " - not answered");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\(0x([0-9a-f]+)\\)").matcher(mr.refusal());
+            int code = m.find() ? Integer.parseInt(m.group(1), 16) : mr.refusal().contains("stack limit") ? ResultCodes.INVEN_MAX_STACK : ResultCodes.FAIL;
+            s.send("PrInvenMove", StatArchive.inventoryBlock(PacketWriter.message("PrInvenMove").u32(code), List.of(), null).toBytes(),
+                    "gen(PqInvenMove " + from + " -> " + to + " (n " + n + ") refused " + code + ": " + mr.refusal() + ")");
             return;
         }
         s.send("PrInvenMove", GameMessages.invenMove(List.of(mr.entry())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,

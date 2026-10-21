@@ -9,6 +9,7 @@ import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.world.AtlasData;
@@ -339,19 +340,16 @@ public final class MovementHandlers {
         AtlasData.Route rt = atlas.route(from, to);
         AtlasData.StopTarget dt = atlas.stopTarget(s.services().world(), to);
         AtlasData.StopTarget st = atlas.stopTarget(s.services().world(), from);
-        if (rt == null || dt == null || dt.mapId() == null || dt.pos() == null || st == null || st.pos() == null) {
-            s.log("PqChaTransport " + from + " -> " + to + ": no AtlasDb line / stop position - not answered");
-            return;
-        }
-        if (pc.isDead()) {
-            return;
-        }
-        if (!s.services().navigation().enterable(dt.mapId())) {
-            s.log("PqChaTransport -> map " + dt.mapId() + " not enterable - not answered");
-            return;
-        }
-        if (pc.inventory().money() < rt.cost()) {
-            s.log("PqChaTransport " + from + " -> " + to + ": money " + pc.inventory().money() + " < fare " + rt.cost() + " - not answered (refusal form UNKNOWN)");
+        // refusals: PrChaTransport [u32 code][16 B] - the K handler 0x7a1db0 applies the block and closes the route window on 0,
+        // shows the code's message otherwise (CONFIRMED)
+        int code = rt == null || dt == null || dt.mapId() == null || dt.pos() == null || st == null || st.pos() == null
+                || !s.services().navigation().enterable(dt.mapId()) ? ResultCodes.ZONE_ENTER_NOT_EXIST
+                : pc.isDead() ? ResultCodes.CANNOT_WHEN_DEAD
+                : pc.inventory().money() < rt.cost() ? ResultCodes.NOT_ENOUGH_MONEY : ResultCodes.SUCCESS;
+        if (code != ResultCodes.SUCCESS) {
+            s.send("PrChaTransport", PacketWriter.message("PrChaTransport").u32(code).zeros(16).toBytes(),
+                    "gen(route " + from + " -> " + to + " refused " + code + (rt == null ? ": no AtlasDb line" : code == ResultCodes.NOT_ENOUGH_MONEY
+                            ? ": money " + pc.inventory().money() + " < fare " + rt.cost() : "") + ")");
             return;
         }
         long pid = s.playerId();

@@ -9,9 +9,11 @@ public final class ResultCodes {
 
     public static final int SUCCESS = 0;
     public static final int FAIL = 1;
+    public static final int NOT_ENOUGH_MONEY = 18;
     public static final int ZONE_ENTER_NOT_EXIST = 21;
     public static final int CANNOT_WHEN_DEAD = 23;
     public static final int INVEN_FULL = 149;
+    public static final int INVEN_MAX_STACK = 157;
     public static final int CANNOT_ACQUIRE_ITEM = 174;
 
     /** invenFull_equip 150 / _consume 151 / _ingredient 152 / _quest 153 / _etc 154 by the bag (Inventory.bagFor), else invenFull. */
