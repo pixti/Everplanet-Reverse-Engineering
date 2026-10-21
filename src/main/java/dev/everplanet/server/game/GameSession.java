@@ -49,6 +49,7 @@ public final class GameSession {
     private final Vitals vitals;
     private final Loot loot;
     private final Dungeons dungeons;
+    private final Invasions invasions;
     private final Planets planets;
     private final Rooms rooms;
     private final Minions minions;
@@ -159,6 +160,7 @@ public final class GameSession {
         this.vitals = new Vitals(this);
         this.loot = new Loot(this);
         this.dungeons = new Dungeons(this);
+        this.invasions = new Invasions(this);
         this.planets = new Planets(this);
         this.rooms = new Rooms(this);
         this.minions = new Minions(this);
@@ -536,6 +538,10 @@ public final class GameSession {
 
     public Dungeons dungeons() {
         return dungeons;
+    }
+
+    public Invasions invasions() {
+        return invasions;
     }
 
     public Rooms rooms() {

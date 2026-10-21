@@ -236,6 +236,7 @@ public final class EntryHandlers {
             s.log("repeatable quests: finished periods dropped at login (daily / weekly Thursday)");
         }
         scheduleMidnight(s);
+        s.invasions().schedule();
         Navigation.Move mz = entryMoveZone(s);
         if (s.player().takeIntro() && CharacterFactory.START_MAP == MoveZone.mapId(mz.moveZone())) {
             mz = new Navigation.Move(withIntro(mz.moveZone()), mz.how() + " + airship intro (first entry of a new character)");
@@ -401,6 +402,7 @@ public final class EntryHandlers {
             s.log("COLLISION map " + m + ": " + walls + " reactor walls (state models)");
         }
         s.reactors().autostart(s.reactors().all(), true);
+        s.invasions().zoneEntered();
         PlayerCharacter pc = s.player();
         if (pc.savedMap() == null || pc.savedMap() != m || s.viaPortal()) {
             pc.setSavedPos(null);

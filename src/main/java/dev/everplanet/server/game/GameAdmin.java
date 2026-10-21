@@ -86,6 +86,11 @@ public final class GameAdmin {
             case "dungeon_enter" -> dungeonEnter(intArg(a, "group"));
             case "planet_enter" -> planetEnter();
             case "planet_well_reset" -> planetWellReset();
+            case "invasion" -> {
+                var inv = s.invasions().start(a.get("id") == null ? null : (long) intArg(a, "id"));
+                say(inv == null ? "침공 데이터 없음" : "몬스터 침공 시작: " + inv.name() + " (" + inv.mapKey() + ")");
+                yield inv == null ? null : inv.mapKey();
+            }
             case "zone_effect" -> zoneEffect(a.getOrDefault("fx", "@ShineB").toString(), a.getOrDefault("target", "self").toString(),
                     a.getOrDefault("text", "").toString());
             case "save" -> save();

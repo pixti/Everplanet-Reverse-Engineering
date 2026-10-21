@@ -457,6 +457,27 @@ public final class Reactors {
         }
     }
 
+    /**
+     * runs the current state's timer of a reactor created by the server (no map spawn, so autostart skips it), whatever
+     * its chain does (the monster invasion summoners: Birth 300 s -> PiMonsterSpawn). false = no timer state.
+     */
+    boolean startTimer(long inst) {
+        Live r = live.get(inst);
+        List<ReactorMachine.State> states = r == null ? null : machine(r.reactorId);
+        if (states == null || r.state >= states.size()) {
+            return false;
+        }
+        ReactorMachine.Trigger tt = states.get(r.state).triggers().stream()
+                .filter(t -> t.type() == ReactorMachine.TriggerType.TIMER).findFirst().orElse(null);
+        if (tt == null || tt.ms() == null) {
+            return false;
+        }
+        int gen = s.zoneGen();
+        int token = ++r.token;
+        s.after(tt.ms() / 1000.0, () -> timer(r, gen, token, tt));
+        return true;
+    }
+
     // ---- reactor areas ------------------------------------------------------------------------------------------------
 
     /**
