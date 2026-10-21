@@ -402,6 +402,33 @@ public final class Dungeons {
                 break;                                          // one equipment item at most (T1 1/1)
             }
         }
+        // DungeonWorldDrop (T3 #60: equipment from the dungeon chests): world drop rolls of the dungeon's group
+        String ent = data().entrance(id);
+        String group = ent == null || !ent.startsWith("n") ? null : ent.substring(0, ent.indexOf(':') > 0 ? ent.indexOf(':') : ent.length());
+        for (DungeonData.WorldDrop w : t.worldDrops()) {
+            if (group == null || s.rng().nextDouble() >= w.pb()) {
+                continue;
+            }
+            var d = s.data().worldDrops().pick(group, w.type(), w.level(), s.rng());
+            if (d == null) {
+                continue;
+            }
+            int max = s.data().items().maxDurability(d.item());
+            byte[] rec = d.preset() != null && max > 0 ? dev.everplanet.server.item.ItemRecord.createWithPreset(d.item(), d.preset(), max) : null;
+            if (rec != null) {
+                Integer slot = inv.putFirstFree(d.item(), 1, rec);
+                if (slot != null) {
+                    ents.add(dev.everplanet.server.item.InventoryEntry.setRecord(slot, rec));
+                    got.add("item " + d.item() + " preset " + d.preset() + " (" + w.type() + ")");
+                }
+            } else {
+                Inventory.AddResult r = inv.add(d.item(), 1);
+                if (r.added() > 0) {
+                    ents.addAll(r.entries());
+                    got.add("item " + d.item() + " (" + w.type() + ")");
+                }
+            }
+        }
         if (t.seed() != null) {
             Inventory.AddResult r = inv.add(t.seed(), 1);
             if (r.added() > 0) {

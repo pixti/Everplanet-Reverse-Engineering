@@ -30,7 +30,11 @@ public final class DungeonData {
     }
 
     /** reward table of one difficulty: money range, items with probability, star seed item. */
-    public record Reward(long moneyMin, long moneyMax, List<double[]> items, Long seed) {
+    public record Reward(long moneyMin, long moneyMax, List<double[]> items, Long seed, List<WorldDrop> worldDrops) {
+    }
+
+    /** DungeonWorldDrop [level][pb][type]: a world drop roll of that table type (treasureHighClass ..) at that level. */
+    public record WorldDrop(int level, double pb, String type) {
     }
 
     /** rewards by difficulty (EachDifficultyData; the first one of a difficulty when a raid lists one per layer). */
@@ -95,8 +99,14 @@ public final class DungeonData {
             }
         }
         String seed = rw.getAttribute("starSeedItemId");
+        List<WorldDrop> wds = new ArrayList<>();
+        for (Element w : XmlFile.all(rw, "DungeonWorldDrop")) {
+            if (w.hasAttribute("type")) {
+                wds.add(new WorldDrop((int) num(w.getAttribute("level"), 1), w.hasAttribute("pb") ? XmlFile.number(w.getAttribute("pb")) : 1.0, w.getAttribute("type")));
+            }
+        }
         return new Reward(num(rw.getAttribute("moneyMin"), 0), num(rw.getAttribute("moneyMax"), 0), items,
-                seed.chars().allMatch(Character::isDigit) && !seed.isEmpty() ? Long.parseLong(seed) : null);
+                seed.chars().allMatch(Character::isDigit) && !seed.isEmpty() ? Long.parseLong(seed) : null, wds);
     }
 
     private static long num(String s, long dflt) {

@@ -58,6 +58,8 @@ class DungeonDifficultyTest {
         assertEquals(76, d.reward(3, 2).moneyMin(), "화살가시 둥지 difficulty 2 reward");
         assertEquals(28, d.reward(3, 1).moneyMin());
         assertEquals(28, d.reward(3, 9).moneyMin(), "unknown difficulty -> 1");
+        assertEquals(List.of(new DungeonData.WorldDrop(9, 1.0, "treasureHighClass")), d.reward(1, 1).worldDrops(), "지붕 없는 동굴 chest");
+        assertEquals("n1:7", d.entrance(1));
     }
 
     private static List<WorldMessages.MonsterAppear> enter(TestClient c, int flag) throws IOException {
