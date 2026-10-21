@@ -703,6 +703,43 @@ public final class Inventory {
         return st.expire == null ? rec : ItemRecord.withExpiry(rec, st.expire);
     }
 
+    /** the packed lock-until date of a slot (record flag 0x20), or null. */
+    public synchronized Integer lockAt(int slot) {
+        Stack e = slots.get(slot);
+        return e == null || e.record == null ? null : ItemRecord.lockUntil(e.record);
+    }
+
+    /** true when the slot's item is locked at {@code now} (no sell / delete / enhance / trade - ItemLock.confirm_dd). */
+    public synchronized boolean locked(int slot, LocalDateTime now) {
+        Integer l = lockAt(slot);
+        return l != null && ItemRecord.unpackDate(l).isAfter(now);
+    }
+
+    /** locks a slot until the packed date: the record gets flag 0x20; the kind 7 entry, or null for an empty slot. */
+    public synchronized byte[] lock(int slot, int packed) {
+        Stack e = slots.get(slot);
+        if (e == null) {
+            return null;
+        }
+        byte[] rec = recordOf(e);
+        e.record = ItemRecord.withLock(rec != null ? rec : ItemRecord.create(e.item, e.count, data.maxDurability(e.item)), packed);
+        return InventoryEntry.update(slot, e.record);
+    }
+
+    /** ends the locks that are due: the record loses flag 0x20, one kind 7 entry each into {@code out}; the slots. */
+    public synchronized List<Integer> unlockDue(LocalDateTime now, List<byte[]> out) {
+        List<Integer> done = new ArrayList<>();
+        slots.forEach((s, e) -> {
+            Integer l = e.record == null ? null : ItemRecord.lockUntil(e.record);
+            if (l != null && !ItemRecord.unpackDate(l).isAfter(now)) {
+                e.record = ItemRecord.withLock(e.record, null);
+                out.add(InventoryEntry.update(s, e.record));
+                done.add(s);
+            }
+        });
+        return done;
+    }
+
     /** the packed expiry date of a slot, or null. */
     public synchronized Integer expireAt(int slot) {
         Stack e = slots.get(slot);

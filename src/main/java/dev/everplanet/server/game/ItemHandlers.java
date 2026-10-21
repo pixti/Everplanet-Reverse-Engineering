@@ -65,7 +65,8 @@ public final class ItemHandlers {
                 })
                 .register("PqSchoolSkillLearn", (c, b) -> learn(c.game(), b))
                 .register("PuTryExpireItem", (c, b) -> expireItems(c.game(), "PuTryExpireItem"))
-                .register("PuTryUnlockItem", (c, b) -> c.game().log("PuTryUnlockItem: item locks are not kept - nothing to unlock"))
+                .register("PuTryUnlockItem", (c, b) -> unlockItems(c.game(), "PuTryUnlockItem"))
+                .register("PqInvenItemLock", (c, b) -> lockItem(c.game(), b))
                 .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
                 .register("PuTryExpireVehicle", (c, b) -> c.game().log("PuTryExpireVehicle: vehicles carry no expiry here - nothing expired"))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
@@ -80,6 +81,56 @@ public final class ItemHandlers {
 
     private PlayerCharacter pc(GameSession s) {
         return s.player();
+    }
+
+    /**
+     * PqInvenItemLock [u32 device slot][u32 target item][u32 target slot][u64 target serial] (K 0x900b49 fills the
+     * struct; the window waits (+0x5c) for PrInvenItemLock [u32 code][archive], K 0x7b33e0 applies the archive on 0 and
+     * passes the code to the window 0x900f10). The device (ItemClass 113) is used up; the target record gets the lock
+     * date now + b63 days (flag 0x20). Refusals: 593 itemLock_CannotLock, 594 itemLock_AlreadyLocked. Stacking items are
+     * refused (GUESS: a count change would drop the record).
+     */
+    void lockItem(GameSession s, byte[] body) {
+        if (body.length < 20) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int device = (int) r.u32();
+        long target = r.u32();
+        int slot = (int) r.u32();
+        Inventory inv = pc(s).inventory();
+        Long devItem = inv.itemAt(device);
+        Integer days = devItem == null ? null : s.data().items().lockDays(devItem);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        int code = days == null || slot == device || inv.itemAt(slot) == null || inv.itemAt(slot) != target || s.data().items().maxStack(target) > 1
+                || s.data().items().lockDays(target) != null
+                ? ResultCodes.ITEM_LOCK_CANNOT_LOCK : inv.locked(slot, now) ? ResultCodes.ITEM_LOCK_ALREADY_LOCKED : 0;
+        if (code != 0) {
+            s.send("PrInvenItemLock", PacketWriter.message("PrInvenItemLock").u32(code).zeros(16).toBytes(),
+                    "gen(item lock refused " + code + ": device " + devItem + " @" + device + ", target " + target + " @" + slot + ")");
+            return;
+        }
+        java.time.LocalDateTime until = now.plusDays(days);
+        List<byte[]> ents = new ArrayList<>(inv.remove(device, 1).entries());
+        ents.add(inv.lock(slot, dev.everplanet.server.item.ItemRecord.packDate(until)));
+        s.send("PrInvenItemLock", StatArchive.inventoryBlock(PacketWriter.message("PrInvenItemLock").u32(0), ents, null).toBytes(),
+                "gen(item " + target + " @" + slot + " locked until " + until.withNano(0) + " by " + devItem + ")");
+        AchievementHandlers.itemConsumed(s, devItem);
+        s.save("item lock");
+    }
+
+    /** PuTryUnlockItem (the client saw a lock date pass, K 0x6dcf2f) and each zone ack (why null): due locks end (kind 7 entries). */
+    static void unlockItems(GameSession s, String why) {
+        List<byte[]> ents = new ArrayList<>();
+        List<Integer> done = s.player().inventory().unlockDue(java.time.LocalDateTime.now(), ents);
+        if (done.isEmpty()) {
+            if (why != null) {
+                s.log(why + ": no lock past its date");
+            }
+            return;
+        }
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(" + (why == null ? "zone ack" : why) + ": unlocked slots " + done + ")");
+        s.save("item unlocked");
     }
 
     /**
@@ -279,6 +330,10 @@ public final class ItemHandlers {
         int slot = (int) r.u32();
         int count = (int) r.u32();
         Inventory inv = pc(s).inventory();
+        if (inv.locked(slot, java.time.LocalDateTime.now())) {
+            s.send("PrShopSell", PacketWriter.message("PrShopSell").zeros(25).toBytes(), "gen(shop sell slot " + slot + " refused: item locked -> T2 failure form)");
+            return;
+        }
         Inventory.RemoveResult rr = inv.remove(slot, count);
         if (rr.item() == null) {
             s.send("PrShopSell", PacketWriter.message("PrShopSell").zeros(25).toBytes(), "gen(shop sell slot " + slot + " empty -> T2 failure form)");
@@ -399,6 +454,11 @@ public final class ItemHandlers {
         }
         if (inv.itemAt(slot) == null) {
             s.log("PqInvenRemove slot " + slot + ": empty - not answered");
+            return;
+        }
+        if (inv.locked(slot, java.time.LocalDateTime.now())) {
+            // the K client refuses this itself (ItemLock.invenRemoveFailed); a request anyway is not carried out
+            s.log("PqInvenRemove slot " + slot + ": item locked - not answered");
             return;
         }
         Inventory.RemoveResult rr = inv.remove(slot, n < 0 ? inv.countAt(slot) : n);

@@ -427,6 +427,7 @@ public final class EntryHandlers {
         s.dungeons().zoneAck(m);
         s.buffs().resyncAfterZone("zone ack map " + m);
         ItemHandlers.expireItems(s, null);                  // dated items that ran out while away / in the last zone
+        ItemHandlers.unlockItems(s, null);
         if (pc.fp() > 0 && ctx.config().game().fp()) {
             s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), null, null, pc.fp()), "gen(bubbles again after zone ack: FP " + pc.fp() + ")");
         }

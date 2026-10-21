@@ -10,6 +10,7 @@ import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.util.ArrayList;
@@ -142,6 +143,10 @@ public final class CraftHandlers {
         if (e == null) {
             return;
         }
+        if (e.inv().locked(slot, java.time.LocalDateTime.now())) {
+            s.send("PrEnhanceItem", enhanceAnswer(ResultCodes.INVEN_LOCKED, slot, List.of()), "gen(enhance slot " + slot + " refused 148: item locked)");
+            return;
+        }
         int level = ItemRecord.enhanceLevel(e.record());
         CraftData.EnhanceLevel rule = s.data().craft().enhance(e.grade(), level);
         if (rule == null || e.inv().money() < money || e.inv().countOf(CraftData.STAR_DUST) < dust) {
@@ -222,6 +227,10 @@ public final class CraftHandlers {
         if (e == null) {
             return;
         }
+        if (e.inv().locked(slot, java.time.LocalDateTime.now())) {
+            s.send("PrGemAttach", gemAnswer("PrGemAttach", ResultCodes.INVEN_LOCKED, List.of()), "gen(gem attach slot " + slot + " refused 148: item locked)");
+            return;
+        }
         ItemRecord.Sockets so = ItemRecord.sockets(e.record());
         int refusal = so == null ? GEM_NOT_IDENTIFIED : so.gems().size() >= so.capacity() ? GEM_SOCKET_FULL : e.inv().countOf(gem) < 1 ? GEM_NOT_GEM : 0;
         if (refusal != 0) {
@@ -253,6 +262,10 @@ public final class CraftHandlers {
         int idx = r.u8();
         Equip e = equip(s, slot, "PqGemDetach");
         if (e == null) {
+            return;
+        }
+        if (e.inv().locked(slot, java.time.LocalDateTime.now())) {
+            s.send("PrGemDetach", gemAnswer("PrGemDetach", ResultCodes.INVEN_LOCKED, List.of()), "gen(gem detach slot " + slot + " refused 148: item locked)");
             return;
         }
         ItemRecord.Sockets so = ItemRecord.sockets(e.record());
@@ -288,7 +301,7 @@ public final class CraftHandlers {
         int slot = (int) new PacketReader(body, 4).u32();
         Inventory inv = s.player().inventory();
         Long item = inv.itemAt(slot);
-        if (item == null || s.data().items().maxDurability(item) <= 0 || slot < Equipment.WORN_SLOTS) {
+        if (item == null || s.data().items().maxDurability(item) <= 0 || slot < Equipment.WORN_SLOTS || inv.locked(slot, java.time.LocalDateTime.now())) {
             s.send("PrDecomposeItem", decomposeAnswer(DECOMPOSE_NOT_AVAILABLE, List.of()), "gen(decompose slot " + slot + " refused 487: not equipment in a bag (item " + item + "))");
             return;
         }

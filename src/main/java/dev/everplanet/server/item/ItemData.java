@@ -49,6 +49,7 @@ public final class ItemData {
     private final DataRoot root;
     private final Lazy<Map<Long, CatalogInfo>> catalog;
     private final Lazy<DttbTable> t1Items;
+    private final Lazy<DttbTable> kItems;
     private final Lazy<Map<Long, UseData>> use;
     private final Lazy<Map<Long, Long>> vehicles;
     private final Lazy<Map<Long, List<Long>>> skillBuffs;
@@ -60,6 +61,7 @@ public final class ItemData {
         this.root = root;
         this.catalog = Lazy.of(this::loadCatalog);
         this.t1Items = Lazy.of(() -> root.t1Table("ItemTable"));
+        this.kItems = Lazy.of(() -> root.kTable("ItemTable"));
         this.use = Lazy.of(this::loadUse);
         this.vehicles = Lazy.of(this::loadVehicles);
         this.skillBuffs = Lazy.of(this::loadSkillBuffs);
@@ -136,6 +138,20 @@ public final class ItemData {
         Long wd = t1Field(item, "b16");
         return shown != null && shown == 1 && (wd == null || wd != 0);
     }
+
+    /**
+     * days of an item lock device (아이템 잠금 장치 253200001..4: K ItemTable b45 ItemClass 113, b63 = 100 / 30 / 7 / 3), or
+     * null when the item is not one. K table: the devices are not in the T1 table.
+     */
+    public Integer lockDays(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || !Json.isInt(r.get("b45")) || Json.asLong(r.get("b45")) != LOCK_DEVICE_CLASS || !Json.isInt(r.get("b63"))) {
+            return null;
+        }
+        return (int) Json.asLong(r.get("b63"));
+    }
+
+    public static final int LOCK_DEVICE_CLASS = 113;
 
     /** b45 ItemClass, or null. */
     public Integer itemClass(long item) {

@@ -12,6 +12,7 @@ public final class ResultCodes {
     public static final int NOT_ENOUGH_MONEY = 18;
     public static final int ZONE_ENTER_NOT_EXIST = 21;
     public static final int CANNOT_WHEN_DEAD = 23;
+    public static final int INVEN_LOCKED = 148;
     public static final int INVEN_FULL = 149;
     public static final int INVEN_MAX_STACK = 157;
     public static final int CANNOT_ACQUIRE_ITEM = 174;
@@ -42,6 +43,8 @@ public final class ResultCodes {
     public static final int PLANET_CANNOT_USAGE_DEPLOYING_FURNI = 309;
     public static final int PLANET_CANNOT_SET_AREA_HERE = 310;
     public static final int PLANET_CANNOT_ACT_FURNI = 311;
+    public static final int ITEM_LOCK_CANNOT_LOCK = 593;
+    public static final int ITEM_LOCK_ALREADY_LOCKED = 594;
 
     private ResultCodes() {
     }

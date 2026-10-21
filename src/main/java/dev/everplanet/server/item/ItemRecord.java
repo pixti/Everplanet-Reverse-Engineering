@@ -279,29 +279,56 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return p + ((flags & 8) != 0 ? 8 : 0);
     }
 
-    /** the packed expiry date of a record, or null without one (or with an unknown layout). */
+    /** the packed expiry date of a record (flag 0x10), or null without one (or with an unknown layout). */
     public static Integer expiry(byte[] rec) {
-        if (rec.length == 0 || (rec[0] & 0x10) == 0) {
-            return null;
-        }
-        int p = expiryOffset(rec);
-        return p < 0 ? null : (int) new PacketReader(rec, p).u32();
+        return dateField(rec, 0x10);
     }
 
     /** a copy with this packed expiry date (flag 0x10 set, the field added or replaced); null = removed. */
     public static byte[] withExpiry(byte[] rec, Integer packed) {
+        return withDateField(rec, 0x10, packed);
+    }
+
+    /**
+     * the lock-until date of a record (flag 0x20 -> item +0x14, the same date type), or null. CONFIRMED static: K 0x6e8e00
+     * keeps the earliest +0x14 date of the bag items and 0x6dcf2f sends PuTryUnlockItem when it passes, as 0x6dce82 sends
+     * PuTryExpireItem for the earliest +0x10 date (ItemLock '잠금 장치' 253200001..4, b63 = days).
+     */
+    public static Integer lockUntil(byte[] rec) {
+        return dateField(rec, 0x20);
+    }
+
+    public static byte[] withLock(byte[] rec, Integer packed) {
+        return withDateField(rec, 0x20, packed);
+    }
+
+    private static Integer dateField(byte[] rec, int flag) {
+        if (rec.length == 0 || (rec[0] & flag) == 0) {
+            return null;
+        }
+        int p = expiryOffset(rec);
+        if (p < 0) {
+            return null;
+        }
+        return (int) new PacketReader(rec, p + (flag == 0x20 && (rec[0] & 0x10) != 0 ? 4 : 0)).u32();
+    }
+
+    private static byte[] withDateField(byte[] rec, int flag, Integer packed) {
         int p = expiryOffset(rec);
         if (p < 0) {
             throw new IllegalArgumentException("record layout unknown");
         }
-        boolean has = (rec[0] & 0x10) != 0;
+        if (flag == 0x20 && (rec[0] & 0x10) != 0) {
+            p += 4;
+        }
+        boolean has = (rec[0] & flag) != 0;
         byte[] field = packed == null ? new byte[0] : new PacketWriter(4).u32(packed & 0xffffffffL).toBytes();
         byte[] out = new byte[rec.length - (has ? 4 : 0) + field.length];
         System.arraycopy(rec, 0, out, 0, p);
         System.arraycopy(field, 0, out, p, field.length);
         int rest = p + (has ? 4 : 0);
         System.arraycopy(rec, rest, out, p + field.length, rec.length - rest);
-        out[0] = (byte) (packed == null ? rec[0] & ~0x10 : rec[0] | 0x10);
+        out[0] = (byte) (packed == null ? rec[0] & ~flag : rec[0] | flag);
         return out;
     }
 
