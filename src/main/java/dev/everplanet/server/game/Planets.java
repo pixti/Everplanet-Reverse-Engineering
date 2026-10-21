@@ -302,12 +302,34 @@ public final class Planets {
                 "gen(planet member '" + name + "': no other players, 283 = T3 refusal)");
     }
 
+    /**
+     * 'bgmPlay' (K 2026-10-21 / T3: [u8 2 = the hill][00 63 00]["bgmPlay\0"][u64 PlanetBgm id]; '배경음악을 변경하려면 별씨앗 1개가
+     * 필요합니다'): one star seed off, the id saved, answered like a harvest [u32 0][inventory block] (GUESS - T3 refused it
+     * with 305, which the K client shows as '아이템이 부족합니다').
+     */
+    private boolean bgmPlay(long bgm) {
+        long seed = 206061001L;
+        if (pc().inventory().countOf(seed) < 1) {
+            return false;
+        }
+        List<byte[]> ents = pc().inventory().removeItem(seed, 1);
+        own().put("bgm", bgm);
+        s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), 0x400).u8((int) bgm).toBytes(), "gen(planet BGM " + bgm + " as info b18, GUESS field)");
+        s.send("PrPlanetAreaCommand", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetAreaCommand").u32(0), ents, null).toBytes(),
+                "gen(planet BGM -> " + bgm + ", star seed -1, answer form GUESS)");
+        s.save("planet bgm");
+        return true;
+    }
+
     /** PqPlanetAreaCommand [u32 kind][command] -> PrPlanetAreaCommand [u32 305][15 B 0][u8 0]: refused (T3 bgmPlay 1/1). */
     public void areaCommand(byte[] body) {
         // a body without the command text (fuzz: 5 / 6 B bodies threw StringIndexOutOfBounds)
         String cmd = body.length <= 8 ? "" : new String(body, 8, Math.min(16, body.length - 8), java.nio.charset.StandardCharsets.US_ASCII)
                 .replace("\u0000", "").trim();
         if ("harvest".equals(cmd) && s.inPlanet() && harvest()) {
+            return;
+        }
+        if (cmd.startsWith("bgmPlay") && s.inPlanet() && body.length >= 20 && bgmPlay(new PacketReader(body, 16).u32())) {
             return;
         }
         s.send("PrPlanetAreaCommand", PacketWriter.message("PrPlanetAreaCommand").u32(305).zeros(16).toBytes(),
