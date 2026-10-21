@@ -101,8 +101,12 @@ public final class GameSession {
         }
     }
 
-    /** an item or money lying on the ground. */
-    public record GroundItem(long item, int count, long money) {
+    /** an item / money on the ground; record = the full item record to put into the bag (world drop presets), or null. */
+    public record GroundItem(long item, int count, long money, byte[] record) {
+
+        public GroundItem(long item, int count, long money) {
+            this(item, count, money, null);
+        }
     }
 
     /** the open generated NPC dialog: NPC instance, NpcTable id, state name, selections, pending query. */

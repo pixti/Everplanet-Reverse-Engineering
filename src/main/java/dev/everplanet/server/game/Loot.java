@@ -75,6 +75,7 @@ public final class Loot {
                 s.send("PdItemSpawn", GameMessages.itemSpawn(inst, it, 0, pid, x, y, 293), String.format("gen(drop %d at %d,%d from 0x%08X)", it, x, y, m.inst));
                 groundTimers(inst);
             }
+            worldDrops(m, lvl, x, y);
             int rank = m.rank();
             CombatData combat = s.data().combat();
             Progression pg = s.data().progression();
@@ -200,6 +201,59 @@ public final class Loot {
         });
     }
 
+    /** a ground item with its own record (a world drop preset) into the first free slot of its bag. */
+    private static Inventory.AddResult recordAdd(Inventory inv, GameSession.GroundItem g) {
+        Integer slot = inv.putFirstFree(g.item(), g.count(), g.record());
+        return slot == null ? new Inventory.AddResult(List.of(), 0)
+                : new Inventory.AddResult(List.of(dev.everplanet.server.item.InventoryEntry.setRecord(slot, g.record())), g.count());
+    }
+
+    /**
+     * the world drop of a kill (WorldDropData): count by the dungeon difficulty (0 field) and rank, each item from the map
+     * group's table (the field map's nN, a dungeon's entrance group) around the monster level. Bosses (rank 4 / 5) roll none.
+     */
+    private void worldDrops(dev.everplanet.server.monster.LiveMonster m, int lvl, int x, int y) {
+        int rank = m.rank();
+        String rk = rank == 2 ? "veteran" : rank == 3 ? "chief" : rank < 2 ? "normal" : null;
+        String group = mapGroup();
+        if (rk == null || group == null) {
+            return;
+        }
+        var wd = s.data().worldDrops();
+        int n = wd.count(s.dungeons().difficulty(), rk, s.rng());
+        String type = "rank" + Character.toUpperCase(rk.charAt(0)) + rk.substring(1);
+        for (int k = 0; k < n; k++) {
+            var d = wd.pick(group, type, lvl, s.rng());
+            if (d == null) {
+                continue;
+            }
+            int max = s.data().items().maxDurability(d.item());
+            byte[] rec = d.preset() != null && max > 0 ? dev.everplanet.server.item.ItemRecord.createWithPreset(d.item(), d.preset(), max) : null;
+            long inst = s.ctx().newItemInstance();
+            s.ground().put(inst, new GameSession.GroundItem(d.item(), 1, 0, rec));
+            s.send("PdItemSpawn", GameMessages.itemSpawn(inst, d.item(), 0, s.playerId(), x, y, 293),
+                    String.format("gen(world drop %d%s from 0x%08X, group %s %s)", d.item(), d.preset() != null ? " preset " + d.preset() : "", m.inst, group, type));
+            groundTimers(inst);
+        }
+    }
+
+    /** the map group of the current map (MapDb key 'nN:..'; a dungeon: its entrance map's group), or null. */
+    private String mapGroup() {
+        Long cm = s.curMap();
+        var ms = cm == null ? null : s.services().world().map(cm);
+        String key = ms == null ? null : ms.key();
+        if (key != null && key.startsWith("i")) {
+            var run = s.dungeons().run();
+            String entrance = run == null ? null : s.services().dungeons().entrance(run.id);
+            key = entrance;
+        }
+        if (key == null || !key.startsWith("n")) {
+            return null;
+        }
+        int c = key.indexOf(':');
+        return c > 0 ? key.substring(0, c) : key;
+    }
+
     /** a dropped item / money on the ground at a position (reactor / breakable drops). */
     public void drop(long item, long money, int x, int y, long t) {
         long inst = s.ctx().newItemInstance();
@@ -223,7 +277,7 @@ public final class Loot {
             s.send("PdStatArchive", StatArchive.inventory(pid, List.of(inv.moneyDelta(g.money()))), "gen(money +" + g.money() + ")");
             s.send("PrItemGet", GameMessages.prItemGet(pid, 0, g.money()), "gen(pickup money " + g.money() + ")");
         } else {
-            Inventory.AddResult r = inv.add(g.item(), g.count());
+            Inventory.AddResult r = g.record() != null ? recordAdd(inv, g) : inv.add(g.item(), g.count());
             if (r.added() == 0) {
                 s.ground().put(inst, g);
                 int code = ResultCodes.invenFull(inv.bagFor(g.item()));

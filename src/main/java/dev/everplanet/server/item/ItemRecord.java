@@ -88,6 +88,11 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return c == 3 ? 5 : c + 1;
     }
 
+    /** equipment with an ItemStatPresetTable preset: [05][u32 item][u16 sub 0005][u32 preset][i16 durability] (field order of the reader). */
+    public static byte[] createWithPreset(long item, long preset, int maxDurability) {
+        return new PacketWriter(13).u8(0x05).u32(item).u16(5).u32(preset).u16(maxDurability).toBytes();
+    }
+
     /**
      * record of an item the server creates. Equipment (ItemTable b52 > 0): [05][u32 item][u16 sub 0004][i16 durability
      * = max] (T2 login record form). Others: [01][item] or [03][item][vint count] (kind 3 entry forms). Serial / presets

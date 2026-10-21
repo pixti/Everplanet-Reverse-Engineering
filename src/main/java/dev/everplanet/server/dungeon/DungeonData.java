@@ -131,6 +131,12 @@ public final class DungeonData {
         return d == null ? java.util.Set.of(1) : d.rewards().keySet();
     }
 
+    /** entranceMapId of a dungeon ('n1:7'), or null. */
+    public String entrance(long dungeon) {
+        Dungeon d = table.get().get(dungeon);
+        return d == null || d.entrance().isEmpty() ? null : d.entrance();
+    }
+
     /** the entry rules of a dungeon, or null. */
     public Entry entry(long dungeon) {
         Dungeon d = table.get().get(dungeon);
