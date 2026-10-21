@@ -44,4 +44,13 @@ class WorldDropDataTest {
         assertTrue(none < 400, "most picks find an item: " + none + " empty");
         assertTrue(presets > 400, "uncommon .. epic rolls carry presets: " + presets);
     }
+
+    @Test
+    void starDrops() {
+        StarDropData sd = new StarDropData(new DataRoot(ReferenceData.root()));
+        assertTrue(sd.rowCount() > 20, "kr rows of GameConstDb_StarDrop");
+        assertEquals(0.004, StarDropData.chance(10, 0.004, 80, 0.006, 10), 1e-12);
+        assertEquals(0.005, StarDropData.chance(10, 0.004, 80, 0.006, 45), 1e-12, "linear between the two ends");
+        assertEquals(0.0, StarDropData.chance(10, 0.004, 80, 0.006, 81));
+    }
 }

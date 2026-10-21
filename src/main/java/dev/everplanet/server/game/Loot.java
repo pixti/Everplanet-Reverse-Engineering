@@ -76,6 +76,12 @@ public final class Loot {
                 groundTimers(inst);
             }
             worldDrops(m, lvl, x, y);
+            for (long it : s.data().starDrops().roll(mapGroup(), lvl, s.rng())) {          // GameConstDb_StarDrop planet drops
+                long inst = s.ctx().newItemInstance();
+                s.ground().put(inst, new GameSession.GroundItem(it, 1, 0));
+                s.send("PdItemSpawn", GameMessages.itemSpawn(inst, it, 0, pid, x, y, 293), String.format("gen(planet drop %d from 0x%08X)", it, m.inst));
+                groundTimers(inst);
+            }
             int rank = m.rank();
             CombatData combat = s.data().combat();
             Progression pg = s.data().progression();

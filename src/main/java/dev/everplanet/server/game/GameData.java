@@ -53,6 +53,7 @@ public final class GameData {
     private final dev.everplanet.server.character.JobSkills jobSkills;
     private final dev.everplanet.server.planet.CropData crops;
     private final dev.everplanet.server.item.WorldDropData worldDrops;
+    private final dev.everplanet.server.item.StarDropData starDrops;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -83,6 +84,7 @@ public final class GameData {
         this.jobSkills = new dev.everplanet.server.character.JobSkills(root);
         this.crops = new dev.everplanet.server.planet.CropData(root);
         this.worldDrops = new dev.everplanet.server.item.WorldDropData(root);
+        this.starDrops = new dev.everplanet.server.item.StarDropData(root);
         this.contentKr = Lazy.of(() -> dev.everplanet.server.protocol.LoginContent.korean(root));
         this.stringBag = new dev.everplanet.server.data.StringBag(root);
     }
@@ -105,6 +107,10 @@ public final class GameData {
 
     public dev.everplanet.server.planet.CropData crops() {
         return crops;
+    }
+
+    public dev.everplanet.server.item.StarDropData starDrops() {
+        return starDrops;
     }
 
     public dev.everplanet.server.item.WorldDropData worldDrops() {
