@@ -189,6 +189,9 @@ final class MonsterScripts {
                     long life = Json.asLong(v.get(b + 2));
                     if (m.hp > 0) {
                         remove(m, "changes into NPC " + npc);
+                        if (m.spawn != null && life > 0 && s.curMap() != null && !dev.everplanet.server.world.MapIds.isDungeon(s.curMap())) {
+                            s.monsters().returnAfter(m, life / 1000.0);
+                        }
                     }
                     WorldScripts.spawnNpc(s, s.reactors(), npc, new double[] {p[0], p[1], 0}, life, "", "");
                 }

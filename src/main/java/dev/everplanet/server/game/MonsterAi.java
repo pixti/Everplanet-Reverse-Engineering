@@ -886,6 +886,20 @@ public final class MonsterAi {
         }
     }
 
+    /**
+     * a field monster that was turned into an NPC for a while comes back at its spawn point with full HP when the NPC's
+     * life ends (T3 #59 '임시변환 종료 시 장면 필드 몬스터를 전체HP로 재생').
+     */
+    public void returnAfter(LiveMonster m, double secs) {
+        int gen = s.zoneGen();
+        s.after(secs, () -> {
+            if (s.atZone(gen) && !s.zoneMonsters().containsKey(m.inst)) {
+                s.zoneMonsters().put(m.inst, m);
+                respawn(m, gen);
+            }
+        });
+    }
+
     private void respawn(LiveMonster m, int gen) {
         if (!s.atZone(gen) || s.zoneMonsters().get(m.inst) != m) {
             return;
