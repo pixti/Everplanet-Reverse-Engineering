@@ -127,12 +127,7 @@ class BuildersGoldenTest {
         b.put("dunResult", DungeonData::result);
         b.put("dunRank", DungeonData::rankUpdate);
         b.put("exitPortal", () -> DungeonData.exitPortal(DungeonData.EXIT_INST, 123.83, 57.21));
-        // the Python bytes with the hill area moved from chunk (1, 1) to (4, 2) (WORK.md 4.80: outside the grade 1 range)
-        b.put("planetEnter", () -> {
-            byte[] mz = PlanetData.enterMoveZone(899, "HINAnyan", "HINAnyan플래닛", 899, 4321);
-            String h = java.util.HexFormat.of().formatHex(mz).replace("000202000402", "000202000101");
-            return java.util.HexFormat.of().parseHex(h);
-        });
+        b.put("planetEnter", () -> PlanetData.enterMoveZone(899, "HINAnyan", "HINAnyan플래닛", 899, 4321));
         Map<String, Object> post = new LinkedHashMap<>();
         post.put("kind", 0);
         post.put("body", "반가워");

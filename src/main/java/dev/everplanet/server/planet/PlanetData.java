@@ -33,7 +33,7 @@ public final class PlanetData {
     private static final byte[] T1_ENTER = HexFormat.of().parseHex(
             "057a6e6b03000000ff08000000000000000000000000000000000000ff080000000000000000084200001c4200000000ffffffff0000000000"
             + "000000000000000000000000000150000000ff0800000300000088d798b0e5b00600000088d798b0e5b00cd598b7dbb20501000000000000"
-            + "0000000000000000000000000200000001010003040002020004020000000000000000000000000000000000");
+            + "0000000000000000000000000200000001010003040002020001010000000000000000000000000000000000");
     private static final byte[] BLOCK_MARK = HexFormat.of().parseHex("50000000ff08000003000000");
     private static final int BLOCK_AT = indexOf(T1_ENTER, BLOCK_MARK) + 4;
     private static final int BLOCK_LEN = 80;
@@ -42,11 +42,12 @@ public final class PlanetData {
             "c3039c3d06e01f70c7e1e40000000000ffffffffd252e141d4c41c42000000000000803f0000000000000000000000"
             + "000000803f000000005977087c00000000000000000000");
     private static final int SPRING_CLOCK_AT = 56;
+    private static final int SPRING_POS_AT = 20;
 
     public static final double[] ENTER_POS = {34.0, 39.0, 0.0};
     /** planet objects (T1 6604.37, identical on every entry): {slot, NPC id, x4, y4}. */
     public static final long[][] NPCS = {{0, 4000029, 157, 143}, {1, 4000001, 152, 149}, {2, 4000002, 137, 176}, {3, 4000008, 127, 154},
-            {4, 4000012, 111, 173}, {5, 4000013, 169, 146}, {7, 4000004, 161, 96}};
+            {4, 4000012, 111, 173}, {5, 4000013, 169, 146}, {7, 4000004, 65, 64}};
     public static final long SPRING_INST = 0x701FE006L;
     public static final long SPRING_ID = 15000007;
     public static final long DAILY_REFUSED = 437;
@@ -155,16 +156,44 @@ public final class PlanetData {
         return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, null);
     }
 
-    /** the hill area record without a payload in the settings: [2][type 2][0][x 4][y 2][L 0] (WORK.md 4.80). */
-    private static final byte[] HILL_RECORD = {2, 2, 0, 4, 2, 0};
+    /** the hill area record without a payload in the settings: [2][type 2][0][x 1][y 1][L 0] (T1, the far lower-left corner). */
+    private static final byte[] HILL_RECORD = {2, 2, 0, 1, 1, 0};
 
     /** ... with the planet BGM in the hill area payload [u8 1][u8 PlanetBgm id] (K reader 0x4e4d20, BGM window 0x985a80). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm) {
+        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, bgm, AREA_HOME[1], AREA_HOME[2]);
+    }
+
+    /** default chunk of the house (area 1) and the hill (area 2) - T1; index = area number. */
+    public static final int[][] AREA_HOME = {null, {3, 4}, {1, 1}};
+    /** NPC slots standing in an area: slot -> area number (house: post, safe, redleaf, plant seller, mover, board; hill: menu). */
+    private static final int[] NPC_AREA = {1, 1, 1, 1, 1, 1, 0, 2};
+
+    /** an NPC slot's position (packet units) with its area at chunk {x, y}: the T1 place moved by 8 world units per chunk. */
+    public static int[] npcPos(long[] npc, int[] area) {
+        int a = NPC_AREA[(int) npc[0]];
+        int[] home = AREA_HOME[a];
+        return new int[] {(int) npc[2] + 32 * (area[0] - home[0]), (int) npc[3] + 32 * (area[1] - home[1])};
+    }
+
+    public static int npcArea(int slot) {
+        return NPC_AREA[slot];
+    }
+
+    /** ... with the house / hill chunks of the saved planet (PuPlanetAreaChange). */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm,
+                                       int[] house, int[] hill) {
         byte[] settings = SETTINGS.clone();
         settings[0] = (byte) level;
         settings[2] = (byte) flag;
+        int h = indexOf(settings, new byte[] {1, 1, 0, 3, 4, 0});
+        settings[h + 3] = (byte) house[0];
+        settings[h + 4] = (byte) house[1];
+        int k = indexOf(settings, HILL_RECORD);
+        settings[k + 3] = (byte) hill[0];
+        settings[k + 4] = (byte) hill[1];
         if (bgm != null) {
-            int at = indexOf(settings, HILL_RECORD);
+            int at = k;
             byte[] withBgm = new byte[settings.length + 2];
             System.arraycopy(settings, 0, withBgm, 0, at + 5);
             withBgm[at + 5] = 2;
@@ -220,7 +249,17 @@ public final class PlanetData {
 
     /** the captured spring appear with this server's clock. */
     public static byte[] springAppear(long clock) {
+        return springAppear(clock, AREA_HOME[1]);
+    }
+
+    /** ... with the house at chunk {x, y}: the well (#well of the house template) moves 8 world units per chunk. */
+    public static byte[] springAppear(long clock, int[] house) {
         byte[] b = T1_SPRING_APPEAR.clone();
+        PacketReader r = new PacketReader(b, SPRING_POS_AT);
+        float x = r.f32();
+        float y = r.f32();
+        byte[] p = new PacketWriter(8).f32(x + 8 * (house[0] - AREA_HOME[1][0])).f32(y + 8 * (house[1] - AREA_HOME[1][1])).toBytes();
+        System.arraycopy(p, 0, b, SPRING_POS_AT, 8);
         byte[] c = new PacketWriter(4).u32(clock).toBytes();
         System.arraycopy(c, 0, b, SPRING_CLOCK_AT, 4);
         return b;

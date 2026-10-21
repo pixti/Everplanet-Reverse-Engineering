@@ -6,6 +6,7 @@ import dev.everplanet.server.data.Json;
 import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.item.InventoryEntry;
 import dev.everplanet.server.planet.PlanetData;
+import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.StatArchive;
@@ -73,7 +74,7 @@ public final class Planets {
         }
         int flag = pl.get("flag") instanceof Number n ? n.intValue() : 0;
         byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level(),
-                pl.get("bgm") instanceof Number b ? b.longValue() : null);
+                pl.get("bgm") instanceof Number b ? b.longValue() : null, areaPos(1), areaPos(2));
         s.setPlanetPending(true);
         s.sendMoveZone(mz, true, "gen(my planet '" + pl.get("name") + "', owner " + pid + ", T1 157 B form)");
         s.mark("PLANET_ENTER");
@@ -91,9 +92,10 @@ public final class Planets {
         for (long[] n : PlanetData.NPCS) {
             long inst = PlanetData.inst((int) n[0]);
             s.services().npcs().registerInstance(inst, n[1]);
-            s.send("PdNpcAppear", WorldMessages.npcAppear(inst, n[1], (int) n[2], (int) n[3], null), "gen(planet npc " + n[1] + ")");
+            int[] at = PlanetData.npcPos(n, areaPos(PlanetData.npcArea((int) n[0])));
+            s.send("PdNpcAppear", WorldMessages.npcAppear(inst, n[1], at[0], at[1], null), "gen(planet npc " + n[1] + ")");
         }
-        byte[] app = PlanetData.springAppear(s.ctx().clock().tickMs());
+        byte[] app = PlanetData.springAppear(s.ctx().clock().tickMs(), areaPos(1));
         s.reactors().all().clear();
         s.reactors().put(PlanetData.SPRING_INST, PlanetData.SPRING_ID, app);
         s.send("PdReactorAppear", app, "gen(planet spring 15000007)");
@@ -116,6 +118,76 @@ public final class Planets {
                     "gen(planet furniture " + num(f, "item") + " again after the entry - GUESS: the entry block form of furniture is UNKNOWN)");
         }
         s.log("planet entered: 7 NPCs + spring, buff " + buff + ", " + furni.size() + " furniture");
+    }
+
+    /** the saved chunk {x, y} of area 1 (house) / 2 (hill), else the default. */
+    int[] areaPos(int area) {
+        if (own().get("areas") instanceof Map<?, ?> m && m.get(String.valueOf(area)) instanceof List<?> l && l.size() == 2
+                && l.get(0) instanceof Number x && l.get(1) instanceof Number y) {
+            return new int[] {x.intValue(), y.intValue()};
+        }
+        return PlanetData.AREA_HOME[area].clone();
+    }
+
+    /**
+     * PuPlanetAreaChange ('플래닛 개발하기 > 적용', K 2026-10-21: [u32 n][(u32 mask 0x20000, area record [no][type][0][x][y][L][L B]) x n],
+     * the PdPlanetOp element form - 0x20000 = 'area x / y'): the chunks are saved, the same elements go back as a PdPlanetOp
+     * of the owner and the area's NPCs (and the house's well) appear again at their moved places. No answer class (Pu).
+     */
+    @SuppressWarnings("unchecked")
+    public void areaChange(byte[] body) {
+        if (!s.inPlanet() || body.length < 8) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long n = r.u32();
+        Map<String, Object> areas = own().get("areas") instanceof Map<?, ?> m ? (Map<String, Object>) m : new LinkedHashMap<>();
+        own().put("areas", areas);
+        for (int i = 0; i < n && r.remaining() >= 10; i++) {
+            long mask = r.u32();
+            int start = r.position();
+            int no = r.u8();
+            r.u8();
+            r.u8();
+            int x = r.u8();
+            int y = r.u8();
+            int len = r.u8();
+            for (int k = 0; k < len; k++) {
+                r.u8();
+            }
+            byte[] rec = java.util.Arrays.copyOfRange(body, start, r.position());
+            if ((mask & 0x20000) == 0 || (no != 1 && no != 2)) {
+                s.log(String.format("PuPlanetAreaChange element mask 0x%X area %d: not generated", mask, no));
+                continue;
+            }
+            areas.put(String.valueOf(no), List.of(x, y));
+            s.send("PdPlanetOp", PlanetData.planetOp(s.playerId(), mask).bytes(rec).toBytes(),
+                    String.format("gen(planet area %d -> chunk %d,%d)", no, x, y));
+            moveAreaObjects(no);
+        }
+        s.save("planet areas");
+        // the K client redraws only fields on an area op (0x746ed0): the planet is entered again so the moved house / hill
+        // terrain shows (GUESS - how the original server refreshed it is not known)
+        enter(s.playerId());
+    }
+
+    /** the NPCs (and for the house the well) of an area again at their places for its saved chunk. */
+    private void moveAreaObjects(int area) {
+        for (long[] n : PlanetData.NPCS) {
+            if (PlanetData.npcArea((int) n[0]) != area) {
+                continue;
+            }
+            long inst = PlanetData.inst((int) n[0]);
+            int[] at = PlanetData.npcPos(n, areaPos(area));
+            s.send("PcZoRemove", GameMessages.zoRemove(inst), "gen(planet npc " + n[1] + " moves with area " + area + ")");
+            s.send("PdNpcAppear", WorldMessages.npcAppear(inst, n[1], at[0], at[1], null), "gen(planet npc " + n[1] + " at " + at[0] + "," + at[1] + ")");
+        }
+        if (area == 1) {
+            byte[] app = PlanetData.springAppear(s.ctx().clock().tickMs(), areaPos(1));
+            s.send("PcZoRemove", GameMessages.zoRemove(PlanetData.SPRING_INST), "gen(planet spring moves with the house)");
+            s.reactors().put(PlanetData.SPRING_INST, PlanetData.SPRING_ID, app);
+            s.send("PdReactorAppear", app, "gen(planet spring 15000007 again)");
+        }
     }
 
     /** the own planet's level (saved in the planet map; a new planet = PlanetDb initialLevel 5). */
