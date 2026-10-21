@@ -54,7 +54,14 @@ public final class PlanetData {
     public static final long ENTRY_BUFF_SERIAL = 0x0D1F2A;
 
     private record Db(List<long[]> wells, List<double[]> extra, int initialLevel, Map<Integer, Long> buffs, Map<Integer, Level> levels,
-                      int maxLevel, Map<Integer, List<int[]>> acquire) {
+                      int maxLevel, Map<Integer, List<int[]>> acquire, List<Grade> grades, int maxGrade) {
+    }
+
+    /**
+     * a PlanetDb PlanetGrade row (grade = row number from 1): what growing past it costs (planet level, star seeds) and the
+     * area the next grade brings ({type, x, y}, or null). Grade 1 -> 2: level 40, 400 star seeds, a lake at chunk (9, 3).
+     */
+    public record Grade(int grade, int upLevel, int upSeeds, long seedItem, int[] bonusArea) {
     }
 
     /** area type numbers of the info record (K 0x4e4cb0 sizes: 1 3x3, 2 2x2, 3 / 4 1x1, 5 4x4) = PlanetDb AreaTemplate order. */
@@ -76,6 +83,8 @@ public final class PlanetData {
         Map<Integer, Long> buffs = new HashMap<>();
         Map<Integer, Level> levels = new HashMap<>();
         Map<Integer, List<int[]>> acquire = new HashMap<>();
+        List<Grade> grades = new ArrayList<>();
+        int maxGrade = 1;
         int initial = 1;
         int max = 1;
         if (root.exists(DataRoot.GAMEDB_K + "PlanetDb.bml.xml")) {
@@ -113,8 +122,22 @@ public final class PlanetData {
                 }
                 acquire.put(AREA_TYPES.indexOf(a.getAttribute("type")), ps);
             }
+            Element gl = x.first("PlanetGradeList");
+            if (gl != null && gl.hasAttribute("maxGrade")) {
+                maxGrade = Integer.parseInt(gl.getAttribute("maxGrade"));
+            }
+            for (Element g : x.all("PlanetGrade")) {
+                int[] bonus = null;
+                if (g.hasAttribute("bonusAreaType") && g.hasAttribute("bonusAreaChunkPos")) {
+                    String[] p = g.getAttribute("bonusAreaChunkPos").trim().split("\s+");
+                    bonus = new int[] {AREA_TYPES.indexOf(g.getAttribute("bonusAreaType")), Integer.parseInt(p[0]), Integer.parseInt(p[1])};
+                }
+                grades.add(new Grade(grades.size() + 1, g.hasAttribute("gradeUpLevel") ? Integer.parseInt(g.getAttribute("gradeUpLevel")) : 0,
+                        g.hasAttribute("gradeUpSeedCount") ? Integer.parseInt(g.getAttribute("gradeUpSeedCount")) : 0,
+                        g.hasAttribute("gradeUpSeedItemId") ? Long.parseLong(g.getAttribute("gradeUpSeedItemId")) : 0, bonus));
+            }
         }
-        return new Db(wells, extra, initial, buffs, levels, max, acquire);
+        return new Db(wells, extra, initial, buffs, levels, max, acquire, grades, maxGrade);
     }
 
     private static int indexOf(byte[] data, byte[] pat) {
@@ -142,6 +165,16 @@ public final class PlanetData {
     public int[] acquireCost(int type, int nth) {
         List<int[]> ps = db.get().acquire().get(type);
         return ps == null || nth < 0 || nth >= ps.size() ? null : ps.get(nth);
+    }
+
+    /** the PlanetGrade row of a grade, or null. */
+    public Grade grade(int grade) {
+        List<Grade> gs = db.get().grades();
+        return grade < 1 || grade > gs.size() ? null : gs.get(grade - 1);
+    }
+
+    public int maxGrade() {
+        return db.get().maxGrade();
     }
 
     public int maxLevel() {
@@ -200,8 +233,15 @@ public final class PlanetData {
     /** ... with the house / hill chunks of the saved planet (PuPlanetAreaChange). */
     public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, Long bgm,
                                        int[] house, int[] hill, List<int[]> added) {
+        return enterMoveZone(owner, ownerName, planetName, player, field2, flag, level, SETTINGS[1], bgm, house, hill, added);
+    }
+
+    /** ... with the planet grade (settings byte 1 = info b5: the planet's size, K 0x74657d; T1 1, PuPlanetGradeUp). */
+    public static byte[] enterMoveZone(long owner, String ownerName, String planetName, long player, long field2, int flag, int level, int grade,
+                                       Long bgm, int[] house, int[] hill, List<int[]> added) {
         byte[] settings = SETTINGS.clone();
         settings[0] = (byte) level;
+        settings[1] = (byte) grade;
         settings[2] = (byte) flag;
         int h = indexOf(settings, new byte[] {1, 1, 0, 3, 4, 0});
         settings[h + 3] = (byte) house[0];
@@ -266,7 +306,26 @@ public final class PlanetData {
 
     /** op 0x0800: furniture [u16 index][u32 item][16 B 0][u16 x][u16 y][u16 0][u16 dir] (T3 2/2). */
     public static byte[] furnitureOp(long owner, int index, long item, int x, int y, int dir) {
-        return planetOp(owner, 0x0800).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
+        return furnitureOp(owner, FURNI_INSERT, index, item, x, y, dir);
+    }
+
+    /**
+     * furniture element masks (K merge 0x4ed400 + apply 0x746ed0, 2026-10-21): 0x800 insert at number - 1 (clamped to the
+     * list end) + show, 0x1000 hide only (the list keeps it: lifted), 0x2000 delete by number + hide, 0x4000 x / y / +0x1c /
+     * rotation / size by number + show again. All carry the 30 B furniture record.
+     */
+    public static final int FURNI_INSERT = 0x0800;
+    public static final int FURNI_HIDE = 0x1000;
+    public static final int FURNI_DELETE = 0x2000;
+    public static final int FURNI_UPDATE = 0x4000;
+
+    public static byte[] furnitureOp(long owner, int mask, int index, long item, int x, int y, int dir) {
+        return planetOp(owner, mask).u16(index).u32(item).zeros(16).u16(x).u16(y).u16(0).u16(dir).toBytes();
+    }
+
+    /** op 0x8: the planet grade (info b5). */
+    public static byte[] gradeOp(long owner, int grade) {
+        return planetOp(owner, 0x8).u8(grade).toBytes();
     }
 
     /** the field soil of a new planet (T3 entry block: e8 03). */

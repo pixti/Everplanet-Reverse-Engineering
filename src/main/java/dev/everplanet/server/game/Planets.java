@@ -9,6 +9,7 @@ import dev.everplanet.server.planet.PlanetData;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.Navigation;
 import dev.everplanet.server.world.WorldMessages;
@@ -26,6 +27,8 @@ import java.util.Map;
 public final class Planets {
 
     private final GameSession s;
+    /** the furniture number picked up with PuPlanetFurniLift (being placed again), or null. */
+    private Integer lifted;
 
     Planets(GameSession s) {
         this.s = s;
@@ -73,7 +76,7 @@ public final class Planets {
             pc().setPlanetOrigin(origin);
         }
         int flag = pl.get("flag") instanceof Number n ? n.intValue() : 0;
-        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level(),
+        byte[] mz = PlanetData.enterMoveZone(pid, pc().name(), String.valueOf(pl.get("name")), pid, s.ctx().clock().zoneTick(0), flag, level(), grade(),
                 pl.get("bgm") instanceof Number b ? b.longValue() : null, areaPos(1), areaPos(2), addedAreas());
         s.setPlanetPending(true);
         s.sendMoveZone(mz, true, "gen(my planet '" + pl.get("name") + "', owner " + pid + ", T1 157 B form)");
@@ -112,8 +115,10 @@ public final class Planets {
             sendField("again after the entry - GUESS: the field's place in the entry block is UNKNOWN");
         }
         List<Map<String, Object>> furni = furniture();
+        lifted = null;
         for (int i = 0; i < furni.size(); i++) {
             Map<String, Object> f = furni.get(i);
+            f.put("no", i + 1);         // numbered 1.. again on every entry (the client list starts empty)
             s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), i + 1, num(f, "item"), (int) num(f, "x"), (int) num(f, "y"), (int) num(f, "dir")),
                     "gen(planet furniture " + num(f, "item") + " again after the entry - GUESS: the entry block form of furniture is UNKNOWN)");
         }
@@ -196,6 +201,11 @@ public final class Planets {
         return (List<Map<String, Object>>) a;
     }
 
+    /** the next free area number of an added area (house 1, hill 2). */
+    private int nextAreaNo() {
+        return 1 + (int) addedList().stream().mapToLong(e -> num(e, "no")).filter(v -> v >= 3 && v < 255).max().orElse(2);
+    }
+
     private List<int[]> addedAreas() {
         return addedList().stream().map(a -> new int[] {(int) num(a, "no"), (int) num(a, "type"), (int) num(a, "x"), (int) num(a, "y")}).toList();
     }
@@ -203,8 +213,7 @@ public final class Planets {
     /**
      * an area added in 플래닛 개발하기 (PuPlanetAreaChange mask 0x10000 = insert, the PdPlanetOp element form): the cost is the
      * PlanetAreaAcquire Param of the type's next area (field 1st / 2nd: 5 star seeds at planet level 10 ..). The new area is
-     * saved, echoed as a PdPlanetOp, the seeds go. GUESS: the insert form of the request was read from the menu data, the
-     * client's drag could not be driven - WORK.md 4.81.
+     * saved, echoed as a PdPlanetOp, the seeds go. K 2026-10-21 (user's drag): the field shows after 적용 - WORK.md 4.81.
      */
     private void addArea(int no, int type, int x, int y, long mask, byte[] rec) {
         long nth = addedList().stream().filter(a -> num(a, "type") == type).count();
@@ -217,8 +226,10 @@ public final class Planets {
             return;
         }
         List<byte[]> ents = pc().inventory().removeItem(seed, cost[0]);
+        // K sends a new area as number 255 (2026-10-21 capture: 밭 추가 -> [ff][03][0][3][3][0]); the saved area gets the next
+        // free number from 3 (house 1, hill 2), the planet is entered again after the change so the client learns it
         Map<String, Object> a = new LinkedHashMap<>();
-        a.put("no", no);
+        a.put("no", no >= 3 && no < 255 ? no : nextAreaNo());
         a.put("type", type);
         a.put("x", x);
         a.put("y", y);
@@ -256,7 +267,8 @@ public final class Planets {
      * PqPlanetLevelUp (empty, '플래닛 메뉴 > 플래닛 레벨 올리기', K 2026-10-21) -> star seeds off, level + 1: PdStatArchive
      * inventory + PdPlanetOp 0x4 [u8 level] + PrPlanetLevelUp [u32 0]. The menu shows 'character level L, star seeds n'
      * for a level L planet (K: L5 5 / 1, L6 6 / 1 while the xp rows are 5: 1, 6: 1, 7: 2): the character must be at least
-     * the planet's level and the seeds are the PlanetDb xp row of the CURRENT level (WORK.md 4.80). Refusal [u32 1] (GUESS).
+     * the planet's level and the seeds are the PlanetDb xp row of the CURRENT level (WORK.md 4.80). Refusal = [u32 result code]
+     * (K code table: 289 character level, 291 star seeds, 304 max level - LIKELY, the K Pr handler was not traced).
      */
     public void levelUp() {
         if (!s.inPlanet()) {
@@ -265,11 +277,12 @@ public final class Planets {
         int lv = level();
         PlanetData.Level row = data().level(lv);
         long seeds = row == null ? 0 : row.seedItem();
-        String refusal = row == null || lv >= data().maxLevel() ? "max level " + lv
-                : pc().level() < lv ? "character level " + pc().level() + " < " + lv
-                : pc().inventory().countOf(seeds) < row.seeds() ? "star seeds " + pc().inventory().countOf(seeds) + " < " + row.seeds() : null;
-        if (refusal != null) {
-            s.send("PrPlanetLevelUp", PacketWriter.message("PrPlanetLevelUp").u32(1).toBytes(), "gen(planet level up refused: " + refusal + ", GUESS form)");
+        int code = row == null || lv >= data().maxLevel() ? ResultCodes.PLANET_INVALID_COMMAND
+                : pc().level() < lv ? ResultCodes.PLANET_NOT_ENOUGH_LEVEL
+                : pc().inventory().countOf(seeds) < row.seeds() ? ResultCodes.PLANET_NOT_ENOUGH_STAR_SEED : ResultCodes.SUCCESS;
+        if (code != ResultCodes.SUCCESS) {
+            s.send("PrPlanetLevelUp", PacketWriter.message("PrPlanetLevelUp").u32(code).toBytes(),
+                    "gen(planet level " + lv + " up refused " + code + ": character L" + pc().level() + ", star seeds " + pc().inventory().countOf(seeds) + ")");
             return;
         }
         List<byte[]> ents = pc().inventory().removeItem(seeds, row.seeds());
@@ -486,16 +499,172 @@ public final class Planets {
             return;
         }
         List<Map<String, Object>> furni = furniture();
+        PlanetData.Level row = data().level(level());
+        if (row != null && row.maxFurniture() > 0 && furni.size() >= row.maxFurniture()) {
+            s.send("PrPlanetFurniAdd", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetFurniAdd").u32(ResultCodes.PLANET_FURNI_FULL), List.of(), null).toBytes(),
+                    "gen(furniture refused 307: " + furni.size() + " placed, planet level " + level() + " allows " + row.maxFurniture() + ")");
+            return;
+        }
+        int no = 1 + (int) furni.stream().mapToLong(e -> num(e, "no")).max().orElse(0);
         Map<String, Object> f = new LinkedHashMap<>();
+        f.put("no", no);
         f.put("item", item);
         f.put("x", x);
         f.put("y", y);
         f.put("dir", dir);
         furni.add(f);
         List<byte[]> ents = pc().inventory().remove(slot, 1).entries();
-        s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), furni.size(), item, x, y, dir), "gen(furniture " + item + " at " + x + "," + y + ", T3 form)");
+        s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), no, item, x, y, dir), "gen(furniture " + no + ": " + item + " at " + x + "," + y + ", T3 form)");
         s.send("PrPlanetFurniAdd", StatArchive.inventoryBlock(PacketWriter.message("PrPlanetFurniAdd").u32(0), ents, null).toBytes(), "gen(furniture slot " + slot + " -1)");
         s.save("planet furniture");
+    }
+
+    private Map<String, Object> furnitureNo(int no) {
+        return furniture().stream().filter(f -> num(f, "no") == no).findFirst().orElse(null);
+    }
+
+    private void sendFurniture(int mask, Map<String, Object> f, String why) {
+        s.send("PdPlanetOp", PlanetData.furnitureOp(s.playerId(), mask, (int) num(f, "no"), num(f, "item"), (int) num(f, "x"), (int) num(f, "y"),
+                (int) num(f, "dir")), "gen(furniture " + num(f, "no") + " " + why + ")");
+    }
+
+    /**
+     * PuPlanetFurniLift [u16 furniture number][2 B] (K 0x74e250, the 4 B struct copied as is): the furniture is picked up to be
+     * placed again - hidden with PdPlanetOp 0x1000 (the client list keeps it). No answer class (Pu). GUESS: whether the
+     * original server hid it or the client did by itself is not known.
+     */
+    public void furnitureLift(byte[] body) {
+        if (!s.inPlanet() || body.length < 6) {
+            return;
+        }
+        int no = new PacketReader(body, 4).u16();
+        Map<String, Object> f = furnitureNo(no);
+        if (f == null) {
+            s.log("PuPlanetFurniLift " + no + ": no such furniture");
+            return;
+        }
+        lifted = no;
+        sendFurniture(PlanetData.FURNI_HIDE, f, "lifted");
+    }
+
+    /**
+     * PuPlanetFurniChange (K 0x74e3d0 / 0x74e320, a 20 B struct copied as is): [u8 1][3 B][i32 x][i32 y][i32 z][u8 rotation][u8 size][2 B]
+     * = the lifted furniture put down (world position x 4 rounded, 0x586be0 = the PqPlanetFurniAdd units), [u8 0][19 B] = put
+     * back (the deploy mode left). Answer PdPlanetOp 0x4000 (update + show) with the new / the old place (GUESS).
+     */
+    public void furnitureChange(byte[] body) {
+        if (!s.inPlanet() || body.length < 24 || lifted == null) {
+            return;
+        }
+        Map<String, Object> f = furnitureNo(lifted);
+        lifted = null;
+        if (f == null) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int kind = r.u8();
+        r.u8();
+        r.u16();
+        int x = (int) r.u32();
+        int y = (int) r.u32();
+        r.u32();
+        int rot = r.u8();
+        int size = r.u8();
+        if (kind == 1) {
+            f.put("x", x);
+            f.put("y", y);
+            f.put("dir", rot | size << 8);
+            s.save("planet furniture moved");
+        }
+        sendFurniture(PlanetData.FURNI_UPDATE, f, kind == 1 ? "moved to " + x + "," + y : "put back");
+    }
+
+    /**
+     * PqPlanetDeployingFurniRecall [u16 furniture number][2 B] (K 0x74e550: the furniture being placed goes to the bag) and
+     * PqPlanetFurniBatchRecall [u32 n][u16 number x n] (K 0x74e690, writer 0x625e10): PdPlanetOp 0x2000 (delete) each +
+     * Pr [u32 code][inventory block] (both readers are the PrPlanetFurniAdd one, 0x2e8 B objects). Bag full: 149, the rest stays.
+     */
+    public void furnitureRecall(byte[] body, boolean batch) {
+        String cls = batch ? "PrPlanetFurniBatchRecall" : "PrPlanetDeployingFurniRecall";
+        if (!s.inPlanet() || body.length < 6) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        List<Integer> nos = new java.util.ArrayList<>();
+        if (batch) {
+            long n = r.u32();
+            for (int i = 0; i < n && r.remaining() >= 2; i++) {
+                nos.add(r.u16());
+            }
+        } else {
+            nos.add(r.u16());
+        }
+        List<byte[]> ents = new java.util.ArrayList<>();
+        int code = ResultCodes.SUCCESS;
+        for (int no : nos) {
+            Map<String, Object> f = furnitureNo(no);
+            if (f == null) {
+                continue;
+            }
+            Inventory.AddResult ar = pc().inventory().add(num(f, "item"), 1);
+            if (ar.added() == 0) {
+                code = ResultCodes.INVEN_FULL;
+                break;
+            }
+            ents.addAll(ar.entries());
+            furniture().remove(f);
+            if (lifted != null && lifted == no) {
+                lifted = null;
+            }
+            sendFurniture(PlanetData.FURNI_DELETE, f, "recalled to the bag");
+        }
+        s.send(cls, StatArchive.inventoryBlock(PacketWriter.message(cls).u32(code), ents, null).toBytes(),
+                "gen(furniture " + nos + " recalled, code " + code + ")");
+        s.save("planet furniture recalled");
+    }
+
+    /** the own planet's grade (info b5, PlanetDb initialGrade 1). */
+    int grade() {
+        return own().get("grade") instanceof Number n ? n.intValue() : 1;
+    }
+
+    /**
+     * PuPlanetGradeUp (empty, '플래닛 메뉴 > 플래닛 키우기'): the PlanetGrade row of the current grade - planet level >= gradeUpLevel
+     * and gradeUpSeedCount star seeds (1 -> 2: 40, 400). Grown: seeds off (PdStatArchive), grade + 1 (PdPlanetOp 0x8), the
+     * row's bonus area (1 -> 2: a lake at chunk (9, 3)) added, PdPlanetGradeUp [u32 0] and the planet entered again (its size
+     * and the new area are entry-block things). Refused: PdPlanetGradeUp [u32 code] - the K handler 0x7a8620 shows the code's
+     * message when it is not 0 (CONFIRMED); the codes (290 planet level, 291 star seeds, 304 max grade) LIKELY.
+     */
+    public void gradeUp() {
+        if (!s.inPlanet()) {
+            return;
+        }
+        int g = grade();
+        PlanetData.Grade row = data().grade(g);
+        long seed = row == null ? 0 : row.seedItem();
+        int code = row == null || g >= data().maxGrade() || row.upLevel() == 0 ? ResultCodes.PLANET_INVALID_COMMAND
+                : level() < row.upLevel() ? ResultCodes.PLANET_NOT_ENOUGH_PLANET_LEVEL
+                : pc().inventory().countOf(seed) < row.upSeeds() ? ResultCodes.PLANET_NOT_ENOUGH_STAR_SEED : ResultCodes.SUCCESS;
+        if (code != ResultCodes.SUCCESS) {
+            s.send("PdPlanetGradeUp", PacketWriter.message("PdPlanetGradeUp").u32(code).toBytes(),
+                    "gen(planet grade " + g + " up refused " + code + ": planet level " + level() + ", star seeds " + pc().inventory().countOf(seed) + ")");
+            return;
+        }
+        List<byte[]> ents = pc().inventory().removeItem(seed, row.upSeeds());
+        own().put("grade", g + 1);
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(planet grade up: star seeds -" + row.upSeeds() + ")");
+        s.send("PdPlanetOp", PlanetData.gradeOp(s.playerId(), g + 1), "gen(planet grade " + g + " -> " + (g + 1) + ")");
+        if (row.bonusArea() != null && row.bonusArea()[0] > 0) {
+            Map<String, Object> a = new LinkedHashMap<>();
+            a.put("no", nextAreaNo());
+            a.put("type", row.bonusArea()[0]);
+            a.put("x", row.bonusArea()[1]);
+            a.put("y", row.bonusArea()[2]);
+            addedList().add(a);
+        }
+        s.send("PdPlanetGradeUp", PacketWriter.message("PdPlanetGradeUp").u32(ResultCodes.SUCCESS).toBytes(), "gen(planet grade up ok)");
+        s.save("planet grade up");
+        enter(s.playerId());
     }
 
     /** PqPlanetLeave -> PrPlanetLeave [0] + PdChaMoveZone back to the place left. */
