@@ -73,7 +73,9 @@ public final class MapEntry {
                 out.add(new Packet("PdPortalAppear", p.appear(), "world(portal " + p.index() + " -> " + p.targetRaw() + ") [no snapshot]"));
             }
             for (Spawns.Reactor r : ms.reactors().values()) {
-                out.add(new Packet("PdReactorAppear", r.appear(clock), "world(reactor " + r.index() + " " + r.reactorId() + ") [no snapshot]"));
+                if (!r.clearReward()) {        // the clear chests come at the clear (Dungeons.clear)
+                    out.add(new Packet("PdReactorAppear", r.appear(clock), "world(reactor " + r.index() + " " + r.reactorId() + ") [no snapshot]"));
+                }
             }
             for (Spawns.Monster m : ms.monsters().values()) {
                 out.add(new Packet("PcMonsterAppear", m.appear(), String.format("world(monster %d L%d HP %s %s) [no snapshot]",
@@ -167,6 +169,10 @@ public final class MapEntry {
         if (ms == null || !(snapshots.has(mapId) || uncapturedMaps)) {
             return new LinkedHashMap<>();
         }
-        return new LinkedHashMap<>(ms.reactors());
+        Map<Long, Spawns.Reactor> out = new LinkedHashMap<>(ms.reactors());
+        if (!snapshots.has(mapId)) {
+            out.values().removeIf(Spawns.Reactor::clearReward);
+        }
+        return out;
     }
 }

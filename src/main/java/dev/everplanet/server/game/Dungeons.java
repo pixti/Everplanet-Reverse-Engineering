@@ -35,6 +35,8 @@ public final class Dungeons {
         final Long origin;
         /** the chosen difficulty (DunNormalTable EachDifficultyData 1..4). */
         int difficulty = 1;
+        /** the clear chest was opened (one reward a run). */
+        boolean rewarded;
 
         Run(long map, long id, int layer, Long origin) {
             this.map = map;
@@ -302,6 +304,13 @@ public final class Dungeons {
         }
         s.reactors().zoneSignal("clear", called);
         MapState ms = s.services().world().map(run.map);
+        // the clear chests (tag dungeonClearReward, 5 placed): one for one player (T3 #17 '인원수만큼 상자', the rest stay hidden)
+        if (ms != null && !s.services().navigation().hasSnapshot(run.map)) {
+            ms.reactors().values().stream().filter(Spawns.Reactor::clearReward).findFirst().ifPresent(r -> {
+                s.reactors().putSpawn(r);
+                s.send("PdReactorAppear", r.appear(s.ctx().clock().tickMs()), "gen(dungeon clear chest " + r.reactorId() + " 0x" + Long.toHexString(r.inst()) + ")");
+            });
+        }
         // exit position: the reactor whose 'clear' state shows the exit-gate model (i1 5010037 = T1 1/1); other dungeons:
         // next to the player (position UNKNOWN, localhost choice)
         Spawns.Reactor gate = ms.reactors().values().stream().filter(r -> gateModel(r.reactorId())).findFirst().orElse(null);
@@ -381,6 +390,13 @@ public final class Dungeons {
 
     /** PiGiveDungeonReward (T1 i1 chest 1/1): ONE archive = money + an equipment item by pb + 1 star seed. */
     void giveReward() {
+        if (run != null && run.rewarded) {
+            s.log("dungeon reward: already given in this run");
+            return;
+        }
+        if (run != null) {
+            run.rewarded = true;
+        }
         Long id = run == null ? null : run.id;
         DungeonData.Reward t = id == null ? null : data().reward(id, run.difficulty);
         if (t == null) {

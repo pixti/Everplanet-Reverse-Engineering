@@ -64,6 +64,11 @@ public final class Spawns {
         public byte[] appear(long clock) {
             return WorldMessages.reactorAppear(inst, reactorId, ordinal, pos, orient, scale, clock);
         }
+
+        /** a dungeon's clear reward chest (map file tag="dungeonClearReward": one per party member, 5 placed) - shown at the clear. */
+        public boolean clearReward() {
+            return attrs != null && "dungeonClearReward".equals(attrs.get("tag"));
+        }
     }
 
     /** a map file barrel / box. */

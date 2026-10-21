@@ -114,6 +114,11 @@ public final class Reactors {
         zone.forEach((i, r) -> live.put(i, new Live(i, r.reactorId(), r, null)));
     }
 
+    /** a map reactor that becomes live later (the clear reward chest). */
+    void putSpawn(Spawns.Reactor r) {
+        live.put(r.inst(), new Live(r.inst(), r.reactorId(), r, null));
+    }
+
     void put(long inst, long reactorId, byte[] appear) {
         live.put(inst, new Live(inst, reactorId, null, appear));
     }
