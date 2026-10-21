@@ -56,14 +56,18 @@ public final class Planets {
         return p;
     }
 
-    /** PuPlanetEnter [owner][0] -> PdChaMoveZone 157 B (T1 form). */
+    /**
+     * PuPlanetEnter [owner][0] -> PdChaMoveZone 157 B (T1 form). Refused: PdPlanetEnter [u32 code][u32 owner] (T3 form: 274 / 280,
+     * success [0][owner] before the move) - the K handler 0x7a7f60 clears the client's 'moving' flag and shows the code's
+     * message when the code is not 0 (CONFIRMED); without it the client keeps waiting.
+     */
     public void enter(long owner) {
         long pid = s.playerId();
-        if (owner != pid && owner != pc().charId()) {
-            s.log("PuPlanetEnter owner " + owner + ": other players planets do not exist on localhost - not answered");
-            return;
-        }
-        if (pc().isDead()) {
+        int code = owner != pid && owner != pc().charId() ? ResultCodes.PLANET_CHAR_NOT_FOUND
+                : pc().isDead() ? ResultCodes.PLANET_CANNOT_MOVE_WHEN_DEAD : ResultCodes.SUCCESS;
+        if (code != ResultCodes.SUCCESS) {
+            s.send("PdPlanetEnter", PacketWriter.message("PdPlanetEnter").u32(code).u32(owner).toBytes(),
+                    "gen(planet entry refused " + code + (code == ResultCodes.PLANET_CHAR_NOT_FOUND ? ": other players do not exist on localhost" : ": dead") + ")");
             return;
         }
         Map<String, Object> pl = own();
@@ -783,13 +787,14 @@ public final class Planets {
         }
     }
 
-    /** PuPlanetEnterByCname [wstr name] ('이름으로 플래닛 방문'): the own name enters the own planet; other players do not exist here. */
+    /** PuPlanetEnterByCname [wstr name] ('이름으로 플래닛 방문'): the own name enters the own planet; another name gets PdPlanetEnter [283][0]. */
     public void enterByName(byte[] body) {
         String name = body.length >= 8 ? PacketReader.afterHash(body).wstr() : "";
         if (name.equals(pc().name())) {
             enter(s.playerId());
         } else {
-            s.log("PuPlanetEnterByCname '" + name + "': other players' planets do not exist on localhost - not answered");
+            s.send("PdPlanetEnter", PacketWriter.message("PdPlanetEnter").u32(ResultCodes.PLANET_CHAR_NOT_FOUND).u32(0).toBytes(),
+                    "gen(planet of '" + name + "' refused 283: other players do not exist on localhost)");
         }
     }
 

@@ -141,6 +141,10 @@ class PlanetFurnitureTest {
             assertEquals(304, new PacketReader(only(game.exchange(PacketWriter.message("PqPlanetBoardDelete").u32(owner).u32(2).toBytes()),
                     "PrPlanetBoardDelete"), 4).u32());
 
+            // another player's planet: PdPlanetEnter [283 charNotFound][owner]
+            assertEquals(hex(PacketWriter.message("PdPlanetEnter").u32(283).u32(12345).toBytes()),
+                    hex(only(game.exchange(PacketWriter.message("PuPlanetEnter").u32(12345).u32(0).toBytes()), "PdPlanetEnter")));
+
             // grade up: planet level 5 < 40 -> PdPlanetGradeUp [290]
             List<byte[]> grade = game.exchange(PacketWriter.message("PuPlanetGradeUp").toBytes());
             assertEquals(1, grade.size());

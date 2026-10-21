@@ -64,6 +64,10 @@ class DungeonDifficultyTest {
             c.read();
             c.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
             c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
+            // a dungeon without maps: PdEnterDungeon [21 zoneEnterNotExist][dungeon][0] (the client's moving flag is cleared)
+            List<byte[]> no = c.exchange(PacketWriter.message("PuEnterDungeon").u32(0).u32(9999).u32(1).toBytes());
+            assertEquals(java.util.HexFormat.of().formatHex(PacketWriter.message("PdEnterDungeon").u32(21).u32(9999).u32(0).toBytes()),
+                    java.util.HexFormat.of().formatHex(no.get(0)));
             for (int flag : new int[] {1, 2}) {
                 List<WorldMessages.MonsterAppear> ms = enter(c, flag);
                 assertFalse(ms.isEmpty(), "monsters of dungeon 3");

@@ -9,7 +9,11 @@ public final class ResultCodes {
 
     public static final int SUCCESS = 0;
     public static final int FAIL = 1;
+    public static final int ZONE_ENTER_NOT_EXIST = 21;
+    public static final int CANNOT_WHEN_DEAD = 23;
     public static final int INVEN_FULL = 149;
+    public static final int PLANET_CANNOT_MOVE_WHEN_DEAD = 273;
+    public static final int PLANET_CHAR_NOT_FOUND = 283;
     public static final int PLANET_NOT_IN_PLANET = 285;
     public static final int PLANET_NOT_OWNER = 286;
     public static final int PLANET_INVALID_AREA = 288;

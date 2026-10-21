@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.everplanet.server.data.Json;
 import dev.everplanet.server.dungeon.DungeonData;
 import dev.everplanet.server.item.Inventory;
+import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.world.MapIds;
 import dev.everplanet.server.world.MapState;
@@ -101,6 +103,7 @@ public final class Dungeons {
      */
     public void enter(long portal, long dungeon, long flag) {
         if (s.player().isDead()) {
+            refuse(dungeon, ResultCodes.CANNOT_WHEN_DEAD, "dead");
             return;
         }
         Spawns.Portal wp = s.services().world().portal(portal);
@@ -110,7 +113,7 @@ public final class Dungeons {
         }
         Long mid = s.services().world().dungeonByGroup(n);
         if (mid == null) {
-            s.log(String.format("PuEnterDungeon portal 0x%08X dungeon %d: no map for group i%d - not answered", portal, dungeon, n));
+            refuse(dungeon, ResultCodes.ZONE_ENTER_NOT_EXIST, String.format("portal 0x%08X: no map for group i%d", portal, n));
             return;
         }
         Long origin = s.curMap() != null ? s.curMap() : (s.player().savedMap() == null ? 0L : s.player().savedMap().longValue());
@@ -122,6 +125,15 @@ public final class Dungeons {
 
     void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos) {
         enterMap(mid, dungeon, why, origin, fresh, pos, 1);
+    }
+
+    /**
+     * PdEnterDungeon [u32 code][u32 dungeon][u32 0] (T3 3/3: 331 dungeonEnterAlreadyStarted): the K handler 0x7a7910 clears
+     * the client's 'moving' flag and shows the code's message (329 with the dungeon's name) - CONFIRMED.
+     */
+    private void refuse(long dungeon, int code, String why) {
+        s.send("PdEnterDungeon", PacketWriter.message("PdEnterDungeon").u32(code).u32(dungeon).u32(0).toBytes(),
+                "gen(dungeon " + dungeon + " entry refused " + code + ": " + why + ")");
     }
 
     void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos, int difficulty) {
