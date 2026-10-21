@@ -34,7 +34,15 @@ public final class DungeonData {
     }
 
     /** rewards by difficulty (EachDifficultyData; the first one of a difficulty when a raid lists one per layer). */
-    private record Dungeon(String name, String entrance, List<List<Mission>> layers, Map<Integer, Reward> rewards, boolean raid) {
+    private record Dungeon(String name, String entrance, List<List<Mission>> layers, Map<Integer, Reward> rewards, boolean raid,
+                           Entry entry) {
+    }
+
+    /**
+     * entry rules of a dungeon (DunNormalTable): baseMinLevel, baseTicketId (1 used a new entry), enterableCountPerDay
+     * (0 = no limit), requiredDungeonId (cleared before), the difficulties marked isNoCountNoTicket (raid difficulty 4).
+     */
+    public record Entry(String name, int minLevel, Long ticket, int perDay, Long required, java.util.Set<Integer> free) {
     }
 
     private final Lazy<Map<Long, Dungeon>> table;
@@ -59,13 +67,21 @@ public final class DungeonData {
                 layers.add(ms);
             }
             Map<Integer, Reward> rewards = new java.util.TreeMap<>();
+            java.util.Set<Integer> free = new java.util.TreeSet<>();
             for (Element ed : XmlFile.all(d, "EachDifficultyData")) {
                 int diff = (int) num(ed.getAttribute("difficulty"), 1);
+                if ("1".equals(ed.getAttribute("isNoCountNoTicket"))) {
+                    free.add(diff);
+                }
                 Element rw = XmlFile.first(ed, "DungeonRewardTable");
                 rewards.putIfAbsent(diff, rw == null ? null : reward(rw));
             }
+            String ticket = d.getAttribute("baseTicketId");
+            String req = d.getAttribute("requiredDungeonId");
+            Entry entry = new Entry(d.getAttribute("name"), (int) num(d.getAttribute("baseMinLevel"), 0), ticket.isEmpty() ? null : Long.parseLong(ticket),
+                    (int) num(d.getAttribute("enterableCountPerDay"), 0), req.isEmpty() ? null : Long.parseLong(req), free);
             out.put(Long.parseLong(d.getAttribute("id")), new Dungeon(d.getAttribute("name"), d.getAttribute("entranceMapId"), layers, rewards,
-                    "1".equals(d.getAttribute("baseIsForRaid"))));
+                    "1".equals(d.getAttribute("baseIsForRaid")), entry));
         }
         return out;
     }
@@ -113,6 +129,12 @@ public final class DungeonData {
     public java.util.Set<Integer> difficulties(long dungeon) {
         Dungeon d = table.get().get(dungeon);
         return d == null ? java.util.Set.of(1) : d.rewards().keySet();
+    }
+
+    /** the entry rules of a dungeon, or null. */
+    public Entry entry(long dungeon) {
+        Dungeon d = table.get().get(dungeon);
+        return d == null ? null : d.entry();
     }
 
     /** baseIsForRaid="1" (원더랜드, 검은 궁전, 얼음 성 ..): XP / money use the RaidDungeonDifficulty rates. */

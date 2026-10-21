@@ -64,6 +64,10 @@ public class CharacterSave {
     public Integer rebirthUses;
     public String rebirthDay;
     public String vitalityDay;
+    /** dungeons cleared at least once (requiredDungeonId), entries of the day (enterableCountPerDay) and that day. */
+    public List<Long> dungeonClears;
+    public Map<String, Integer> dungeonEntries;
+    public String dungeonDay;
     public List<Integer> listLook;
     public Map<String, Integer> look;
     public String created;

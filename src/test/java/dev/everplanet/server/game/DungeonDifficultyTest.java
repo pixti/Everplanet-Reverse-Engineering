@@ -30,6 +30,17 @@ class DungeonDifficultyTest {
     Path saves;
 
     @Test
+    void entryRules() {
+        DungeonData d = new DungeonData(new DataRoot(ReferenceData.root()));
+        DungeonData.Entry wonder = d.entry(42);
+        assertEquals(60, wonder.minLevel());
+        assertEquals(203054001L, wonder.ticket());
+        assertTrue(wonder.free().contains(4), "difficulty 4: isNoCountNoTicket");
+        assertEquals(1, d.entry(45).perDay(), "검은 궁전 once a day");
+        assertEquals(7L, d.entry(8).required(), "용암 동굴 after dungeon 7");
+    }
+
+    @Test
     void ratesAndTables() {
         DataRoot root = new DataRoot(ReferenceData.root());
         CombatData c = new CombatData(root, new SkillData(root));
@@ -60,7 +71,11 @@ class DungeonDifficultyTest {
     void chosenDifficultyScalesMonsterHp() throws IOException {
         DataRoot root = new DataRoot(ReferenceData.root());
         CombatData combat = new CombatData(root, new SkillData(root));
-        try (GameServer server = TestServers.start(saves); TestClient c = new TestClient(server.port())) {
+        // the template character is L1 (dungeon 3 needs 10): the saved character 899 (L48)
+        dev.everplanet.server.config.ServerConfig.Builder cfg = TestServers.config(saves);
+        cfg.game.importSaves = ReferenceData.require("tools/local_server/saves");
+        cfg.game.save = true;            // reads the copied saves (writes go to the temp folder)
+        try (GameServer server = GameServer.start(cfg.build()); TestClient c = new TestClient(server.port())) {
             c.read();
             c.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
             c.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
@@ -68,6 +83,9 @@ class DungeonDifficultyTest {
             List<byte[]> no = c.exchange(PacketWriter.message("PuEnterDungeon").u32(0).u32(9999).u32(1).toBytes());
             assertEquals(java.util.HexFormat.of().formatHex(PacketWriter.message("PdEnterDungeon").u32(21).u32(9999).u32(0).toBytes()),
                     java.util.HexFormat.of().formatHex(no.get(0)));
+            // 이타카 10레벨 영웅 수련장 (50) needs the ticket 203054012: 341
+            assertEquals(java.util.HexFormat.of().formatHex(PacketWriter.message("PdEnterDungeon").u32(341).u32(50).u32(0).toBytes()),
+                    java.util.HexFormat.of().formatHex(c.exchange(PacketWriter.message("PuEnterDungeon").u32(0).u32(50).u32(1).toBytes()).get(0)));
             for (int flag : new int[] {1, 2}) {
                 List<WorldMessages.MonsterAppear> ms = enter(c, flag);
                 assertFalse(ms.isEmpty(), "monsters of dungeon 3");

@@ -117,14 +117,50 @@ public final class Dungeons {
             return;
         }
         Long origin = s.curMap() != null ? s.curMap() : (s.player().savedMap() == null ? 0L : s.player().savedMap().longValue());
-        int diff = flag > 0 && data().difficulties(n).contains((int) flag) ? (int) flag
-                : flag == 0 && run != null && run.id == dungeon ? run.difficulty : 1;
+        boolean again = flag == 0 && run != null && run.id == dungeon;      // the instance the player left (no new charge)
+        int diff = flag > 0 && data().difficulties(n).contains((int) flag) ? (int) flag : again ? run.difficulty : 1;
+        if (!again && !admit(dungeon, diff)) {
+            return;
+        }
         enterMap(mid, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag %d -> difficulty %d", portal, dungeon, flag, diff), origin, true, null,
                 diff);
     }
 
     void enterMap(long mid, long dungeon, String why, Long origin, boolean fresh, double[] pos) {
         enterMap(mid, dungeon, why, origin, fresh, pos, 1);
+    }
+
+    /**
+     * the entry rules of a new run (DunNormalTable; codes of the K table): character level < baseMinLevel 324,
+     * requiredDungeonId not cleared 329 (the K handler names both dungeons), enterableCountPerDay used 340, no baseTicketId
+     * item 341. A difficulty with isNoCountNoTicket skips the count and the ticket. Passed: the ticket goes, the entry counts
+     * (T3 notice 2026-10-09: tickets of raids · 영웅 수련장 · 황금 토토 방, the day's count also for party members, no charge
+     * for going back into the same instance). false = refused (answered).
+     */
+    private boolean admit(long dungeon, int difficulty) {
+        DungeonData.Entry e = data().entry(dungeon);
+        if (e == null) {
+            return true;
+        }
+        var pc = s.player();
+        String today = java.time.LocalDate.now().toString();
+        boolean free = e.free().contains(difficulty);
+        int code = pc.level() < e.minLevel() ? 324
+                : e.required() != null && !pc.dungeonCleared(e.required()) ? 329
+                : !free && e.perDay() > 0 && pc.dungeonEntries(dungeon, today) >= e.perDay() ? 340
+                : !free && e.ticket() != null && pc.inventory().countOf(e.ticket()) < 1 ? 341 : 0;
+        if (code != 0) {
+            refuse(dungeon, code, String.format("%s: level %d / min %d, required %s, today %d / %d, ticket %s", e.name(), pc.level(), e.minLevel(),
+                    e.required(), pc.dungeonEntries(dungeon, today), e.perDay(), e.ticket()));
+            return false;
+        }
+        if (!free && e.ticket() != null) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), pc.inventory().removeItem(e.ticket(), 1)), "gen(dungeon " + dungeon + " ticket " + e.ticket() + " used)");
+        }
+        if (!free && e.perDay() > 0) {
+            pc.countDungeonEntry(dungeon, today);
+        }
+        return true;
     }
 
     /**
@@ -244,8 +280,9 @@ public final class Dungeons {
 
     private void clear() {
         run.cleared = true;
-        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 1), "gen(dungeon " + run.id + " clear)");
-        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, 1, 0), "gen(dungeon " + run.id + " clear, second form)");
+        s.player().markDungeonCleared(run.id);
+        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, run.difficulty, 1), "gen(dungeon " + run.id + " clear)");
+        s.send("PdDungeonClear", DungeonData.clear(run.id, run.layer, run.difficulty, 0), "gen(dungeon " + run.id + " clear, second form)");
         s.send("PdDunNormalResult", DungeonData.result(), "gen(dungeon result, T1 values - meaning UNKNOWN)");
         AchievementHandlers.count(s, AchievementHandlers.DUNGEON_NORMAL_COUNT, run.id, 1, false);
         s.send("PdDungeonRankUpdate", DungeonData.rankUpdate(), "gen(dungeon rank, T1 value - meaning UNKNOWN)");

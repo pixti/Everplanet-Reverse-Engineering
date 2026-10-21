@@ -91,6 +91,9 @@ public final class PlayerCharacter {
     private int rebirthUses;
     private String rebirthDay;
     private String vitalityDay;
+    private final java.util.Set<Long> dungeonClears = new java.util.TreeSet<>();
+    private final Map<Long, Integer> dungeonEntries = new java.util.TreeMap<>();
+    private String dungeonDay;
 
     // my planet
     private Map<String, Object> planet;
@@ -198,6 +201,13 @@ public final class PlayerCharacter {
         c.rebirthUses = s.rebirthUses != null ? s.rebirthUses : REBIRTH_USES_MAX;
         c.rebirthDay = s.rebirthDay;
         c.vitalityDay = s.vitalityDay;
+        if (s.dungeonClears != null) {
+            c.dungeonClears.addAll(s.dungeonClears);
+        }
+        if (s.dungeonEntries != null) {
+            s.dungeonEntries.forEach((k, v) -> c.dungeonEntries.put(Long.parseLong(k), v));
+        }
+        c.dungeonDay = s.dungeonDay;
         c.professions.load(s.professions, s.recipes, s.professionPractice);
         c.mailbox.load(s.posts, s.attendance);
         c.wallet.load(s);
@@ -270,6 +280,16 @@ public final class PlayerCharacter {
         s.rebirthUses = rebirthUses;
         s.rebirthDay = rebirthDay;
         s.vitalityDay = vitalityDay;
+        s.dungeonClears = dungeonClears.isEmpty() ? null : new ArrayList<>(dungeonClears);
+        if (dungeonEntries.isEmpty()) {
+            s.dungeonEntries = null;
+        } else {
+            s.dungeonEntries = new TreeMap<>();
+            for (Map.Entry<Long, Integer> e : dungeonEntries.entrySet()) {
+                s.dungeonEntries.put(Long.toString(e.getKey()), e.getValue());
+            }
+        }
+        s.dungeonDay = dungeonDay;
         s.listLook = listLook;
         s.look = look;
         s.created = created;
@@ -647,6 +667,28 @@ public final class PlayerCharacter {
 
     public synchronized void setWaypointUses(int n) {
         waypointUses = n;
+    }
+
+    public synchronized boolean dungeonCleared(long dungeon) {
+        return dungeonClears.contains(dungeon);
+    }
+
+    public synchronized void markDungeonCleared(long dungeon) {
+        dungeonClears.add(dungeon);
+    }
+
+    /** today's entries of a dungeon (the counts start again on a new local day). */
+    public synchronized int dungeonEntries(long dungeon, String today) {
+        if (!today.equals(dungeonDay)) {
+            dungeonDay = today;
+            dungeonEntries.clear();
+        }
+        return dungeonEntries.getOrDefault(dungeon, 0);
+    }
+
+    public synchronized void countDungeonEntry(long dungeon, String today) {
+        dungeonEntries(dungeon, today);
+        dungeonEntries.merge(dungeon, 1, Integer::sum);
     }
 
     public synchronized int rebirthUses() {
