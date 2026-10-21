@@ -53,6 +53,7 @@ public final class MovementHandlers {
                 .register("PuChaMoveSceneProgress", (c, b) -> sceneProgress(c.game(), b))
                 .register("PuChaEsNotify", (c, b) -> esNotify(c.game(), b))
                 .register("PuCharRebirth", (c, b) -> rebirth(c.game(), b))
+                .register("PuStuckOut", (c, b) -> stuckOut(c.game(), b))
                 .register("PuPlanetEnter", (c, b) -> c.game().planets().enter(PlanetData.enterOwner(b)))
                 .register("PqPlanetLeave", (c, b) -> c.game().planets().leave())
                 .register("PqPlanetCreate", (c, b) -> c.game().planets().create(b))
@@ -408,6 +409,21 @@ public final class MovementHandlers {
     }
 
     // ---- revive -----------------------------------------------------------------------------------------------------------
+
+    /**
+     * PuStuckOut [f32 x][f32 y][f32 z][u8 0][u8 0][u8 n][u8 0] ('고객지원 > 끼인 경우 빠져나오기'; K 2026-10-21 2/2: the
+     * player's position, n 0x64 / 0x74 - varies, meaning UNKNOWN). The client shows '끼인 상태가 아닙니다' by itself and
+     * expects no answer; a first try that moved the player to '#start' on an unknown n moved him while not stuck, so
+     * the request is only logged (the stuck judgement of the original server is not known).
+     */
+    private void stuckOut(GameSession s, byte[] body) {
+        if (body.length < 20) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        s.log(String.format("PuStuckOut at (%.1f, %.1f, %.1f) tail 0x%08X: logged only (stuck rule UNKNOWN, console 'unstuck' moves)", r.f32(),
+                r.f32(), r.f32(), r.u32()));
+    }
 
     /**
      * PuCharRebirth [kind]: 1 town (MapDb rebirthMapId '#start', CONFIRMED 1/1), 2 here (death x, y, z 0.0, T1 1/1),

@@ -96,7 +96,10 @@ class EntryFlowReplayTest {
             expect(game.exchange(fx.c2s(GAME_RETURN, "PqChaList", 0)), hex(character.path("prChaList_template").asText()));
             List<byte[]> sel = game.exchange(fx.c2s(WORLD_SELECT, "PqChaSelect", 0));
             assertEquals(2, sel.size());
-            assertArrayEquals(hex(character.path("prChaSelect_template_bag24").asText()), sel.get(0));
+            var root = new dev.everplanet.server.data.DataRoot(ReferenceData.root());
+            var kr = new dev.everplanet.server.character.ChaSelectSerializer(root, 24)
+                    .hidingAchievements(new java.util.HashSet<>(dev.everplanet.server.protocol.LoginContent.korean(root).achievements()));
+            assertArrayEquals(kr.serialize(kr.defaultSave()), sel.get(0), "the template without the Korean hidden achievements (4.78)");
             reselectToken = Arrays.copyOfRange(sel.get(1), 4 + 8 + 5, 4 + 8 + 5 + 32);
         }
         try (TestClient again = connect()) {
@@ -181,7 +184,13 @@ class EntryFlowReplayTest {
                 case "PqUserPin2Register" -> expect(got, fx.s2c(WORLD_FIRST, "PrUserPin2Register", 0));
                 case "PqChaSelect" -> {
                     assertEquals(2, got.size());
-                    assertArrayEquals(hex(character.path("prChaSelect_template_bag24").asText()), got.get(0));
+                    // the template without the achievements Korea hides (WORK.md 4.78); the unfiltered bytes = Python
+                    var root = new dev.everplanet.server.data.DataRoot(ReferenceData.root());
+                    var plain = new dev.everplanet.server.character.ChaSelectSerializer(root, 24);
+                    var kr = new dev.everplanet.server.character.ChaSelectSerializer(root, 24)
+                            .hidingAchievements(new java.util.HashSet<>(dev.everplanet.server.protocol.LoginContent.korean(root).achievements()));
+                    assertArrayEquals(hex(character.path("prChaSelect_template_bag24").asText()), plain.serialize(plain.defaultSave()));
+                    assertArrayEquals(kr.serialize(kr.defaultSave()), got.get(0));
                     assertEquals(49, got.get(1).length);
                 }
                 case "PuChaEnterServer" -> assertEquals(62, single(got, "PdChaMoveZone").length);

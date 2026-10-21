@@ -264,7 +264,9 @@ public final class Planets {
 
     /** PqPlanetAreaCommand [u32 kind][command] -> PrPlanetAreaCommand [u32 305][15 B 0][u8 0]: refused (T3 bgmPlay 1/1). */
     public void areaCommand(byte[] body) {
-        String cmd = new String(body, 8, Math.max(0, Math.min(16, body.length - 8)), java.nio.charset.StandardCharsets.US_ASCII).replace("\u0000", "").trim();
+        // a body without the command text (fuzz: 5 / 6 B bodies threw StringIndexOutOfBounds)
+        String cmd = body.length <= 8 ? "" : new String(body, 8, Math.min(16, body.length - 8), java.nio.charset.StandardCharsets.US_ASCII)
+                .replace("\u0000", "").trim();
         if ("harvest".equals(cmd) && s.inPlanet() && harvest()) {
             return;
         }

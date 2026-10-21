@@ -25,6 +25,9 @@ import java.util.List;
  * PqPostGetAllAttachments [u32 id] -> PrPostChanged [u32 0][u8 1] header [u8 read][wstr body][u32 0][u8 0][u32 0]
  *                                     [inventory block with the attachment]
  * PqPostDiscardAll -> PrPostDiscardAll [u32 0]
+ * PqPostGetAttachedItem / PqPostGetAttachedMoney [u32 id] -> as PqPostGetAllAttachments (single-attachment posts here: money
+ *        sent between characters goes straight to the marble, so a post carries no money part)
+ * PqPostDiscard [u32 id] -> PrPostDiscard [u64 id] (GUESS: the discarded post's id, the reader takes 8 raw bytes)
  * PdPostUnreadList [n] ([u8 id][wstr sender][wstr title][u32 sent]) x n
  * PqAttendanceReward [u8 kind][3 B] -> PrAttendanceReward [u32 0][15 B 0][u8 0]   (T3 4/4), the reward comes by post
  * </pre>
@@ -57,6 +60,9 @@ public final class MailHandlers {
                 .register("PqPostRead", (c, b) -> read(c.game(), b))
                 .register("PqPostGetAllAttachments", (c, b) -> takeAttachment(c.game(), b))
                 .register("PqPostDiscardAll", (c, b) -> discardAll(c.game()))
+                .register("PqPostGetAttachedItem", (c, b) -> takeAttachment(c.game(), b))
+                .register("PqPostGetAttachedMoney", (c, b) -> takeAttachment(c.game(), b))
+                .register("PqPostDiscard", (c, b) -> discard(c.game(), b))
                 .register("PqPostSend", (c, b) -> send(c.game(), b, LocalDateTime.now()));
     }
 
@@ -167,12 +173,12 @@ public final class MailHandlers {
         PlayerCharacter pc = s.player();
         Mailbox.Post p = pc.mailbox().get(id);
         if (p == null || p.item() == 0) {
-            s.log("PqPostGetAllAttachments " + id + ": no attachment - not answered");
+            s.log("post attachment request " + id + ": no attachment - not answered");
             return;
         }
         var added = pc.inventory().add(p.item(), p.count());
         if (added.added() == 0) {
-            s.log("PqPostGetAllAttachments " + id + ": bags full - not answered");
+            s.log("post attachment request " + id + ": bags full - not answered");
             return;
         }
         Mailbox.Post taken = pc.mailbox().takeAttachment(id, added.added());
@@ -241,6 +247,19 @@ public final class MailHandlers {
                 "gen(post to " + target.charId + " '" + to + "': money " + money + " fee " + (cost - money) + ", slots " + slots + ", T3 form)");
         AchievementHandlers.count(s, 39, 0, 1, false);
         s.save("post send");
+    }
+
+    void discard(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        int id = (int) new PacketReader(body, 4).u32();
+        if (!s.player().mailbox().discard(id)) {
+            s.log("PqPostDiscard " + id + ": no such post - not answered");
+            return;
+        }
+        s.send("PrPostDiscard", PacketWriter.message("PrPostDiscard").u64(id).toBytes(), "gen(post " + id + " discarded, answer form GUESS)");
+        s.save("post discarded");
     }
 
     void discardAll(GameSession s) {

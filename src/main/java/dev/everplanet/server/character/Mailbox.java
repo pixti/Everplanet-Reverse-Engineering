@@ -78,6 +78,11 @@ public final class Mailbox {
         return posts.computeIfPresent(id, (k, p) -> p.withTaken(n));
     }
 
+    /** removes one post (attachment or not); false when there is no such post. */
+    public synchronized boolean discard(int id) {
+        return posts.remove(id) != null;
+    }
+
     /** removes read posts without an attachment; returns how many. */
     public synchronized int discardRead() {
         int before = posts.size();
