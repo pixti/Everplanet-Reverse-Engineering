@@ -51,7 +51,12 @@ final class MonsterScripts {
         run(m, e -> e.hpPercent() > 0 && e.hpPercent() < 100 && pct <= e.hpPercent(), String.format("HP %.0f %%", pct));
     }
 
+    /**
+     * death: first the HP thresholds a one-hit kill jumped over (T3 #51: 루라바다's NPC change at its HP threshold must run
+     * although one hit killed it), then the 0 % events.
+     */
     void died(LiveMonster m) {
+        run(m, e -> e.hpPercent() > 0 && e.hpPercent() < 100, "HP threshold passed by the killing hit");
         run(m, e -> e.hpPercent() == 0, "death");
     }
 
@@ -173,6 +178,20 @@ final class MonsterScripts {
             }
             case "PiHpMpChange" -> {
                 s.log("monster event PiHpMpChange not generated (argument meaning UNKNOWN) " + v);
+                return true;
+            }
+            case "PiChangeToNpc" -> {
+                // [1][npc][life ms][0] (monster rows: 4030046 30 s, 4030040 90 s, 4030078 120 s ..): the monster goes, the NPC
+                // stands at its place with ITS life (T3 #48 / #53: the monster's short life was carried over to the NPC there)
+                if (v.size() > b + 2) {
+                    double[] p = m.position(GameSession.now());
+                    long npc = Json.asLong(v.get(b + 1));
+                    long life = Json.asLong(v.get(b + 2));
+                    if (m.hp > 0) {
+                        remove(m, "changes into NPC " + npc);
+                    }
+                    WorldScripts.spawnNpc(s, s.reactors(), npc, new double[] {p[0], p[1], 0}, life, "", "");
+                }
                 return true;
             }
             default -> {
