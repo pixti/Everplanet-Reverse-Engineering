@@ -97,6 +97,20 @@ public final class GameAdmin {
             case "save" -> save();
             case "job" -> changeJob(intArg(a, "job"));
             case "cash" -> setCash(longOrNull(a, "cash"), longOrNull(a, "ep"));
+            case "vehicle_expire" -> {
+                // TEST: an owned vehicle gets an end N minutes from now (PdVehicleAcquired again = the K 'extended' text)
+                long v = intArg(a, "id");
+                if (!s.player().ownsVehicle(v)) {
+                    say("탈것 " + v + " 없음");
+                    yield null;
+                }
+                LocalDateTime until = LocalDateTime.now().plusMinutes(intArg(a, "minutes"));
+                int packed = dev.everplanet.server.item.ItemRecord.packDate(until);
+                s.player().setVehicleExpire(v, packed);
+                s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(v, packed), "gen(test command vehicle " + v + " until " + until.withNano(0) + ")");
+                say("탈것 " + v + " 만료 " + until.withNano(0));
+                yield until.toString();
+            }
             case "buff" -> {
                 long id = intArg(a, "id");
                 s.buffs().on(id, "admin");

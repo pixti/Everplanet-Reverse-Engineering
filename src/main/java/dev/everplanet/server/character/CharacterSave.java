@@ -43,6 +43,9 @@ public class CharacterSave {
     public Map<String, List<Integer>> activeQuests = new TreeMap<>();
     public List<List<Long>> quickslots = new ArrayList<>();
     public List<Long> vehicles = new ArrayList<>();
+    /** Java only: vehicle id -> packed expiry date (ItemRecord.packDate), for the vehicles that have one. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, Integer> vehicleExpire = new TreeMap<>();
     public Integer map;
     public List<Double> pos;
     public Integer hubOrigin;

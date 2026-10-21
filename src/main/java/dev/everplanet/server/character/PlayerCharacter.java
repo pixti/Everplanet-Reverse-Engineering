@@ -77,6 +77,8 @@ public final class PlayerCharacter {
     private boolean introPending;
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
+    /** vehicle -> packed expiry date (PdVehicleAcquired entry [u32 id][u32 date]); absent = no end. */
+    private final Map<Long, Integer> vehicleExpire = new TreeMap<>();
     private Long riding;
     private double rideStart;
     private final Map<Long, ActiveBuff> buffs = new LinkedHashMap<>();
@@ -139,6 +141,9 @@ public final class PlayerCharacter {
         }
         c.planetWellDay = s.planetWellDay;
         s.skills.forEach((k, v) -> c.skills.put(Long.parseLong(k), v));
+        if (s.vehicleExpire != null) {
+            s.vehicleExpire.forEach((k, v) -> c.vehicleExpire.put(Long.parseLong(k), v));
+        }
         if (s.vehicles != null) {
             c.vehicles.addAll(s.vehicles);
         }
@@ -261,6 +266,8 @@ public final class PlayerCharacter {
             s.quickslots.add(List.of(q[0], q[1]));
         }
         s.vehicles = new ArrayList<>(vehicles);
+        s.vehicleExpire = new TreeMap<>();
+        vehicleExpire.forEach((k, v) -> s.vehicleExpire.put(Long.toString(k), v));
         s.map = savedMap;
         s.pos = savedPos == null ? null : Arrays.stream(savedPos).boxed().toList();
         s.hubOrigin = hubOrigin;
@@ -604,6 +611,35 @@ public final class PlayerCharacter {
 
     public synchronized void addVehicle(long v) {
         vehicles.add(v);
+    }
+
+    /** the packed expiry date of a vehicle, or null (no end). */
+    public synchronized Integer vehicleExpire(long v) {
+        return vehicleExpire.get(v);
+    }
+
+    /** sets / clears (null) the expiry date of a vehicle. */
+    public synchronized void setVehicleExpire(long v, Integer packed) {
+        if (packed == null) {
+            vehicleExpire.remove(v);
+        } else {
+            vehicleExpire.put(v, packed);
+        }
+    }
+
+    /** removes the vehicles whose date is at or before {@code now}; their ids. */
+    public synchronized List<Long> removeExpiredVehicles(java.time.LocalDateTime now) {
+        List<Long> gone = new ArrayList<>();
+        vehicleExpire.forEach((v, d) -> {
+            if (!dev.everplanet.server.item.ItemRecord.unpackDate(d).isAfter(now)) {
+                gone.add(v);
+            }
+        });
+        gone.forEach(v -> {
+            vehicles.remove(v);
+            vehicleExpire.remove(v);
+        });
+        return gone;
     }
 
     public synchronized boolean ownsVehicle(long v) {

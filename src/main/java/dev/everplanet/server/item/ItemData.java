@@ -289,6 +289,20 @@ public final class ItemData {
     }
 
     /**
+     * the days a vehicle capsule gives (K ItemTable b63 iParam of ItemClass 93: 30 x57, 60 x7, 15 x3, 90 / 7 / 5 x1;
+     * -1 x41 = no end), null = no end. 40 capsules carry none (their text still says '유효 기간 연장 가능': UNKNOWN period,
+     * kept without an end here).
+     */
+    public Integer vehicleDays(long capsule) {
+        JsonNode r = kItems.get().row(capsule);
+        if (r == null || !Json.isInt(r.get("b63"))) {
+            return null;
+        }
+        long d = Json.asLong(r.get("b63"));
+        return d > 0 ? (int) d : null;
+    }
+
+    /**
      * capsule item (ItemClass 93) -> vehicle id = item % 10000 + (24010000 cash / 24000000), client 0xa454e0
      * (CONFIRMED: 203080710 -> 24000710 = T1-4 PdVehicleAcquired).
      */

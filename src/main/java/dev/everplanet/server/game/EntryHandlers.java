@@ -428,6 +428,7 @@ public final class EntryHandlers {
         s.buffs().resyncAfterZone("zone ack map " + m);
         ItemHandlers.expireItems(s, null);                  // dated items that ran out while away / in the last zone
         ItemHandlers.unlockItems(s, null);
+        ItemHandlers.expireVehicles(s, null);
         if (pc.fp() > 0 && ctx.config().game().fp()) {
             s.send("PdStatArchive", StatArchive.hpMp(s.playerId(), null, null, pc.fp()), "gen(bubbles again after zone ack: FP " + pc.fp() + ")");
         }
@@ -444,7 +445,7 @@ public final class EntryHandlers {
             // T2: PdVehicleAcquired for the owned vehicles after every login (5/5), the vehicle window needs it
             s.setVehicleSync(false);
             for (long v : pc.vehicles()) {
-                s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(v), "gen(owned vehicle " + v + ", T2 login form)");
+                s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(v, pc.vehicleExpire(v)), "gen(owned vehicle " + v + ", T2 login form)");
             }
         }
         if (ctx.config().game().monsterMove() && !s.zoneMonsters().isEmpty()) {

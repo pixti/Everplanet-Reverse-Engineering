@@ -69,7 +69,7 @@ public final class ItemHandlers {
                 .register("PqInvenItemLock", (c, b) -> lockItem(c.game(), b))
                 .register("PqUnbindItem", (c, b) -> unbind(c.game(), b))
                 .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
-                .register("PuTryExpireVehicle", (c, b) -> c.game().log("PuTryExpireVehicle: vehicles carry no expiry here - nothing expired"))
+                .register("PuTryExpireVehicle", (c, b) -> expireVehicles(c.game(), "PuTryExpireVehicle"))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
                 .register("PuCharActivity_InteractWithReactor", (c, b) -> c.game().log(String.format("InteractWithReactor 0x%08X - cast, answered at PqReactorTrigger",
                         b.length >= 8 ? new PacketReader(b, 4).u32() : 0)))
@@ -188,6 +188,24 @@ public final class ItemHandlers {
         s.send("PrUnbindItem", StatArchive.inventoryBlock(PacketWriter.message("PrUnbindItem").u32(0), ents, null).toBytes(),
                 "gen(unbind " + item + " @" + slot + ": " + need + " unbinders, unbound " + ((word >> 1 & 7) + 1) + " times)");
         s.save("unbind");
+    }
+
+    /** PuTryExpireVehicle and each zone ack (why null): vehicles past their date go, PdVehicleExpired lists them (dismounted first). */
+    static void expireVehicles(GameSession s, String why) {
+        PlayerCharacter pc = s.player();
+        Long riding = pc.riding();
+        List<Long> gone = pc.removeExpiredVehicles(java.time.LocalDateTime.now());
+        if (gone.isEmpty()) {
+            if (why != null) {
+                s.log(why + ": no vehicle past its date");
+            }
+            return;
+        }
+        if (riding != null && gone.contains(riding)) {
+            s.buffs().autoDismount("vehicle " + riding + " expired");
+        }
+        s.send("PdVehicleExpired", GameMessages.vehicleExpired(gone), "gen(" + (why == null ? "zone ack" : why) + ": vehicles expired " + gone + ")");
+        s.save("vehicle expired");
     }
 
     /** PuTryUnlockItem (the client saw a lock date pass, K 0x6dcf2f) and each zone ack (why null): due locks end (kind 7 entries). */
@@ -610,7 +628,22 @@ public final class ItemHandlers {
         }
         s.send("PdStatArchive", StatArchive.inventory(s.playerId(), inv.remove(slot, 1).entries()), "gen(capsule " + item + " slot " + slot + " -1)");
         AchievementHandlers.itemConsumed(s, item);
-        s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vid), "gen(vehicle " + vid + " from capsule " + item + ")");
+        // b63 days from now, or added to a running date of the same vehicle (K shows 'extendedVehicle_s')
+        Integer days = s.data().items().vehicleDays(item);
+        Integer exp = null;
+        if (days != null) {
+            Integer cur = pc(s).ownsVehicle(vid) ? pc(s).vehicleExpire(vid) : null;
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            java.time.LocalDateTime from = cur == null || !pc(s).ownsVehicle(vid) ? now : dev.everplanet.server.item.ItemRecord.unpackDate(cur);
+            exp = dev.everplanet.server.item.ItemRecord.packDate((from.isBefore(now) ? now : from).plusDays(days));
+        }
+        boolean forever = pc(s).ownsVehicle(vid) && pc(s).vehicleExpire(vid) == null;
+        if (!forever) {
+            pc(s).setVehicleExpire(vid, exp);
+        }
+        Integer sent = forever ? null : exp;
+        s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vid, sent), "gen(vehicle " + vid + " from capsule " + item
+                + (sent == null ? ", no end" : " until " + dev.everplanet.server.item.ItemRecord.unpackDate(sent)) + ")");
         pc(s).addVehicle(vid);
         s.mark("FUNC_ITEM");
     }

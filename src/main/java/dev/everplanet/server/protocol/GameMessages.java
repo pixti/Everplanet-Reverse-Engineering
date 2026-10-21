@@ -334,7 +334,23 @@ public final class GameMessages {
 
     /** PdVehicleAcquired [u8 1][u32 vehicle][u32 x] (T2 login list 65535). */
     public static byte[] vehicleAcquired(long vehicle) {
-        return PacketWriter.message("PdVehicleAcquired").u8(1).u32(vehicle).u32(65535).toBytes();
+        return vehicleAcquired(vehicle, null);
+    }
+
+    /**
+     * PdVehicleAcquired [u8 1][u32 vehicle][u32 date]: the K list entry (unit +0xeb4, 8 B) - date = the client date type,
+     * 65535 = (0xffff, 0) no end; T2 3/3 carried real dates (f2b4 9a2e = 2026-10-29 13:15). An owned vehicle again =
+     * 'extendedVehicle_s' (K 0x6e65bf).
+     */
+    public static byte[] vehicleAcquired(long vehicle, Integer packedExpire) {
+        return PacketWriter.message("PdVehicleAcquired").u8(1).u32(vehicle).u32(packedExpire == null ? 65535 : packedExpire & 0xffffffffL).toBytes();
+    }
+
+    /** PdVehicleExpired [u32 n][n x u32 vehicle] (K 0x7b3c60 -> 0x6e6770: 'expiredVehicle_s' for each owned one listed). */
+    public static byte[] vehicleExpired(java.util.List<Long> vehicles) {
+        PacketWriter w = PacketWriter.message("PdVehicleExpired").u32(vehicles.size());
+        vehicles.forEach(w::u32);
+        return w.toBytes();
     }
 
     // ---- quests ----------------------------------------------------------------------------------------------------------
