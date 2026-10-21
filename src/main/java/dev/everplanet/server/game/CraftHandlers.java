@@ -62,8 +62,22 @@ public final class CraftHandlers {
     }
 
     static byte[] decomposeAnswer(List<byte[]> entries) {
-        return StatArchive.inventoryBlock(PacketWriter.message("PrDecomposeItem").u32(DECOMPOSE_OK), entries, null).toBytes();
+        return decomposeAnswer(DECOMPOSE_OK, entries);
     }
+
+    /** the result codes are K message codes (482 decompose_AcquireStarDust_d, 487 decompose_NotAvailableItem - code table 4.82). */
+    static byte[] decomposeAnswer(int code, List<byte[]> entries) {
+        return StatArchive.inventoryBlock(PacketWriter.message("PrDecomposeItem").u32(code), entries, null).toBytes();
+    }
+
+    /** gemSocket_* / gemSynth_* message codes of the K table (4.82) for the refusals that were not answered before. */
+    static final int GEM_NOT_GEM = 553;
+    static final int GEM_SOCKET_FULL = 555;
+    static final int GEM_ATTACH_FAILED = 561;
+    static final int GEM_NEED_STAR_DUST = 558;
+    static final int GEM_NOT_IDENTIFIED = 571;
+    static final int GEM_NO_GEM_ON_SLOT = 573;
+    static final int DECOMPOSE_NOT_AVAILABLE = 487;
 
     static byte[] synthAnswer(long result, List<byte[]> entries) {
         return StatArchive.inventoryBlock(PacketWriter.message("PdGemSynth").u32(0).u32(result), entries, null).toBytes();
@@ -199,12 +213,13 @@ public final class CraftHandlers {
             return;
         }
         ItemRecord.Sockets so = ItemRecord.sockets(e.record());
-        if (so == null || so.gems().size() >= so.capacity() || e.inv().countOf(gem) < 1) {
-            s.log("PqGemAttach slot " + slot + " gem " + gem + ": " + (so == null ? "not identified" : "no free socket / gem not in the bags") + " - not answered");
+        int refusal = so == null ? GEM_NOT_IDENTIFIED : so.gems().size() >= so.capacity() ? GEM_SOCKET_FULL : e.inv().countOf(gem) < 1 ? GEM_NOT_GEM : 0;
+        if (refusal != 0) {
+            s.send("PrGemAttach", gemAnswer("PrGemAttach", refusal, List.of()), "gen(gem " + gem + " attach to slot " + slot + " refused " + refusal + ")");
             return;
         }
         if (s.rng().nextDouble() >= s.data().craft().attachProb(so.gems().size())) {
-            s.send("PrGemAttach", gemAnswer("PrGemAttach", 1, List.of()), "gen(gem " + gem + " attach failed by ProbOnAttach - GUESS form)");
+            s.send("PrGemAttach", gemAnswer("PrGemAttach", GEM_ATTACH_FAILED, List.of()), "gen(gem " + gem + " attach failed by ProbOnAttach: 561, gem kept - GUESS)");
             return;
         }
         List<byte[]> ents = new ArrayList<>(e.inv().removeItem(gem, 1));
@@ -232,12 +247,12 @@ public final class CraftHandlers {
         }
         ItemRecord.Sockets so = ItemRecord.sockets(e.record());
         if (so == null || idx >= so.gems().size()) {
-            s.log("PqGemDetach slot " + slot + " socket " + idx + ": no gem there - not answered");
+            s.send("PrGemDetach", gemAnswer("PrGemDetach", GEM_NO_GEM_ON_SLOT, List.of()), "gen(gem detach slot " + slot + " socket " + idx + " refused 573: no gem there)");
             return;
         }
         long dust = (long) Math.ceil(DETACH_DUST_BASE * s.data().craft().detachDustRatio(e.grade()));
         if (e.inv().countOf(CraftData.STAR_DUST) < dust) {
-            s.log("PqGemDetach slot " + slot + ": star dust " + dust + " missing - not answered (client: gemSocket_NeedMoreStarDust)");
+            s.send("PrGemDetach", gemAnswer("PrGemDetach", GEM_NEED_STAR_DUST, List.of()), "gen(gem detach slot " + slot + " refused 558: star dust " + dust + " missing)");
             return;
         }
         List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
@@ -264,7 +279,7 @@ public final class CraftHandlers {
         Inventory inv = s.player().inventory();
         Long item = inv.itemAt(slot);
         if (item == null || s.data().items().maxDurability(item) <= 0 || slot < Equipment.WORN_SLOTS) {
-            s.log("PqDecomposeItem slot " + slot + ": not equipment in a bag (item " + item + ") - not answered");
+            s.send("PrDecomposeItem", decomposeAnswer(DECOMPOSE_NOT_AVAILABLE, List.of()), "gen(decompose slot " + slot + " refused 487: not equipment in a bag (item " + item + "))");
             return;
         }
         long dust = identifyCost(s.data().repairCost().itemValue(item).value(), s.data().items().grade(item))[1];
