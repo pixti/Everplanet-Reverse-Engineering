@@ -37,6 +37,8 @@ public class CharacterSave {
     public Map<String, Integer> skills = new TreeMap<>();
     public long money;
     public Map<String, String> records = new LinkedHashMap<>();
+    /** bag tab (200 .. 1200) -> slots added by expansion tickets (absent = none). */
+    public Map<String, Integer> bagSlots;
     public List<Integer> completedQuests = new ArrayList<>();
     public Map<String, List<Integer>> activeQuests = new TreeMap<>();
     public List<List<Long>> quickslots = new ArrayList<>();

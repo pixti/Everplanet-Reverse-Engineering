@@ -165,6 +165,11 @@ public final class PlayerCharacter {
         c.look = s.look;
         c.created = s.created;
         c.inventory = Inventory.fromSave(items, bagSize, s.records, s.money, c.job);
+        if (s.bagSlots != null) {
+            Map<Integer, Integer> extra = new java.util.TreeMap<>();
+            s.bagSlots.forEach((k, v) -> extra.put(Integer.parseInt(k), v));
+            c.inventory.setExtraSlots(extra);
+        }
         Progression.MaxHpMp f = progression.playerMaxHpMp(c.job, c.level);
         if (fromFile && s.hpModel == null && f.hp() != null) {
             LOG.info(String.format("STATE hp/mp %d/%d of an old save -> full %d/%d (%s)", c.hp, c.mp, f.hp(), f.mp(), f.how()));
@@ -229,6 +234,15 @@ public final class PlayerCharacter {
         skills.forEach((k, v) -> s.skills.put(Long.toString(k), v));
         s.money = inventory.money();
         s.records = inventory.saveRecords();
+        Map<Integer, Integer> bagExtra = inventory.extraSlots();
+        if (bagExtra.isEmpty()) {
+            s.bagSlots = null;
+        } else {
+            s.bagSlots = new java.util.TreeMap<>();
+            for (Map.Entry<Integer, Integer> e : bagExtra.entrySet()) {
+                s.bagSlots.put(Integer.toString(e.getKey()), e.getValue());
+            }
+        }
         quests.store(s);
         s.quickslots = new ArrayList<>();
         for (long[] q : quickSlots) {

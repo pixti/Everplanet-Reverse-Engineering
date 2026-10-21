@@ -39,6 +39,14 @@ public final class InventoryEntry {
         return new PacketWriter(3 + record.length).u8(3).u16(slot).bytes(record).toBytes();
     }
 
+    /**
+     * kind 8 [i8 section][i8 tab][i8 n]: a section's tab grows by n slots - section 2 = bag tabs (0 = 200 .. 5 = 1200),
+     * 3 = the vault (K apply 0x48d890, reader 0x48d3e0 / T1 0x44f99d; the bag expansion tickets).
+     */
+    public static byte[] expand(int section, int tab, int n) {
+        return new PacketWriter(4).u8(8).u8(section).u8(tab).u8(n).toBytes();
+    }
+
     public static byte[] remove(int slot, int n) {
         return new PacketWriter(8).u8(5).u16(slot).vint(n).toBytes();
     }

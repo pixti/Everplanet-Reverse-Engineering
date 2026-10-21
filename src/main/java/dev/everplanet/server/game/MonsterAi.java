@@ -875,7 +875,10 @@ public final class MonsterAi {
                     s.send("PcZoRemove", GameMessages.zoRemove(m.inst), String.format("gen(combat remove 0x%08X)", m.inst));
                 }
             });
-            if (m.regenMs != null) {
+            if (s.curMap() != null && dev.everplanet.server.world.MapIds.isDungeon(s.curMap())) {
+                // instance dungeons do not respawn although their scene spawn points carry regenTime (T3 bug report #14, fixed there)
+                s.log(String.format("monster 0x%08X: instance dungeon - no respawn", m.inst));
+            } else if (m.regenMs != null) {
                 s.after(m.regenMs / 1000.0, () -> respawn(m, gen));
             } else {
                 s.log(String.format("monster 0x%08X: regen time UNKNOWN (no instance rule for this map) - no respawn", m.inst));

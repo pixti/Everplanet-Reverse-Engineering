@@ -53,7 +53,7 @@ public final class Equipment {
         if (slot >= 200 && slot < 1400 && (slot - 200) % 200 < bagSize) {
             return SlotKind.BAG;
         }
-        if (slot >= 1400 && slot < 1400 + 24) {
+        if (slot >= 1400 && slot < 1400 + 60) {         // the vault: 24, up to 60 with its expansion ticket (Inventory.slotKind)
             return SlotKind.BANK;
         }
         return null;

@@ -133,12 +133,47 @@ public final class ChaSelectSerializer {
 
     /** total item records = 30 worn + 6 bags + 24 bank. */
     public int totalRecords() {
-        return WORN + NBAGS * bagSize + BANK;
+        return totalRecords(null);
+    }
+
+    /** the size of bag tab k (0 = 200 .. 5 = 1200) with a save's expansion slots. */
+    private int tabSize(CharacterSave s, int k) {
+        Integer extra = s == null || s.bagSlots == null ? null : s.bagSlots.get(Integer.toString(200 * (k + 1)));
+        return bagSize + (extra == null ? 0 : extra);
+    }
+
+    /** the vault records: 24 + the save's vault expansion. */
+    private static int vaultSize(CharacterSave s) {
+        Integer extra = s == null || s.bagSlots == null ? null : s.bagSlots.get("1400");
+        return BANK + (extra == null ? 0 : extra);
+    }
+
+    public int totalRecords(CharacterSave s) {
+        int n = WORN + vaultSize(s);
+        for (int k = 0; k < NBAGS; k++) {
+            n += tabSize(s, k);
+        }
+        return n;
     }
 
     /** record index (wire order) -> slot number. */
     public int slotOf(int index) {
-        return index < WORN ? index : 200 * (1 + (index - WORN) / bagSize) + (index - WORN) % bagSize;
+        return slotOf(null, index);
+    }
+
+    public int slotOf(CharacterSave s, int index) {
+        if (index < WORN) {
+            return index;
+        }
+        int i = index - WORN;
+        for (int k = 0; k < NBAGS; k++) {
+            int n = tabSize(s, k);
+            if (i < n) {
+                return 200 * (k + 1) + i;
+            }
+            i -= n;
+        }
+        return 1400 + i;                // the bank
     }
 
     /** the job byte of the template (last byte of the head segment): 31 for the T1-1 character. */
@@ -254,7 +289,7 @@ public final class ChaSelectSerializer {
                     }
                 }
                 if (g.name().equals("raw_inv_layout")) {
-                    raw = inventoryLayout();
+                    raw = inventoryLayout(save);
                 }
                 if (g.name().equals("raw_e")) {
                     raw = repeatList(raw, save);
@@ -277,13 +312,18 @@ public final class ChaSelectSerializer {
         return w.toBytes();
     }
 
-    /** [0][6 x (bag size, end)][0,0][30,30][6 x bag, end][24, total] (T1 template layout for 24-slot bags). */
-    private byte[] inventoryLayout() {
+    /**
+     * [0][6 x (bag size, end)][0,0][30,30][6 x bag, end][24, total] (T1 template layout for 24-slot bags); with expansion
+     * tickets each tab its own size (K entry kind 8 grows the same per-tab sizes, 0x48d890).
+     */
+    private byte[] inventoryLayout(CharacterSave s) {
         PacketWriter w = new PacketWriter(84).u32(0);
+        long end = WORN;
         for (int k = 0; k < NBAGS; k++) {
-            w.u32(bagSize).u32(WORN + (long) bagSize * (k + 1));
+            end += tabSize(s, k);
+            w.u32(tabSize(s, k)).u32(end);
         }
-        w.u32(0).u32(0).u32(WORN).u32(WORN).u32((long) NBAGS * bagSize).u32(WORN + (long) NBAGS * bagSize).u32(BANK).u32(totalRecords());
+        w.u32(0).u32(0).u32(WORN).u32(WORN).u32(end - WORN).u32(end).u32(vaultSize(s)).u32(totalRecords(s));
         return w.toBytes();
     }
 
@@ -306,9 +346,9 @@ public final class ChaSelectSerializer {
             case "name" -> w.wstr(s.name);
             case "money" -> w.u32(s.money);
             case "records" -> {
-                w.u16(totalRecords());
-                for (int i = 0; i < totalRecords(); i++) {
-                    String h = s.records.get(Integer.toString(slotOf(i)));
+                w.u16(totalRecords(s));
+                for (int i = 0; i < totalRecords(s); i++) {
+                    String h = s.records.get(Integer.toString(slotOf(s, i)));
                     w.bytes(hex.parseHex(h == null ? "00" : h));
                 }
             }

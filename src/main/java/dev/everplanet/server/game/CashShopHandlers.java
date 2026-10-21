@@ -170,7 +170,7 @@ public final class CashShopHandlers {
         PlayerCharacter pc = s.player();
         Inventory inv = pc.inventory();
         List<Integer> free = new ArrayList<>();
-        for (int slot = CASH_BAG; slot < CASH_BAG + inv.bagSize() && free.size() < items.size(); slot++) {
+        for (int slot = CASH_BAG; slot < CASH_BAG + inv.bagSize(CASH_BAG) && free.size() < items.size(); slot++) {
             if (inv.itemAt(slot) == null) {
                 free.add(slot);
             }
@@ -275,7 +275,7 @@ public final class CashShopHandlers {
         }
         int slot = (int) new PacketReader(body, 8).u32();
         Inventory inv = s.player().inventory();
-        if (inv.itemAt(slot) == null || slot < CASH_BAG || slot >= CASH_BAG + inv.bagSize()) {
+        if (inv.itemAt(slot) == null || slot < CASH_BAG || slot >= CASH_BAG + inv.bagSize(CASH_BAG)) {
             s.log("PqCsItemSwapWithEp slot " + slot + ": no cash item - not answered");
             return;
         }

@@ -95,6 +95,11 @@ public final class ItemHandlers {
             s.log("PqInvenUse slot " + slot + ": empty in the session bags - not answered");
             return;
         }
+        Integer cls = s.data().items().itemClass(item);
+        if (cls != null && cls >= 75 && cls <= 80) {
+            expandBag(s, slot, item, cls == 80 ? Inventory.VAULT : 200 * (cls - 74));
+            return;
+        }
         ItemData.UseData use = s.data().items().use(item);
         List<JsonNode> acts = use == null ? List.of() : use.actions();
         String refusal = ItemScripts.check(s, acts);
@@ -183,6 +188,31 @@ public final class ItemHandlers {
             }
         }
         s.mark("ITEM_USE");
+    }
+
+    /**
+     * the bag expansion tickets 253030001 .. 005 (ItemClass 75 expandBagEquip .. 79 expandBagEtc = tabs 200 .. 1000) and
+     * the vault ticket 253030006 (80 expandBank, T3 '금고 기본 24, 확장권 → 60'):
+     * one ticket = + ItemTable b63 (6) slots, at most 60 a tab (item text; T3 #298 '1개 소모 후 해당 탭 +6칸(최대 60)').
+     * PrInvenUse [ticket -1][entry kind 8 [2][tab][6]] (the kind 8 form from the K reader; the answer of the original
+     * server UNKNOWN). Full tab: the T3 refusal form [u8 0][slot][u8 1][empty].
+     */
+    private void expandBag(GameSession s, int slot, long item, int bag) {
+        Inventory inv = pc(s).inventory();
+        int n = 6;                      // ItemTable b63 of all five tickets
+        boolean vault = bag == Inventory.VAULT;
+        if (!(vault ? inv.expandVault(n) : inv.expand(bag, n))) {
+            s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                    "gen(bag expansion " + item + " refused: tab " + bag + " has " + (vault ? inv.vaultSize() : inv.bagSize(bag)) + " of " + Inventory.MAX_BAG_SLOTS + ")");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(inv.remove(slot, 1).entries());
+        // kind 8 section 2 = a bag tab, 3 = the vault (K 0x48d890: the vault branch ignores the tab)
+        ents.add(dev.everplanet.server.item.InventoryEntry.expand(vault ? 3 : 2, vault ? 0 : bag / 200 - 1, n));
+        s.send("PrInvenUse", GameMessages.invenUse(slot, ents), "gen(" + (vault ? "vault" : "bag tab " + bag) + " +" + n + " -> "
+                + (vault ? inv.vaultSize() : inv.bagSize(bag)) + " slots)");
+        AchievementHandlers.itemConsumed(s, item);
+        s.save("bag expansion");
     }
 
     /** PqShopBuy [npc][item][0][count][total] -> PrShopBuy [0][3][item][count] + entries; bags full -> T2 failure form. */
@@ -317,7 +347,7 @@ public final class ItemHandlers {
         int slot = (int) r.u32();
         int n = r.i32();
         Inventory inv = pc(s).inventory();
-        if (Equipment.slotKind(slot, inv.bagSize()) == Equipment.SlotKind.WORN) {
+        if (inv.slotKind(slot) == Equipment.SlotKind.WORN) {
             s.log("PqInvenRemove slot " + slot + ": worn slot - not answered");
             return;
         }

@@ -59,6 +59,10 @@ public final class Inventory {
 
     private final ItemData data;
     private final int bagSize;
+    /** slots added by the bag expansion tickets: bag base (200 .. 1200) -> extra slots. */
+    private final Map<Integer, Integer> extraSlots = new TreeMap<>();
+    /** GameConstDb / ItemTable: a bag tab holds at most 60 slots (expandBag* tickets: + b63 = 6). */
+    public static final int MAX_BAG_SLOTS = 60;
     private final TreeMap<Integer, Stack> slots = new TreeMap<>();
     private final List<long[]> rebuy = new ArrayList<>();
     private Integer job;
@@ -106,8 +110,62 @@ public final class Inventory {
         return out;
     }
 
+    /** the base bag size (all tabs before the expansion tickets). */
     public int bagSize() {
         return bagSize;
+    }
+
+    /** the slots of one bag tab (base 200 / 400 / .. 1200): the base size + its expansion. */
+    public synchronized int bagSize(int bag) {
+        return bagSize + extraSlots.getOrDefault(bag, 0);
+    }
+
+    /** 'worn' / 'bag' / 'bank' / null for a slot with this character's tab sizes. */
+    public Equipment.SlotKind slotKind(int slot) {
+        if (slot >= VAULT && slot >= VAULT + vaultSize()) {
+            return null;
+        }
+        return Equipment.slotKind(slot, slot >= 200 && slot < VAULT ? bagSize(slot / 200 * 200) : bagSize);
+    }
+
+    /** the vault (my planet safe, slots 1400..): 24 + its expansion tickets (253030006 expandBank, + 6 up to 60). */
+    public static final int VAULT = 1400;
+    public static final int VAULT_BASE = 24;
+
+    public synchronized int vaultSize() {
+        return VAULT_BASE + extraSlots.getOrDefault(VAULT, 0);
+    }
+
+    public synchronized boolean expandVault(int n) {
+        if (n <= 0 || vaultSize() + n > MAX_BAG_SLOTS) {
+            return false;
+        }
+        extraSlots.merge(VAULT, n, Integer::sum);
+        return true;
+    }
+
+    public synchronized Map<Integer, Integer> extraSlots() {
+        return new TreeMap<>(extraSlots);
+    }
+
+    public synchronized void setExtraSlots(Map<Integer, Integer> extra) {
+        extraSlots.clear();
+        if (extra != null) {
+            extra.forEach((b, n) -> {
+                if (n != null && n > 0) {
+                    extraSlots.put(b, Math.min(n, MAX_BAG_SLOTS - (b == VAULT ? VAULT_BASE : bagSize)));
+                }
+            });
+        }
+    }
+
+    /** a tab grows by n slots (bag expansion ticket); false when it would pass MAX_BAG_SLOTS. */
+    public synchronized boolean expand(int bag, int n) {
+        if (n <= 0 || bagSize(bag) + n > MAX_BAG_SLOTS) {
+            return false;
+        }
+        extraSlots.merge(bag, n, Integer::sum);
+        return true;
     }
 
     public synchronized long money() {
@@ -156,7 +214,7 @@ public final class Inventory {
         int left = count;
         int cap = data.maxStack(item);
         int bag = bagFor(item);
-        for (int s = bag; s < bag + bagSize; s++) {
+        for (int s = bag; s < bag + bagSize(bag); s++) {
             Stack e = slots.get(s);
             if (left > 0 && e != null && e.item == item && e.count < cap) {
                 int n = Math.min(cap - e.count, left);
@@ -166,7 +224,7 @@ public final class Inventory {
                 out.add(InventoryEntry.set(s, item, e.count));
             }
         }
-        for (int s = bag; s < bag + bagSize && left > 0; s++) {
+        for (int s = bag; s < bag + bagSize(bag) && left > 0; s++) {
             if (slots.containsKey(s)) {
                 continue;
             }
@@ -224,7 +282,7 @@ public final class Inventory {
     /** true when two partial stacks of the same plain item could be merged in this bag. */
     public synchronized boolean mergeable(int bag) {
         Map<Long, Integer> partial = new HashMap<>();
-        for (Stack e : slots.subMap(bag, bag + bagSize).values()) {
+        for (Stack e : slots.subMap(bag, bag + bagSize(bag)).values()) {
             if (e.record == null && e.count < data.maxStack(e.item) && partial.merge(e.item, 1, Integer::sum) > 1) {
                 return true;
             }
@@ -243,10 +301,10 @@ public final class Inventory {
     public synchronized List<Move> sortMoves(int bag) {
         record Old(int slot, Stack stack) {
         }
-        if (slots.subMap(bag, bag + bagSize).isEmpty()) {
+        if (slots.subMap(bag, bag + bagSize(bag)).isEmpty()) {
             return List.of();
         }
-        int last = slots.subMap(bag, bag + bagSize).lastKey();
+        int last = slots.subMap(bag, bag + bagSize(bag)).lastKey();
         List<Old> items = new ArrayList<>();
         List<Integer> empty = new ArrayList<>();
         for (int s = bag; s <= last; s++) {
@@ -304,7 +362,7 @@ public final class Inventory {
         record Old(int slot, long item, int count, byte[] record) {
         }
         List<Old> old = new ArrayList<>();
-        slots.subMap(bag, bag + bagSize).forEach((s, e) -> old.add(new Old(s, e.item, e.count, e.record)));
+        slots.subMap(bag, bag + bagSize(bag)).forEach((s, e) -> old.add(new Old(s, e.item, e.count, e.record)));
         if (old.isEmpty()) {
             return List.of();
         }
@@ -353,8 +411,8 @@ public final class Inventory {
      * sends the worn slot first, 0x957db6) - a whole-slot move is a swap, so it is the same as the reverse.
      */
     public synchronized MoveResult move(int from, int to, int n, int charLevel) {
-        Equipment.SlotKind kf = Equipment.slotKind(from, bagSize);
-        Equipment.SlotKind kt = Equipment.slotKind(to, bagSize);
+        Equipment.SlotKind kf = slotKind(from);
+        Equipment.SlotKind kt = slotKind(to);
         if (kf == null || kt == null || from == to) {
             return refuse("invalid slot " + from + " -> " + to);
         }
@@ -362,7 +420,7 @@ public final class Inventory {
             int t = from;
             from = to;
             to = t;
-            kf = Equipment.slotKind(from, bagSize);
+            kf = slotKind(from);
         }
         Stack a = slots.get(from);
         Stack b = slots.get(to);
@@ -381,7 +439,7 @@ public final class Inventory {
             return refuse(why);
         }
         if (!full) {
-            if (Equipment.slotKind(to, bagSize) == Equipment.SlotKind.WORN) {
+            if (slotKind(to) == Equipment.SlotKind.WORN) {
                 return refuse("split into a worn slot");
             }
             if (b != null && b.item != a.item) {
@@ -418,7 +476,7 @@ public final class Inventory {
     }
 
     private String fits(long item, int slot, int charLevel) {
-        Equipment.SlotKind k = Equipment.slotKind(slot, bagSize);
+        Equipment.SlotKind k = slotKind(slot);
         if (k == Equipment.SlotKind.WORN) {
             return Equipment.check(data, item, slot, charLevel, job);
         }
@@ -563,7 +621,7 @@ public final class Inventory {
     /** puts a whole stack with its record into the first free slot of its bag; null when the bag is full. */
     public synchronized Integer putFirstFree(long item, int count, byte[] record) {
         int bag = bagFor(item);
-        for (int s = bag; s < bag + bagSize; s++) {
+        for (int s = bag; s < bag + bagSize(bag); s++) {
             if (!slots.containsKey(s)) {
                 slots.put(s, new Stack(item, count, record));
                 return s;
