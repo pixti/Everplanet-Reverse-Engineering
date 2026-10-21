@@ -966,7 +966,7 @@ public final class SkillHandlers {
         if (bt != null && bt.perTick() > 0) {
             Long ser = serial;
             s.vitals().startTicks(bt.stat(), bt.perTick(), bt.durationMs() / bt.tickMs(), bt.tickMs() / 1000.0, "food " + item,
-                    ser == null ? null : () -> s.buffs().alive(ser));
+                    ser == null ? null : () -> s.buffs().alive(ser), skill64);
             s.log(String.format("food %d: %s %+d every %.1f s for %.0f s (BuffTable)", item, bt.stat().toUpperCase(), bt.perTick(), bt.tickMs() / 1000.0,
                     bt.durationMs() / 1000.0));
         }
@@ -1021,11 +1021,11 @@ public final class SkillHandlers {
                 String.format("gen(heal flags %d: HP %d->%d MP %d->%d, slot %d -1)", h.flags(), before[0], now[0], before[1], now[1], slot));
         if (am.hpOverTime() > am.hpPerTick()) {
             long ticks = (am.hpOverTime() - am.hpPerTick() + am.hpPerTick() - 1) / am.hpPerTick();
-            s.vitals().startTicks("hp", (int) am.hpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null);
+            s.vitals().startTicks("hp", (int) am.hpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null, skill64);
         }
         if (am.mpOverTime() > am.mpPerTick()) {
             long ticks = (am.mpOverTime() - am.mpPerTick() + am.mpPerTick() - 1) / am.mpPerTick();
-            s.vitals().startTicks("mp", (int) am.mpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null);
+            s.vitals().startTicks("mp", (int) am.mpPerTick(), ticks, HOT_TICK_S, "heal " + item + " over time", null, skill64);
         }
         AchievementHandlers.itemConsumed(s, item);
         s.mark("ITEM_USE");

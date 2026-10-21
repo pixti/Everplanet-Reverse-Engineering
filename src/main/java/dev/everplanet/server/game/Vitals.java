@@ -246,10 +246,18 @@ public final class Vitals {
      * a map change does NOT stop it (buffs stay). A negative HP tick goes through {@link #damage}.
      */
     public void startTicks(String stat, int perTick, long ticks, double interval, String why, BooleanSupplier alive) {
-        tick(stat, perTick, 1, ticks, interval, why, alive);
+        startTicks(stat, perTick, ticks, interval, why, alive, null);
     }
 
-    private void tick(String stat, int perTick, long k, long ticks, double interval, String why, BooleanSupplier alive) {
+    /**
+     * ... with the skill of the food / potion: each healing tick also sends the T3 heal result record with the amount
+     * actually gained after the maximum (T3 #28 '음식·음료 회복 수치 미표기': the K '+N' needs it, the potion path already had it).
+     */
+    public void startTicks(String stat, int perTick, long ticks, double interval, String why, BooleanSupplier alive, Long skill64) {
+        tick(stat, perTick, 1, ticks, interval, why, alive, skill64);
+    }
+
+    private void tick(String stat, int perTick, long k, long ticks, double interval, String why, BooleanSupplier alive, Long skill64) {
         if (k > ticks) {
             return;
         }
@@ -260,10 +268,17 @@ public final class Vitals {
             if (stat.equals("hp") && perTick < 0) {
                 damage(-perTick, why, null);
             } else {
-                int[] r = restore(stat.equals("hp") ? perTick : 0, stat.equals("mp") ? perTick : 0);
-                s.quiet("PdStatArchive", StatArchive.hpMp(s.playerId(), stat.equals("hp") ? r[0] : null, stat.equals("mp") ? r[1] : null, null));
+                boolean hp = stat.equals("hp");
+                int before = hp ? pc().hp() : pc().mp();
+                int[] r = restore(hp ? perTick : 0, hp ? 0 : perTick);
+                int gained = (hp ? r[0] : r[1]) - before;
+                if (skill64 != null && gained > 0 && s.options().healRecord()) {
+                    long pid = s.playerId();
+                    s.quiet("PdStatArchive", StatArchive.healRecord(pid, before, hp, gained, pid, s.nextHealSeq(), skill64));
+                }
+                s.quiet("PdStatArchive", StatArchive.hpMp(s.playerId(), hp ? r[0] : null, hp ? null : r[1], null));
             }
-            tick(stat, perTick, k + 1, ticks, interval, why, alive);
+            tick(stat, perTick, k + 1, ticks, interval, why, alive, skill64);
         });
     }
 
