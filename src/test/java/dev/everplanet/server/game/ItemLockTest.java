@@ -70,8 +70,9 @@ class ItemLockTest {
         return got.stream().filter(f -> ClassHash.ofBody(f) == ClassHash.of(cls)).findFirst().orElseThrow(() -> new AssertionError("no " + cls));
     }
 
+    /** K form (check 2026-10-22): [target slot][device days][device slot][device serial]. */
     private static byte[] lockRequest(int device, long item, int slot) {
-        return PacketWriter.message("PqInvenItemLock").u32(device).u32(item).u32(slot).u32(0).u32(0).toBytes();
+        return PacketWriter.message("PqInvenItemLock").u32(slot).u32(7).u32(device).u32(0).u32(0).toBytes();
     }
 
     @Test
@@ -90,7 +91,7 @@ class ItemLockTest {
             call(in, out, "{\"op\": \"item\", \"args\": {\"id\": " + DAGGER + "}}");
             int dagger = slotOf(game.barrier(), DAGGER);
 
-            // a device used on itself / on another device: 593
+            // a device used on itself (not equipment): 593
             byte[] bad = answer(game.exchange(lockRequest(device, DEVICE_7, device)), "PrInvenItemLock");
             assertEquals(593, new PacketReader(bad, 4).u32());
 
@@ -104,6 +105,8 @@ class ItemLockTest {
             long days = java.time.Duration.between(LocalDateTime.now(), ItemRecord.unpackDate(until)).toHours();
             assertTrue(days >= 7 * 24 - 1 && days <= 7 * 24, "7 days: " + days + " h");
 
+            // the window repeats the request until the answer: a copy right after the lock is dropped
+            assertTrue(game.exchange(lockRequest(device, DAGGER, dagger)).stream().noneMatch(f -> ClassHash.ofBody(f) == ClassHash.of("PrInvenItemLock")));
             // locked again (another device - one a slot): 594
             call(in, out, "{\"op\": \"item\", \"args\": {\"id\": " + DEVICE_7 + "}}");
             int device2 = slotOf(game.barrier(), DEVICE_7);

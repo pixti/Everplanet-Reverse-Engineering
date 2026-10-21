@@ -79,40 +79,52 @@ public final class ItemHandlers {
                 });
     }
 
+    /** player id -> {target slot, device slot, ms} of the last item lock (repeated requests of the K window). */
+    private final java.util.Map<Long, long[]> lastLock = new java.util.concurrent.ConcurrentHashMap<>();
+
     private PlayerCharacter pc(GameSession s) {
         return s.player();
     }
 
     /**
-     * PqInvenItemLock [u32 device slot][u32 target item][u32 target slot][u64 target serial] (K 0x900b49 fills the
-     * struct; the window waits (+0x5c) for PrInvenItemLock [u32 code][archive], K 0x7b33e0 applies the archive on 0 and
-     * passes the code to the window 0x900f10). The device (ItemClass 113) is used up; the target record gets the lock
-     * date now + b63 days (flag 0x20). Refusals: 593 itemLock_CannotLock, 594 itemLock_AlreadyLocked. Stacking items are
-     * refused (GUESS: a count change would drop the record).
+     * PqInvenItemLock [u32 target slot][u32 device days][u32 device slot][u64 device serial] (K 0x900b49 fills the
+     * struct: +0x10 = the device row +0x128 = b63; K check 2026-10-22: [202][3][405][..] for the 3-day device on the
+     * dagger in 202). The window waits (+0x5c) for PrInvenItemLock [u32 code][archive]; K 0x7b33e0 applies the archive
+     * on 0 and passes the code to the window 0x900f10. The device (ItemClass 113) is used up; the target record gets the
+     * lock date now + b63 days (flag 0x20). Refusals: 593 itemLock_CannotLock (not equipment - the device text '지정한
+     * 장비 아이템'), 594 itemLock_AlreadyLocked.
      */
     void lockItem(GameSession s, byte[] body) {
         if (body.length < 20) {
             return;
         }
         PacketReader r = new PacketReader(body, 4);
-        int device = (int) r.u32();
-        long target = r.u32();
         int slot = (int) r.u32();
+        long sentDays = r.u32();
+        int device = (int) r.u32();
+        // the K window sends the request every frame until the answer arrives (K check: 21 copies in 90 ms): copies of the
+        // lock just made are dropped, else they would be refused (device gone) and the window shows the failure text
+        long nowMs = System.currentTimeMillis();
+        long[] last = lastLock.get(s.playerId());
+        if (last != null && last[0] == slot && last[1] == device && nowMs - last[2] < 3000 && pc(s).inventory().itemAt(device) == null) {
+            return;
+        }
         Inventory inv = pc(s).inventory();
         Long devItem = inv.itemAt(device);
         Integer days = devItem == null ? null : s.data().items().lockDays(devItem);
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        int code = days == null || slot == device || inv.itemAt(slot) == null || inv.itemAt(slot) != target || s.data().items().maxStack(target) > 1
-                || s.data().items().lockDays(target) != null
+        Long target = inv.itemAt(slot);
+        int code = days == null || slot == device || target == null || s.data().items().maxDurability(target) <= 0
                 ? ResultCodes.ITEM_LOCK_CANNOT_LOCK : inv.locked(slot, now) ? ResultCodes.ITEM_LOCK_ALREADY_LOCKED : 0;
         if (code != 0) {
             s.send("PrInvenItemLock", PacketWriter.message("PrInvenItemLock").u32(code).zeros(16).toBytes(),
-                    "gen(item lock refused " + code + ": device " + devItem + " @" + device + ", target " + target + " @" + slot + ")");
+                    "gen(item lock refused " + code + ": device " + devItem + " @" + device + " (" + sentDays + " days sent), target " + target + " @" + slot + ")");
             return;
         }
         java.time.LocalDateTime until = now.plusDays(days);
         List<byte[]> ents = new ArrayList<>(inv.remove(device, 1).entries());
         ents.add(inv.lock(slot, dev.everplanet.server.item.ItemRecord.packDate(until)));
+        lastLock.put(s.playerId(), new long[] {slot, device, nowMs});
         s.send("PrInvenItemLock", StatArchive.inventoryBlock(PacketWriter.message("PrInvenItemLock").u32(0), ents, null).toBytes(),
                 "gen(item " + target + " @" + slot + " locked until " + until.withNano(0) + " by " + devItem + ")");
         AchievementHandlers.itemConsumed(s, devItem);
