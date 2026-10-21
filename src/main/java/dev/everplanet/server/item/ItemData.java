@@ -153,6 +153,27 @@ public final class ItemData {
 
     public static final int LOCK_DEVICE_CLASS = 113;
 
+    /** bindType (K ItemTable b9; XML name CONFIRMED): 2 = bound when acquired, 3 = bound when used / worn; 0 = none. */
+    public int bindType(long item) {
+        JsonNode r = kItems.get().row(item);
+        return r == null || !Json.isInt(r.get("b9")) ? 0 : (int) Json.asLong(r.get("b9"));
+    }
+
+    /**
+     * K 0x4a7850 'sellable to a shop' (the unbind rule 544): not a cash item (b23), not 231000000..231999999, not
+     * isInalienable (b17) and defaultPrice (b53, row +0x100) above 0 - K table fields.
+     */
+    public boolean sellable(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || Json.truthy(r.get("b23")) || Json.truthy(r.get("b17")) || item >= 231000000L && item <= 231999999L) {
+            return false;
+        }
+        return Json.isInt(r.get("b53")) && Json.asLong(r.get("b53")) > 0;
+    }
+
+    public static final int BIND_ON_ACQUIRE = 2;
+    public static final int BIND_ON_USE = 3;
+
     /** b45 ItemClass, or null. */
     public Integer itemClass(long item) {
         Long v = t1Field(item, "b45");

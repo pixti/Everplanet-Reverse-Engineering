@@ -709,10 +709,31 @@ public final class Inventory {
         return e == null || e.record == null ? null : ItemRecord.lockUntil(e.record);
     }
 
-    /** true when the slot's item is locked at {@code now} (no sell / delete / enhance / trade - ItemLock.confirm_dd). */
+    /**
+     * true when the slot's item is locked (no sell / delete / enhance / trade - ItemLock.confirm_dd): the K client reads
+     * the flags word bit 0x20 (0x4a7b00); a lock date still ahead counts as well.
+     */
     public synchronized boolean locked(int slot, LocalDateTime now) {
-        Integer l = lockAt(slot);
-        return l != null && ItemRecord.unpackDate(l).isAfter(now);
+        Stack e = slots.get(slot);
+        if (e == null || e.record == null) {
+            return false;
+        }
+        Integer l = ItemRecord.lockUntil(e.record);
+        return (ItemRecord.flagsWord(e.record) & ItemRecord.FLAG_LOCKED) != 0 || l != null && ItemRecord.unpackDate(l).isAfter(now);
+    }
+
+    /** the record of a slot with its flags word changed by {@code f}: the kind 7 entry, or null for an empty slot. */
+    public synchronized byte[] updateFlags(int slot, java.util.function.IntUnaryOperator f) {
+        Stack e = slots.get(slot);
+        if (e == null) {
+            return null;
+        }
+        byte[] rec = recordOf(e);
+        if (rec == null) {
+            rec = ItemRecord.create(e.item, e.count, data.maxDurability(e.item));
+        }
+        e.record = ItemRecord.withFlagsWord(rec, f.applyAsInt(ItemRecord.flagsWord(rec)));
+        return InventoryEntry.update(slot, e.record);
     }
 
     /** locks a slot until the packed date: the record gets flag 0x20; the kind 7 entry, or null for an empty slot. */
@@ -722,7 +743,8 @@ public final class Inventory {
             return null;
         }
         byte[] rec = recordOf(e);
-        e.record = ItemRecord.withLock(rec != null ? rec : ItemRecord.create(e.item, e.count, data.maxDurability(e.item)), packed);
+        rec = ItemRecord.withLock(rec != null ? rec : ItemRecord.create(e.item, e.count, data.maxDurability(e.item)), packed);
+        e.record = ItemRecord.withFlagsWord(rec, ItemRecord.flagsWord(rec) | ItemRecord.FLAG_LOCKED);
         return InventoryEntry.update(slot, e.record);
     }
 
@@ -732,7 +754,9 @@ public final class Inventory {
         slots.forEach((s, e) -> {
             Integer l = e.record == null ? null : ItemRecord.lockUntil(e.record);
             if (l != null && !ItemRecord.unpackDate(l).isAfter(now)) {
-                e.record = ItemRecord.withLock(e.record, null);
+                byte[] rec = ItemRecord.withLock(e.record, null);
+                e.record = (ItemRecord.flagsWord(rec) & ItemRecord.FLAG_LOCKED) != 0
+                        ? ItemRecord.withFlagsWord(rec, ItemRecord.flagsWord(rec) & ~ItemRecord.FLAG_LOCKED) : rec;
                 out.add(InventoryEntry.update(s, e.record));
                 done.add(s);
             }

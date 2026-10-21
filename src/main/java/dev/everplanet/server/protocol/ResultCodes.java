@@ -43,8 +43,17 @@ public final class ResultCodes {
     public static final int PLANET_CANNOT_USAGE_DEPLOYING_FURNI = 309;
     public static final int PLANET_CANNOT_SET_AREA_HERE = 310;
     public static final int PLANET_CANNOT_ACT_FURNI = 311;
+    public static final int UNBIND_FROM_BAG_ITEM_ONLY = 540;
+    public static final int UNBIND_EQUIP_ITEM_ONLY = 541;
+    public static final int UNBIND_CASH_ITEM_NOT_AVAILABLE = 542;
+    public static final int UNBIND_BIND_WHEN_USE_ONLY = 543;
+    public static final int UNBIND_SELLABLE_ONLY = 544;
+    public static final int UNBIND_NOT_BOUND = 545;
+    public static final int UNBIND_COUNT_EXCEEDED = 546;
+    public static final int UNBIND_NOT_ENOUGH_UNBINDER = 547;
     public static final int ITEM_LOCK_CANNOT_LOCK = 593;
     public static final int ITEM_LOCK_ALREADY_LOCKED = 594;
+    public static final int ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE = 595;
 
     private ResultCodes() {
     }

@@ -67,6 +67,7 @@ public final class ItemHandlers {
                 .register("PuTryExpireItem", (c, b) -> expireItems(c.game(), "PuTryExpireItem"))
                 .register("PuTryUnlockItem", (c, b) -> unlockItems(c.game(), "PuTryUnlockItem"))
                 .register("PqInvenItemLock", (c, b) -> lockItem(c.game(), b))
+                .register("PqUnbindItem", (c, b) -> unbind(c.game(), b))
                 .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
                 .register("PuTryExpireVehicle", (c, b) -> c.game().log("PuTryExpireVehicle: vehicles carry no expiry here - nothing expired"))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
@@ -129,6 +130,64 @@ public final class ItemHandlers {
                 "gen(item " + target + " @" + slot + " locked until " + until.withNano(0) + " by " + devItem + ")");
         AchievementHandlers.itemConsumed(s, devItem);
         s.save("item lock");
+    }
+
+    /** 헤르메스의 주문서: the unbinder item (description '귀속된 아이템을 귀속 해제하기 위해서 쓰이는 주문서'). */
+    static final long UNBINDER = 253130001L;
+    /** GameConstDb UnbindConst UnbinderItemMin by grade (common 1, uncommon 1, rare 2, epic 6, artifact 8, relic 10). */
+    private static final int[] UNBINDER_MIN = {1, 1, 1, 2, 6, 8, 10};
+
+    /**
+     * PqUnbindItem [u32 slot] (K 0xa4efd2, window waits +0x44) -> PrUnbindItem [u32 code][archive]. The K window checks
+     * first (0x4a8360) in this order and the server repeats it: 540 bag slots 200..1399 only, 541 equipment only, 542 no
+     * cash items, 543 bindType 3 only, 544 sellable only (ItemData.sellable), 595 locked, 545 not bound, 546 unbound 5 times already, then
+     * 547 too few unbinders. Unbinders needed (K 0x4a77b0) = max(UnbinderItemMin[grade], value / unbindCostConst 75 x
+     * 0.002) - the value here is the server's item value model and the rounding up a GUESS. Success: the unbinders go,
+     * the flags word loses bit 1 and counts one more unbind (bits 2..8).
+     */
+    void unbind(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        int slot = (int) new PacketReader(body, 4).u32();
+        Inventory inv = pc(s).inventory();
+        Long item = inv.itemAt(slot);
+        byte[] rec = inv.recordAt(slot);
+        int word = rec == null ? 0 : dev.everplanet.server.item.ItemRecord.flagsWord(rec);
+        int need = 0;
+        int code;
+        if (slot < 200 || slot > 0x577) {
+            code = ResultCodes.UNBIND_FROM_BAG_ITEM_ONLY;
+        } else if (item == null || s.data().items().maxDurability(item) <= 0) {
+            code = ResultCodes.UNBIND_EQUIP_ITEM_ONLY;
+        } else if (s.data().items().isCash(item)) {
+            code = ResultCodes.UNBIND_CASH_ITEM_NOT_AVAILABLE;
+        } else if (s.data().items().bindType(item) != dev.everplanet.server.item.ItemData.BIND_ON_USE) {
+            code = ResultCodes.UNBIND_BIND_WHEN_USE_ONLY;
+        } else if (!s.data().items().sellable(item)) {
+            code = ResultCodes.UNBIND_SELLABLE_ONLY;
+        } else if (inv.locked(slot, java.time.LocalDateTime.now())) {
+            code = ResultCodes.ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE;
+        } else if ((word & dev.everplanet.server.item.ItemRecord.FLAG_BOUND) == 0) {
+            code = ResultCodes.UNBIND_NOT_BOUND;
+        } else if ((word >> 1 & 7) >= 5) {
+            code = ResultCodes.UNBIND_COUNT_EXCEEDED;
+        } else {
+            int grade = Math.max(0, Math.min(UNBINDER_MIN.length - 1, s.data().items().grade(item)));
+            long value = s.data().repairCost().itemValue(item).value();
+            need = Math.max(UNBINDER_MIN[grade], (int) Math.ceil(value / 75.0 * 0.002));
+            code = inv.countOf(UNBINDER) < need ? ResultCodes.UNBIND_NOT_ENOUGH_UNBINDER : 0;
+        }
+        if (code != 0) {
+            s.send("PrUnbindItem", PacketWriter.message("PrUnbindItem").u32(code).zeros(16).toBytes(),
+                    "gen(unbind slot " + slot + " (" + item + ") refused " + code + (need > 0 ? ": " + need + " unbinders needed" : "") + ")");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(inv.removeItem(UNBINDER, need));
+        ents.add(inv.updateFlags(slot, w -> (w & ~(dev.everplanet.server.item.ItemRecord.FLAG_BOUND | 0xe)) | Math.min(7, (w >> 1 & 7) + 1) << 1));
+        s.send("PrUnbindItem", StatArchive.inventoryBlock(PacketWriter.message("PrUnbindItem").u32(0), ents, null).toBytes(),
+                "gen(unbind " + item + " @" + slot + ": " + need + " unbinders, unbound " + ((word >> 1 & 7) + 1) + " times)");
+        s.save("unbind");
     }
 
     /** PuTryUnlockItem (the client saw a lock date pass, K 0x6dcf2f) and each zone ack (why null): due locks end (kind 7 entries). */
@@ -443,7 +502,21 @@ public final class ItemHandlers {
                 }
             }
         }
-        s.send("PrInvenMove", GameMessages.invenMove(mr.extra() == null ? List.of(mr.entry()) : List.of(mr.entry(), mr.extra())), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
+        List<byte[]> moveEnts = new ArrayList<>(mr.extra() == null ? List.of(mr.entry()) : List.of(mr.entry(), mr.extra()));
+        // bindType 3 (bound when used): wearing it binds it - flags word bit 1 (K 0x4a7a30), after the move entry
+        for (int slot : new int[] {from, to}) {
+            Long worn = inv0.slotKind(slot) == Equipment.SlotKind.WORN ? inv0.itemAt(slot) : null;
+            byte[] rec = worn == null ? null : inv0.recordAt(slot);
+            if (worn != null && s.data().items().bindType(worn) == dev.everplanet.server.item.ItemData.BIND_ON_USE
+                    && (rec == null || (dev.everplanet.server.item.ItemRecord.flagsWord(rec) & dev.everplanet.server.item.ItemRecord.FLAG_BOUND) == 0)) {
+                byte[] e = inv0.updateFlags(slot, w -> w | dev.everplanet.server.item.ItemRecord.FLAG_BOUND);
+                if (e != null) {
+                    moveEnts.add(e);
+                    s.log("item " + worn + " @" + slot + " bound when worn (bindType 3)");
+                }
+            }
+        }
+        s.send("PrInvenMove", GameMessages.invenMove(moveEnts), String.format("gen(move %d %d -> %d%s, n %d)", mr.itemFrom(), from, to,
                 mr.itemTo() != 0 ? " (swap with " + mr.itemTo() + ")" : "", n));
         s.mark("INVEN_MOVE");
     }
@@ -469,8 +542,9 @@ public final class ItemHandlers {
             return;
         }
         if (inv.locked(slot, java.time.LocalDateTime.now())) {
-            // the K client refuses this itself (ItemLock.invenRemoveFailed); a request anyway is not carried out
-            s.log("PqInvenRemove slot " + slot + ": item locked - not answered");
+            // first byte 0 = the client's 'invenRemoveFailed' (T1 0xaabb80; ItemLock.invenRemoveFailed text)
+            s.send("PrInvenRemove", StatArchive.inventoryBlock(PacketWriter.message("PrInvenRemove").u8(0), List.of(), null).toBytes(),
+                    "gen(delete slot " + slot + " refused: item locked)");
             return;
         }
         Inventory.RemoveResult rr = inv.remove(slot, n < 0 ? inv.countAt(slot) : n);

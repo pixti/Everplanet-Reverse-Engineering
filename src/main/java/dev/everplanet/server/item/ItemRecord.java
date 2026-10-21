@@ -302,6 +302,49 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return withDateField(rec, 0x20, packed);
     }
 
+    /**
+     * the item flags word (record flag 0x40 -> item +0x18, after the 0x10 / 0x20 dates), 0 without one. K bits (CONFIRMED
+     * static): 1 = bound (0x4a7a30; bindType 2 items count as bound anyway), 2..8 = times unbound ((w >> 1) & 7, 0x4a8360
+     * refuses at 5), 0x20 = locked (0x4a7b00). T3 records carried 1 (bound cash items).
+     */
+    public static int flagsWord(byte[] rec) {
+        if (rec.length == 0 || (rec[0] & 0x40) == 0) {
+            return 0;
+        }
+        int p = expiryOffset(rec);
+        if (p < 0) {
+            return 0;
+        }
+        p += ((rec[0] & 0x10) != 0 ? 4 : 0) + ((rec[0] & 0x20) != 0 ? 4 : 0);
+        return (int) new PacketReader(rec, p).u32();
+    }
+
+    /** a copy with this flags word (flag 0x40 added when absent; 0 keeps an existing field as 0). */
+    public static byte[] withFlagsWord(byte[] rec, int word) {
+        int p = expiryOffset(rec);
+        if (p < 0) {
+            throw new IllegalArgumentException("record layout unknown");
+        }
+        p += ((rec[0] & 0x10) != 0 ? 4 : 0) + ((rec[0] & 0x20) != 0 ? 4 : 0);
+        boolean has = (rec[0] & 0x40) != 0;
+        byte[] field = new PacketWriter(4).u32(word & 0xffffffffL).toBytes();
+        byte[] out = new byte[rec.length - (has ? 4 : 0) + 4];
+        System.arraycopy(rec, 0, out, 0, p);
+        System.arraycopy(field, 0, out, p, 4);
+        int rest = p + (has ? 4 : 0);
+        System.arraycopy(rec, rest, out, p + 4, rec.length - rest);
+        out[0] = (byte) (rec[0] | 0x40);
+        return out;
+    }
+
+    public static final int FLAG_BOUND = 1;
+    public static final int FLAG_LOCKED = 0x20;
+
+    /** times this item was unbound (flags word bits 1..3). */
+    public static int unbindCount(byte[] rec) {
+        return flagsWord(rec) >> 1 & 7;
+    }
+
     private static Integer dateField(byte[] rec, int flag) {
         if (rec.length == 0 || (rec[0] & flag) == 0) {
             return null;
