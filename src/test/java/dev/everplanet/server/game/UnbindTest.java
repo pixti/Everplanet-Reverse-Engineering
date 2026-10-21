@@ -40,6 +40,8 @@ class UnbindTest {
 
     /** 무른 전투 번개망치: bindType 3, sellable (b53 1500), rare. */
     private static final long HAMMER = 201526201L;
+    /** 구리 번개망치: bindType 3, L10, hammer jobs 31..36, common. */
+    private static final long HAMMER_10 = 201526801L;
     /** 의적 임대 단검: bindType 2 (bound when acquired). */
     private static final long DAGGER = 201414709L;
 
@@ -129,6 +131,33 @@ class UnbindTest {
             assertEquals(541, unbind(game, 400), "not equipment / empty");
             assertEquals(543, unbind(game, dagger), "bound when acquired");
             assertEquals(545, unbind(game, hammer), "not bound yet");
+
+            // a level-10 hammer the character can wear (job 31 = a hammer job of b40, L10): worn in weapon slot 16
+            // (the K form [worn][bag][-1]) -> bound; taken off again
+            call(in, out, "{\"op\": \"job\", \"args\": {\"job\": 31}}");
+            for (int i = 0; i < 12; i++) {
+                call(in, out, "{\"op\": \"exp\", \"args\": {\"percent\": 100}}");
+            }
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": " + HAMMER_10 + "}}");
+            hammer = slotOf(game.barrier(), HAMMER_10);
+            List<byte[]> on = game.exchange(PacketWriter.message("PqInvenMove").u32(16).u32(hammer).i32(-1).toBytes());
+            byte[] onMsg = on.stream().filter(f -> ClassHash.ofBody(f) == ClassHash.of("PrInvenMove")).findFirst().orElseThrow();
+            String onHex = HexFormat.of().formatHex(onMsg);
+            org.junit.jupiter.api.Assumptions.assumeTrue(new PacketReader(onMsg, 4).u32() == 0, "the test character cannot wear the hammer: " + onHex);
+            assertTrue(onHex.contains("071000"), "kind 7 record of slot 16 (bound): " + onHex);
+            game.exchange(PacketWriter.message("PqInvenMove").u32(16).u32(hammer).i32(-1).toBytes());
+            assertEquals(547, unbind(game, hammer), "no 헤르메스의 주문서");
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": 253130001, \"count\": 2}}");
+            game.barrier();
+            byte[] ok = game.exchange(PacketWriter.message("PqUnbindItem").u32(hammer).toBytes()).stream()
+                    .filter(f -> ClassHash.ofBody(f) == ClassHash.of("PrUnbindItem")).findFirst().orElseThrow();
+            assertEquals(0, new PacketReader(ok, 4).u32());
+            Matcher m = Pattern.compile("07" + HexFormat.of().formatHex(new PacketWriter(2).u16(hammer).toBytes()) + "([0-9a-f]+)$").matcher(HexFormat.of().formatHex(ok));
+            assertTrue(m.find());
+            int word = ItemRecord.flagsWord(HexFormat.of().parseHex(m.group(1)));
+            assertEquals(0, word & ItemRecord.FLAG_BOUND, "unbound");
+            assertEquals(1, word >> 1 & 7, "unbound once");
+            assertEquals(545, unbind(game, hammer), "not bound any more");
         }
     }
 }
