@@ -52,6 +52,8 @@ public final class ClientConnection implements Runnable {
     private final GameSession game;
     private OutputStream out;
     private volatile boolean closed;
+    /** the session close was handed to the scheduler (once, whoever ends the connection first). */
+    private final java.util.concurrent.atomic.AtomicBoolean ended = new java.util.concurrent.atomic.AtomicBoolean();
 
     // read and written only on the connection's scheduler thread
     private ConnectionRole role;
@@ -95,21 +97,28 @@ public final class ClientConnection implements Runnable {
         }
     }
 
-    /** ends the connection: the queued work still runs, then the session is closed (saved) on the scheduler. */
+    /**
+     * ends the connection: the queued work still runs, then the session is closed (saved) on the scheduler and its
+     * remaining timers (buff ends, respawns, summon lives - up to an hour) are dropped: after shutdown() alone they kept
+     * the closed session and the game data alive until they fired.
+     */
     private void shutdown() {
-        boolean wasOpen = !closed;
         closed = true;
-        if (wasOpen) {
+        // not '!closed': close() (server stop) sets closed first, and the session was then never closed - its timers
+        // kept it and the whole game data alive
+        if (ended.compareAndSet(false, true)) {
             try {
                 executor.execute(() -> {
                     try {
                         game.closed(role);
                     } catch (RuntimeException e) {
                         LOG.log(Level.WARNING, "c" + id + " close", e);
+                    } finally {
+                        executor.shutdownNow();
                     }
                 });
             } catch (RejectedExecutionException ignored) {
-                // already shut down
+                executor.shutdownNow();
             }
         }
         executor.shutdown();

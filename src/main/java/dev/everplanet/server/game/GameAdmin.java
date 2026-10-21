@@ -619,6 +619,9 @@ public final class GameAdmin {
         out.put("planet", c.planet());
         out.put("inventory", inv);
         out.put("monsters", s.zoneMonsters().size());
+        out.put("lua_ai_failed", s.brains().failedMonsters());
+        out.put("lua_ai_decisions", s.brains().decisions());
+        out.put("lua_ai_monsters", s.brains().decidedMonsters());
         out.put("server_time", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
         out.put("server_tick", s.ctx().clock().tickMs());
         return out;

@@ -806,12 +806,21 @@ public final class Reactors {
 
     /**
      * PiMonsterSpawn [.., monster, 2, level, count, ttl ms, 1, 1, 0, offset, 2, 0, 0, say, effect, ..]: PcMonsterAppear
-     * (0x50xxxxxx) + PdZoSay + PdZoneEffect (T1 brazier); summoned monsters chase at once.
+     * (0x50xxxxxx) + PdZoSay + PdZoneEffect (T1 brazier); summoned monsters chase at once and go after ttl ms (-1 =
+     * while the zone lasts; MonsterTable summons 30000 / 60000 - LIKELY by the position).
      */
     private void summon(Live r, JsonNode v) {
         long mid = Json.asLong(v.get(3));
+        // [level kind][level]: kind 2 = that level (1,145 rows: 3020008 L22, 3030221 L60); kind 0 / 1 always carry 1
+        // there (104 rows) - the calling monster's level, else the summon's own b27 (GUESS)
         int level = (int) Json.asLong(v.get(5));
+        if (Json.asLong(v.get(4)) != 2) {
+            LiveMonster caller = r == null ? null : s.zoneMonsters().get(r.inst);
+            JsonNode row = s.data().combat().monsterRow(mid);
+            level = caller != null ? caller.level : (int) Math.max(1, row == null ? level : Json.intOr(row.get("b27"), level));
+        }
         int cnt = (int) Math.max(1, Json.intOr(v.get(6), 1));
+        long ttl = Json.intOr(v.get(7), -1);
         String say = v.size() > 15 && v.get(15).isTextual() ? v.get(15).asText() : "";
         String fx = v.size() > 16 && v.get(16).isTextual() ? v.get(16).asText() : "";
         double[] p = r != null ? pos(r) : (s.playerPos() == null ? new double[2] : s.playerPos());
@@ -835,6 +844,14 @@ public final class Reactors {
             }
             if (s.options().monsterMove()) {
                 s.monsters().alert(mon);
+            }
+            if (ttl > 0) {
+                int gen = s.zoneGen();
+                s.after(ttl / 1000.0, () -> {
+                    if (s.atZone(gen) && mon.hp > 0 && s.zoneMonsters().get(mi) == mon) {
+                        s.monsterScripts().remove(mon, ttl + " ms life over");
+                    }
+                });
             }
         }
     }

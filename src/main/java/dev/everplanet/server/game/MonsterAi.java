@@ -8,6 +8,7 @@ import dev.everplanet.server.monster.LiveMonster;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.skill.BuffData;
+import dev.everplanet.server.skill.SkillData;
 import dev.everplanet.server.world.Collision;
 import dev.everplanet.server.world.SpawnRoller;
 import dev.everplanet.server.world.WorldMessages;
@@ -60,6 +61,8 @@ public final class MonsterAi {
     private static final double PACK_RANGE = 24.0;
     private static final double HIT_DIVERGENCE = 24.0;
     public static final double REMOVE_AFTER_DEATH_S = 2.0;
+    /** the next decision of an AI script that moves or did nothing (GUESS: the original decision period is not known). */
+    private static final double SCRIPT_DECIDE_S = 0.25;
     private static final Map<Integer, String> STATE_NAMES = Map.of(2, "idle", 4, "alert", 5, "combat", 6, "return", 8, "dead");
 
     private final GameSession s;
@@ -171,12 +174,18 @@ public final class MonsterAi {
         s.after(dur, () -> walkLegs(m, gen, w, legs, i + 1));
     }
 
-    /** where the monster's target stands: the decoy / pet it was taunted onto, else the player. */
+    /** where the monster heads: the partner its AI script walks to, the decoy / pet it was taunted onto, else the player. */
     private double[] targetPos(LiveMonster m) {
+        if (m.follow != null && m.follow.hp > 0) {
+            return m.follow.position(now());
+        }
         return m.taunt != null ? m.taunt.position() : s.playerPos();
     }
 
     private long targetId(LiveMonster m) {
+        if (m.follow != null && m.follow.hp > 0) {
+            return m.follow.inst;
+        }
         return m.taunt != null ? m.tauntInst : s.playerId();
     }
 
@@ -187,6 +196,7 @@ public final class MonsterAi {
         if (m.hp <= 0 || m.engaged()) {
             return;
         }
+        s.monsterScripts().combatStart(m);
         boolean moving = m.seg != null || m.homing != null;
         double[] at = m.settle(now());
         if (moving && at != null) {
@@ -267,17 +277,20 @@ public final class MonsterAi {
      * stop 0.5 m inside the basic attack's range (T3 10-14 patch 'min / max range, ranged skills'; GUESS distance).
      */
     private double chaseRange(LiveMonster m) {
+        if (m.approachRange > 0) {
+            return m.approachRange;                  // the AI script's setMoveApproach / setMoveToUnit
+        }
         CombatData.AttackProfile prof = s.data().combat().attackProfile(m.monsterId, m.level, m.rank());
         if (prof == null) {
             return CHASE_RANGE;
         }
-        double basic = prof.skills().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).map(CombatData.AttackSkill::maxRange)
+        double basic = prof.rotation().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).map(CombatData.AttackSkill::maxRange)
                 .orElse(0.0);
         return basic >= RANGED_BASIC ? basic - RANGE_SLACK : CHASE_RANGE;
     }
 
     /** a skill fits the distance: within its max range (or the general attack range) and not under its min range. */
-    private static boolean inRange(CombatData.AttackSkill k, double dist) {
+    static boolean inRange(CombatData.AttackSkill k, double dist) {
         double max = Math.max(ATTACK_RANGE, k.maxRange() + RANGE_SLACK);
         double min = Math.max(0, k.minRange() - RANGE_SLACK);
         return dist <= max && dist >= min;
@@ -295,7 +308,7 @@ public final class MonsterAi {
             return;
         }
         m.attacking = true;
-        CombatData.AttackSkill basic = prof.skills().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).orElseThrow();
+        CombatData.AttackSkill basic = prof.rotation().stream().min(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs)).orElseThrow();
         Map<Long, Double> ready = new HashMap<>();
         double t0 = now() + ATTACK_FIRST_DELAY;
         prof.skills().forEach(k -> ready.put(k.skill(), t0));
@@ -326,9 +339,15 @@ public final class MonsterAi {
                     arrive = 0;
                 }
                 double dist = Math.hypot(pp[0] - p[0], pp[1] - p[1]);
-                boolean any = prof.skills().stream().anyMatch(k -> inRange(k, dist));
-                if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && (any || dist <= ATTACK_RANGE) && !m.stunned(now)) {
-                    hit(m, prof, basic, ready, nextAny, now, dist);
+                if (s.brains().scripted(m)) {
+                    if (now >= nextAny[0] && now >= m.stayUntil && !m.stunned(now)) {
+                        scripted(m, prof, basic, ready, nextAny, now, dist);
+                    }
+                } else {
+                    boolean any = prof.rotation().stream().anyMatch(k -> inRange(k, dist));
+                    if (now >= nextAny[0] && now >= arrive + ATTACK_SETTLE && (any || dist <= ATTACK_RANGE) && !m.stunned(now)) {
+                        hit(m, prof, basic, ready, nextAny, now, dist);
+                    }
                 }
             }
             attackLoop(m, prof, basic, ready, nextAny, gen);
@@ -337,10 +356,56 @@ public final class MonsterAi {
 
     private void hit(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill basic, Map<Long, Double> ready, double[] nextAny,
                      double now, double dist) {
-        // special skills (longer cooldown) first when ready, else the basic attack
-        CombatData.AttackSkill sk = prof.skills().stream().sorted(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs).reversed())
+        // an HP event's skill first, then special skills (longer cooldown) when ready, else the basic attack
+        CombatData.AttackSkill queued = m.queuedSkill != 0 ? prof.skill(m.queuedSkill) : null;
+        m.queuedSkill = 0;
+        CombatData.AttackSkill sk = queued != null ? queued : prof.rotation().stream()
+                .sorted(Comparator.comparingLong(CombatData.AttackSkill::cooldownMs).reversed())
                 .filter(k -> k != basic && ready.get(k.skill()) <= now && inRange(k, dist)).findFirst().orElse(basic);
-        ready.put(sk.skill(), now + sk.cooldownMs() / 1000.0);
+        cast(m, prof, sk, basic, ready, nextAny, now, dist);
+    }
+
+    /** a decision of the monster's AI script (MonsterBrains): cast, approach, stay or walk to a partner. */
+    private void scripted(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill basic, Map<Long, Double> ready, double[] nextAny,
+                          double now, double dist) {
+        if (m.queuedSkill != 0 && prof.skill(m.queuedSkill) != null) {
+            hit(m, prof, basic, ready, nextAny, now, dist);
+            return;
+        }
+        MonsterBrains.Decision d = s.brains().decide(m, prof, ready, now);
+        if (d == null) {
+            hit(m, prof, basic, ready, nextAny, now, dist);
+            return;
+        }
+        switch (d.kind()) {
+            case SKILL -> {
+                m.follow = null;
+                cast(m, prof, d.skill(), basic, ready, nextAny, now, dist);
+            }
+            case APPROACH, MOVE_TO -> {
+                LiveMonster to = d.kind() == MonsterBrains.Kind.MOVE_TO ? d.unit() : null;
+                boolean moving = m.homing != null || m.seg != null;
+                if (!moving || m.follow != to || Math.abs(m.approachRange - d.range()) > 0.01) {
+                    m.follow = to;
+                    m.approachRange = d.range();
+                    aggro(m, targetPos(m), false);
+                }
+                m.stayUntil = now + SCRIPT_DECIDE_S;
+            }
+            case STAY -> {
+                if (m.homing != null || m.seg != null) {
+                    double[] at = m.settle(now);
+                    s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, m.moveSeq, (int) at[0], (int) at[1]));
+                }
+                m.stayUntil = now + Math.max(SCRIPT_DECIDE_S, d.ms() / 1000.0);
+            }
+            default -> m.stayUntil = now + SCRIPT_DECIDE_S;
+        }
+    }
+
+    private void cast(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill sk, CombatData.AttackSkill basic, Map<Long, Double> ready,
+                      double[] nextAny, double now, double dist) {
+        ready.put(sk.skill(), now + Math.max(0, sk.cooldownMs()) / 1000.0);
         nextAny[0] = now + basic.cooldownMs() / 1000.0;
         long pre = s.data().skills().precastMs(sk.skill());
         if (pre > 0) {
@@ -361,6 +426,22 @@ public final class MonsterAi {
     }
 
     private void perform(LiveMonster m, CombatData.AttackProfile prof, CombatData.AttackSkill sk, double dist) {
+        SkillData.MonsterHandler handler = s.data().skills().monsterHandler(sk.skill());
+        if (handler != null && !handler.damaging() && !handler.actions().isEmpty()) {
+            // a summon / effect skill (트럼프 킹의 병사 소환: SrSimpleHandler PiMonsterSpawn): the cast, then its actions
+            s.quiet("PdSkillCast", GameMessages.skillCast(m.inst, sk.skill64(), 0xff, null));
+            int gen = s.zoneGen();
+            s.after(sk.hitMs() / 1000.0, () -> {
+                if (s.atZone(gen) && m.hp > 0) {
+                    s.monsterScripts().actions(m, handler.actions(), "skill " + sk.skill());
+                }
+            });
+            return;
+        }
+        if (handler != null && handler.script() != null) {
+            s.log(String.format("AI 0x%08X skill %d: its handler calls the server's native intelSkillCast (not in the data) - a plain hit instead",
+                    m.inst, sk.skill()));
+        }
         if (m.taunt != null) {
             hitTaunter(m, prof, sk);
             return;
@@ -563,6 +644,8 @@ public final class MonsterAi {
             legs = List.of(new int[] {(int) p0[0], (int) p0[1], hx, hy});
         }
         m.state = LiveMonster.State.RETURN;
+        s.monsterScripts().reset(m);
+        clearScript(m);
         int[] a = legs.get(0);
         m.seg = new LiveMonster.Segment(a[0], a[1], a[2], a[3], now(), m.walk == null ? 1 : m.walk);
         double[] pp = s.playerPos() == null ? new double[2] : s.playerPos();
@@ -651,7 +734,7 @@ public final class MonsterAi {
                 double[] p = m.position(now);
                 if (m.taunt == null && Math.hypot(p[0] - pp[0], p[1] - pp[1]) > leash) {
                     leash(m);
-                } else if (now - m.chaseTime >= chaseResend()) {
+                } else if (now - m.chaseTime >= chaseResend() && now >= m.stayUntil) {
                     aggro(m, targetPos(m), false);
                 }
             }
@@ -770,12 +853,16 @@ public final class MonsterAi {
     /** a monster's HP went down (player or pet): reaction, death, respawn. */
     public void afterDamage(LiveMonster m) {
         s.mark("COMBAT");
+        if (m.hp > 0) {
+            s.monsterScripts().hpChanged(m);
+        }
         if (m.hp > 0 && enabled()) {
             hitCheck(m);
             alert(m);
             packAlert(m, "pack member hit");
         }
         if (m.hp == 0) {
+            s.monsterScripts().died(m);
             m.settle(now());
             m.state = LiveMonster.State.DEAD;
             s.send("PdIntelChangeState", GameMessages.intelDead(m.inst), String.format("gen(combat death 0x%08X)", m.inst));
@@ -811,6 +898,8 @@ public final class MonsterAi {
         m.hp = m.maxHp;
         m.tauntInst = 0;
         m.taunt = null;
+        m.hpEventsRun.clear();
+        clearScript(m);
         m.pos = m.appearPos.clone();
         m.seg = null;
         m.homing = null;
@@ -820,6 +909,16 @@ public final class MonsterAi {
                 (int) m.appearPos[0], (int) m.appearPos[1], 0);
         s.send("PcMonsterAppear", app, String.format("world(RESPAWN after death 0x%08X after %d ms at its spawn position, full HP)", m.inst, m.regenMs));
         s.mark("MONSTER_RESPAWN");
+    }
+
+    /** a new life / a reset: the AI script's state is gone (iParam, uParam, stay, approach, partner). */
+    private static void clearScript(LiveMonster m) {
+        m.iParam.clear();
+        m.uParam.clear();
+        m.stayUntil = 0;
+        m.approachRange = 0;
+        m.follow = null;
+        m.queuedSkill = 0;
     }
 
     /** reactor PiMonsterAwake: monsters of an id within a radius around a point turn on the player. */

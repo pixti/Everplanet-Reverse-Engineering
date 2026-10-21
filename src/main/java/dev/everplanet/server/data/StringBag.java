@@ -41,6 +41,17 @@ public final class StringBag {
         return out;
     }
 
+    /** the sentence of a key (a top-level key, else 'Group.key' of any group), or null. */
+    public String text(String key) {
+        Map<String, String> t = texts.get();
+        String v = t.get(key);
+        if (v == null) {
+            String suffix = "." + key;
+            v = t.entrySet().stream().filter(e -> e.getKey().endsWith(suffix)).map(Map.Entry::getValue).findFirst().orElse(null);
+        }
+        return v;
+    }
+
     /** the text with every #sb(key) replaced by its sentence. */
     public String resolve(String text) {
         if (text == null || !text.contains("#sb(")) {

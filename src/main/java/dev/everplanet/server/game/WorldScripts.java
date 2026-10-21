@@ -94,7 +94,15 @@ final class WorldScripts {
                 return true;
             }
             case "PiChangeToNone" -> {
-                if (r != null) {
+                // [flag][monster]: 0 + a monster id = those monsters go (5 reactor rows, 70 monster HP events), else the caller
+                long id = v.size() > b + 1 && Json.asLong(v.get(b)) == 0 ? Json.asLong(v.get(b + 1)) : 0;
+                if (id != 0) {
+                    for (LiveMonster m : new ArrayList<>(s.zoneMonsters().values())) {
+                        if (m.monsterId == id && m.hp > 0) {
+                            s.monsterScripts().remove(m, "PiChangeToNone");
+                        }
+                    }
+                } else if (r != null) {
                     rx.removeReactor(r, "changes into nothing");
                 }
                 return true;

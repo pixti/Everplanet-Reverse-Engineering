@@ -19,6 +19,8 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
     // JSON: capture fixtures, catalogs and (later) save files of the reference project
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.18.2'
+    // Lua 5.2: the boss AI scripts (MonsterTable b31 makeDecision) run as written
+    implementation 'org.luaj:luaj-jse:3.0.1'
 
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'

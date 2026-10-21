@@ -35,6 +35,20 @@ public final class CombatData {
 
     /** attack profile of a monster at a level. */
     public record AttackProfile(double attack, String preset, List<AttackSkill> skills, Integer dps, int melee) {
+
+        /**
+         * the skills of the plain attack rotation: cooldown -1 skills are cast only by the HP events / Lua scripts (45
+         * monsters without a script carry one, e.g. 3030158) - all skills when there is nothing else.
+         */
+        public List<AttackSkill> rotation() {
+            List<AttackSkill> r = skills.stream().filter(k -> k.cooldownMs() >= 0).toList();
+            return r.isEmpty() ? skills : r;
+        }
+
+        /** the skill of an id (low 32 bits), or null. */
+        public AttackSkill skill(long skill) {
+            return skills.stream().filter(k -> k.skill() == (skill & 0xffffffffL)).findFirst().orElse(null);
+        }
     }
 
     private record Presets(List<Map<String, String>> rows, Map<String, Double> hp, Map<String, Double> damage) {
@@ -44,6 +58,7 @@ public final class CombatData {
     private final Lazy<Map<String, Double>> rankMods;
     private final Lazy<DttbTable> monsters;
     private final SkillData skills;
+    private final Map<Long, List<MonsterRecords.Record>> recordCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     public CombatData(DataRoot root, SkillData skills) {
         this.skills = skills;
@@ -207,34 +222,38 @@ public final class CombatData {
         return new int[] {lo, hi};
     }
 
+    /** the b31 records of a monster (MonsterRecords), empty without them. */
+    public List<MonsterRecords.Record> records(long monster) {
+        return recordCache.computeIfAbsent(monster, id -> {
+            JsonNode r = monsters.get().row(id);
+            return MonsterRecords.parse(r == null ? null : r.get("b31"));
+        });
+    }
+
+    /** the record used in this server: the default one (dungeon difficulty is not chosen yet - WORK.md 7). */
+    public MonsterRecords.Record record(long monster) {
+        return MonsterRecords.pick(records(monster), 0);
+    }
+
     /**
      * attack profile: attack = DefaultPreset[level].physMeleeDamage x preset damageMultiplier x damageModRate_rank;
-     * skills = MonsterTable b31 [?, ?, n, (u64 skill | level << 32, cooldown ms) x n, ...] (LIKELY). Null without skills.
+     * skills = the b31 record's skills (MonsterRecords, u64 level << 32 | skill, cooldown ms). Null without skills.
      */
     public AttackProfile attackProfile(long monster, int level, int rank) {
         List<Map<String, String>> rows = presets.get().rows();
         if (level < 1 || level > rows.size()) {
             return null;
         }
-        JsonNode r = monsters.get().row(monster);
         String preset = presetOf(monster);
         int melee = (int) num(rows.get(level - 1), "physMeleeDamage", 0);
         double atk = melee * presets.get().damage().getOrDefault(preset, 1.0) * rankMod("damage", rank);
-        JsonNode b31 = r == null ? null : r.get("b31");
+        MonsterRecords.Record rec = record(monster);
         List<AttackSkill> out = new ArrayList<>();
-        if (Json.size(b31) > 3 && Json.isInt(b31.get(2))) {
-            long n = Json.asLong(b31.get(2));
-            for (int k = 0; k < n; k++) {
-                if (4 + 2 * k >= b31.size()) {
-                    break;
-                }
-                long s64 = Json.asLong(b31.get(3 + 2 * k));
-                long cd = Json.asLong(b31.get(4 + 2 * k));
-                SkillData.MonsterSkill info = skills.monsterSkill(s64 & 0xffffffffL);
-                if (info != null) {
-                    out.add(new AttackSkill(info.skill(), s64, cd, info.hitMs(), info.mult(), 4 * info.minRange(), 4 * info.maxRange(),
-                            info.knockback()));
-                }
+        for (MonsterRecords.Skill k : rec == null ? List.<MonsterRecords.Skill>of() : rec.skills()) {
+            SkillData.MonsterSkill info = skills.monsterSkill(k.skill());
+            if (info != null) {
+                out.add(new AttackSkill(info.skill(), k.skill64(), k.cooldownMs(), info.hitMs(), info.mult(), 4 * info.minRange(), 4 * info.maxRange(),
+                        info.knockback()));
             }
         }
         if (out.isEmpty()) {
@@ -246,26 +265,14 @@ public final class CombatData {
     }
 
     /**
-     * the buffs a monster carries, listed after its attack skills in b31: [.., n, (s64, cd) x n, m, (1, buff, chance) x m]
-     * (3000001: 1051586, 1051561 = the two elements of T3 PcMinionAppear).
+     * the buffs a monster carries = the b31 record's buff list (3000001: 1051586, 1051561 = the two elements of T3
+     * PcMinionAppear).
      */
     public List<Long> innateBuffs(long monster) {
-        JsonNode r = monsters.get().row(monster);
-        JsonNode b31 = r == null ? null : r.get("b31");
+        MonsterRecords.Record rec = record(monster);
         List<Long> out = new ArrayList<>();
-        if (Json.size(b31) < 4 || !Json.isInt(b31.get(2))) {
-            return out;
-        }
-        int p = 3 + 2 * (int) Json.asLong(b31.get(2));
-        if (p >= b31.size() || !Json.isInt(b31.get(p))) {
-            return out;
-        }
-        long m = Json.asLong(b31.get(p));
-        for (int k = 0; k < m && p + 3 + 3 * k <= b31.size() - 1; k++) {
-            JsonNode b = b31.get(p + 2 + 3 * k);
-            if (Json.isInt(b)) {
-                out.add(Json.asLong(b));
-            }
+        if (rec != null) {
+            rec.buffs().forEach(b -> out.add(b.buff()));
         }
         return out;
     }

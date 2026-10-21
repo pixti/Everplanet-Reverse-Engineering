@@ -568,6 +568,59 @@ public final class SkillData {
         return new MonsterSkill(skill, hitMs, mult, range[0], range[1], knockback);
     }
 
+    /** a monster skill's SrSimpleHandler: its Pi actions, its script (or null), and whether the skill hurts by itself. */
+    public record MonsterHandler(List<JsonNode> actions, String script, boolean damaging) {
+    }
+
+    /**
+     * the SrSimpleHandler of a monster skill (level 1 'Skill'): Pi actions (트럼프 킹의 병사 소환 2062623: PiMonsterSpawn
+     * 3030221) and / or a script calling the server's native intelSkillCast_&lt;skill&gt; (선장 크로우의 폭탄 소환 - not in
+     * the data). damaging = an SrDamage / SrAreaEvent / SrDrain anywhere in the record. Null without a handler.
+     */
+    public MonsterHandler monsterHandler(long skill) {
+        JsonNode r = row(skill);
+        JsonNode b17 = r == null ? null : r.get("b17");
+        if (Json.size(b17) < 2 || !b17.get(1).isObject()) {
+            return null;
+        }
+        List<JsonNode> acts = new ArrayList<>();
+        String[] script = {null};
+        boolean[] handler = {false};
+        boolean[] dmg = {false};
+        walkHandler(Json.values(b17.get(1)), false, acts, script, handler, dmg);
+        return handler[0] ? new MonsterHandler(acts, script[0], dmg[0]) : null;
+    }
+
+    private static void walkHandler(JsonNode n, boolean inHandler, List<JsonNode> acts, String[] script, boolean[] handler, boolean[] dmg) {
+        if (n == null) {
+            return;
+        }
+        if (n.isArray()) {
+            for (JsonNode x : n) {
+                walkHandler(x, inHandler, acts, script, handler, dmg);
+            }
+            return;
+        }
+        if (inHandler && n.isTextual() && n.asText().contains("function")) {
+            script[0] = n.asText();
+            return;
+        }
+        String a = Json.action(n);
+        if (a == null) {
+            return;
+        }
+        if (a.equals("SrDamage") || a.equals("SrAreaEvent") || a.equals("SrDrain")) {
+            dmg[0] = true;
+        }
+        if (inHandler && a.startsWith("Pi")) {
+            acts.add(n);
+            return;
+        }
+        boolean h = a.equals("SrSimpleHandler");
+        handler[0] |= h;
+        walkHandler(Json.values(n), inHandler || h, acts, script, handler, dmg);
+    }
+
     /**
      * SrForceMove [1, f32 metres] inside an SrDamage (mask byte 1 0x20, "012000"): the knockback distance, 0 when absent
      * (CONFIRMED: the T1 hit records of 2061085 / 2061112 / 2061304 carry the same 3.0 / 2.0 / 3.0). Only the first

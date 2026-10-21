@@ -96,6 +96,11 @@ final class LinkedBuffs {
     }
 
     private void dot(LiveMonster m, long buff, BuffData.Delta d) {
+        if (d.amount() > 0) {
+            // a positive HpDelta heals (은총 +300 '체력 회복'): a monster's own 회복 1030008 (HP event) - no capture of a
+            // monster heal record, nothing generated
+            return;
+        }
         double raw = (d.percent() ? m.maxHp * Math.abs(d.amount()) / 100.0 : Math.abs(d.amount())) + attrPart(d);
         if (raw <= 0) {
             return;

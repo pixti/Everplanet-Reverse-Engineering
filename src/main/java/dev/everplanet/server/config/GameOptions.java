@@ -21,7 +21,8 @@ public record GameOptions(
         Integer aggroLevelGap, Double aggroLowRange, Double leashRange, boolean zoneBuffsInMoveZone, boolean planetBuffOnEntry,
         boolean nextBuff, boolean fp, boolean originalDamageModel, String reactorAuto, boolean regionDotRecord, boolean healRecord,
         boolean skillCastAtCaster, boolean homingChase, boolean chaseCollision, Integer startMap, boolean npcDialog,
-        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves, boolean monsterCollision, boolean playerCollisionLog, int adminPort, boolean idleMoveTo, String logDir) {
+        boolean reactorEngine, boolean portalGeneral, Long seed, Path importSaves, boolean monsterCollision, boolean playerCollisionLog, int adminPort, boolean idleMoveTo, String logDir,
+        boolean luaAi) {
 
     public static GameOptions defaults() {
         return new Builder().build();
@@ -72,13 +73,16 @@ public record GameOptions(
         public boolean idleMoveTo = false;
         /** server log folder; null = {@code <reference root>/logs/java-server}, "off" = console only. */
         public String logDir;
+        /** boss AI scripts (MonsterTable b31 makeDecision) - off = the plain attack rotation for every monster. */
+        public boolean luaAi = true;
 
         public GameOptions build() {
             return new GameOptions(entryBatch, uncapturedMaps, bagSize, saveDir, save, autosaveSeconds, spawnRoll, monsterRanks,
                     monsterMove, monsterAttack, drops, killExp, durabilityLoss, durabilityLossScale, aggroRange, aggroMax, packAggro,
                     aggroLevelGap, aggroLowRange, leashRange, zoneBuffsInMoveZone, planetBuffOnEntry, nextBuff, fp, originalDamageModel,
                     reactorAuto, regionDotRecord, healRecord, skillCastAtCaster, homingChase, chaseCollision, startMap, npcDialog,
-                    reactorEngine, portalGeneral, seed, importSaves, monsterCollision, playerCollisionLog, adminPort, idleMoveTo, logDir);
+                    reactorEngine, portalGeneral, seed, importSaves, monsterCollision, playerCollisionLog, adminPort, idleMoveTo, logDir,
+                    luaAi);
         }
 
         private static boolean onOff(String v, String on, String off) {
@@ -105,6 +109,7 @@ public record GameOptions(
                 Map.entry("--aggro-range", (b, v) -> b.aggroRange = Double.parseDouble(v)),
                 Map.entry("--aggro-max", (b, v) -> b.aggroMax = Integer.parseInt(v)),
                 Map.entry("--pack-aggro", (b, v) -> b.packAggro = onOff(v, "on", "off")),
+                Map.entry("--lua-ai", (b, v) -> b.luaAi = onOff(v, "on", "off")),
                 Map.entry("--aggro-level-gap", (b, v) -> b.aggroLevelGap = Integer.parseInt(v)),
                 Map.entry("--aggro-low-range", (b, v) -> b.aggroLowRange = Double.parseDouble(v)),
                 Map.entry("--leash-range", (b, v) -> b.leashRange = Double.parseDouble(v)),

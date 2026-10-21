@@ -55,6 +55,8 @@ public final class GameSession {
     private final Guardians guardians;
     private final LinkedBuffs linkedBuffs;
     private final NpcWalkers npcWalkers;
+    private final MonsterScripts monsterScripts;
+    private final MonsterBrains brains;
 
     // zone
     private int zoneGen;
@@ -159,6 +161,8 @@ public final class GameSession {
         this.guardians = new Guardians(this);
         this.linkedBuffs = new LinkedBuffs(this);
         this.npcWalkers = new NpcWalkers(this);
+        this.monsterScripts = new MonsterScripts(this);
+        this.brains = new MonsterBrains(this);
     }
 
     // ---- infrastructure -------------------------------------------------------------------------------------------------
@@ -480,6 +484,14 @@ public final class GameSession {
 
     NpcWalkers npcWalkers() {
         return npcWalkers;
+    }
+
+    MonsterScripts monsterScripts() {
+        return monsterScripts;
+    }
+
+    MonsterBrains brains() {
+        return brains;
     }
 
     public Minions minions() {

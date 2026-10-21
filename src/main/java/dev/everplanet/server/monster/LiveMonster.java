@@ -68,6 +68,17 @@ public final class LiveMonster {
     /** a decoy / pet the monster attacks instead of the player (0 = the player) and where it stands. */
     public long tauntInst;
     public Homing.Target taunt;
+    /** MonsterTable b31 HP events already run in this life (index in the record). */
+    public final java.util.Set<Integer> hpEventsRun = new java.util.HashSet<>();
+    /** a skill an HP event / script wants cast next (u64), 0 = none. */
+    public long queuedSkill;
+    /** Lua AI context: iParam / uParam slots, stay until (s), approach range override (packet units, 0 = the default). */
+    public final java.util.Map<Integer, Long> iParam = new java.util.HashMap<>();
+    public final java.util.Map<Integer, Long> uParam = new java.util.HashMap<>();
+    public double stayUntil;
+    public double approachRange;
+    /** the partner monster the AI script walks to (setMoveToUnit), or null. */
+    public LiveMonster follow;
 
     public LiveMonster(long inst, long monsterId, int level, Spawns.Monster spawn, int maxHp, Long regenMs, double[] appearPos,
                        double[] home, String idleType, Double walk, Double run, boolean aggressive, boolean summoned) {
