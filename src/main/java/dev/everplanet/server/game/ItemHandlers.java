@@ -227,6 +227,12 @@ public final class ItemHandlers {
         int count = (int) r.u32();
         long total = r.u32();
         Inventory inv = pc(s).inventory();
+        if (total > inv.money()) {
+            // PrShopBuy [u32 code] .. (K 0x7aaac0 shows the code's message): 18 notEnoughMoney - before, the money went negative
+            s.send("PrShopBuy", PacketWriter.message("PrShopBuy").u32(ResultCodes.NOT_ENOUGH_MONEY).zeros(17).toBytes(),
+                    "gen(shop buy " + item + " x" + count + " refused 18: money " + inv.money() + " < " + total + ")");
+            return;
+        }
         Inventory.AddResult ar = inv.add(item, count);
         if (ar.added() == 0) {
             s.send("PrShopBuy", PacketWriter.message("PrShopBuy").zeros(21).toBytes(), "gen(shop buy " + item + " x" + count + ": bags full -> T2 failure form)");
