@@ -21,6 +21,7 @@ import java.util.random.RandomGenerator;
  * <pre>
  * need_xp(L)   = LevelDb[L].maxMobXp x mobs(L, L)                                   CONFIRMED (LevelDb loader 0x5699f7)
  * mob_xp(m, c) = mobs(m, c); the T1 server granted XP_RATE (2) x that              CONFIRMED 12/13 kills
+ *                (the second half is the vitality bonus: K 0x79a43f shows the EXP block's last value as '기력 +N')
  * mobs(a, b)   = 0x569bb0: a == b: 10a + 90; a > b: 5(a + b + 18) (a - b >= 10: 10b + 140);
  *                a < b: trunc(TABLE[min(b - a, 10)] x (10a + 90)), TABLE float32[11] @0xe85884
  * money(m)     = round(LevelDb[m].ev x moneyDropEvMultiply 0.4) with chance moneyDropProb 0.7   LIKELY (24/24 drops)
@@ -33,10 +34,9 @@ public final class Progression {
     /** float32 values of the client table @0xe85884 (the reference widens them exactly like this). */
     private static final float[] TABLE = {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.45f, 0.27f, 0.16f, 0.1f, 0.06f, 0.05f};
     public static final int XP_RATE = 2;
-    /** GameConstDb baseMaxVitality / refilledVitality / zeroVitalityXpRatio. */
+    /** GameConstDb baseMaxVitality / refilledVitality (zeroVitalityXpRatio 0.33: use UNKNOWN - WORK.md 4.85). */
     public static final long MAX_VITALITY = 4_000_000;
     public static final long REFILLED_VITALITY = 2_000_000;
-    public static final double ZERO_VITALITY_XP = 0.33;
 
     /** a day's refill: + refilledVitality up to baseMaxVitality. */
     public static long refilledVitality(long vitality) {

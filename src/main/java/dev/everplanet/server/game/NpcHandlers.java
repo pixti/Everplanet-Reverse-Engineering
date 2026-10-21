@@ -434,7 +434,8 @@ public final class NpcHandlers {
         long base = rule.expUnits() * Progression.mobs(rule.level(), rule.level());
         long gained = Progression.XP_RATE * base;
         if (pc.vitality() <= 0) {
-            gained = (long) (gained * Progression.ZERO_VITALITY_XP);
+            gained = base;
+            base = 0;
         }
         Progression.XpResult xr;
         int used;
