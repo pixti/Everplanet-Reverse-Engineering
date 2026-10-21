@@ -89,8 +89,7 @@ public final class MovementHandlers {
                 })
                 .register("PqQueryDungeonStatus", (c, b) -> {
                     long dun = b.length >= 8 ? new PacketReader(b, 4).u32() : 0;
-                    c.game().send("PrQueryDungeonStatus", DungeonData.queryStatus(dun),
-                            "gen(dungeon " + dun + " status [N][0][0], T1 first-visit form)");
+                    c.game().send("PrQueryDungeonStatus", c.game().dungeons().status(dun), "gen(dungeon " + dun + " status)");
                 })
                 .register("PuEnterDungeon", (c, b) -> {
                     if (b.length >= 16) {

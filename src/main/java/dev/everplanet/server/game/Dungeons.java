@@ -64,8 +64,40 @@ public final class Dungeons {
     }
 
     void leaveRun() {
-        run = null;
+        keepLeft();
         exitInst = null;
+    }
+
+    /** the instance the player left, kept for a while (PrQueryDungeonStatus 'an instance exists', PuEnterDungeon flag 0 goes back). */
+    private Run left;
+    private long leftAt;
+    /** how long a left instance stays (GUESS: T1 answered 120550 after leaving, T3 counts 17 .. 50 s; T3 deletes empty ones after 10 min). */
+    static final long KEEP_MS = 300_000;
+
+    private void keepLeft() {
+        if (run != null) {
+            left = run;
+            leftAt = System.currentTimeMillis();
+        }
+        run = null;
+    }
+
+    private Run leftFor(long dungeon) {
+        return left != null && left.id == dungeon && System.currentTimeMillis() - leftAt < KEEP_MS ? left : null;
+    }
+
+    /**
+     * PrQueryDungeonStatus [dungeon][a][b]: none = [N][0][0] (T1 first visit 3/3); a left instance = [N][0x10000 | its difficulty]
+     * [ms it still lasts] (T3 [61][0x10001 .. 0x10003], [37][0x10004]: the low half follows the difficulty; T1 [2][0x11D80][120550] -
+     * the meaning of T1's low half and of the last value as remaining ms are GUESS).
+     */
+    public byte[] status(long dungeon) {
+        Run l = leftFor(dungeon);
+        if (l == null) {
+            return DungeonData.queryStatus(dungeon);
+        }
+        long rest = Math.max(0, KEEP_MS - (System.currentTimeMillis() - leftAt));
+        return dev.everplanet.server.protocol.PacketWriter.message("PrQueryDungeonStatus").u32(dungeon).u32(0x10000L | l.difficulty).u32(rest).toBytes();
     }
 
     private DungeonData data() {
@@ -119,9 +151,16 @@ public final class Dungeons {
             return;
         }
         Long origin = s.curMap() != null ? s.curMap() : (s.player().savedMap() == null ? 0L : s.player().savedMap().longValue());
-        boolean again = flag == 0 && run != null && run.id == dungeon;      // the instance the player left (no new charge)
-        int diff = flag > 0 && data().difficulties(n).contains((int) flag) ? (int) flag : again ? run.difficulty : 1;
-        if (!again && !admit(dungeon, diff)) {
+        Run back = flag == 0 ? leftFor(dungeon) : null;        // the instance the player left: back in, no new charge
+        if (back != null && s.services().world().map(back.map) != null) {
+            run = back;
+            left = null;
+            enterMap(back.map, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag 0 -> the left instance (difficulty %d)", portal, dungeon,
+                    back.difficulty), origin, false, null, back.difficulty);
+            return;
+        }
+        int diff = flag > 0 && data().difficulties(n).contains((int) flag) ? (int) flag : 1;
+        if (!admit(dungeon, diff)) {
             return;
         }
         enterMap(mid, dungeon, String.format("PuEnterDungeon portal 0x%08X dungeon %d flag %d -> difficulty %d", portal, dungeon, flag, diff), origin, true, null,
@@ -206,7 +245,7 @@ public final class Dungeons {
     /** zone ack in a dungeon map: map buff (MapDb mapBuffId), revive debuff, mission state. */
     void zoneAck(long m) {
         if (!MapIds.isDungeon(m)) {
-            run = null;
+            keepLeft();
             return;
         }
         long pid = s.playerId();
