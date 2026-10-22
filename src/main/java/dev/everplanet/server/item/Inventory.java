@@ -202,9 +202,15 @@ public final class Inventory {
 
     /**
      * bag of an item by ItemClass b45 (CONFIRMED on every captured slot; class ranges LIKELY): 16-57 equipment 200,
-     * 58-67 ingredients 600, 11-15 / 69-73 / 115 other 1000, the rest usable 400; no class -> by id group.
+     * 58-67 ingredients 600, 11-15 / 69-73 / 94 / 115 other 1000, the rest usable 400; no class -> by id group.
+     * Cash items (K b23) go to the cash tab 1200 whatever their class (T3 7/7, equipment class 40 included). Class 94
+     * vehicleExtender: the K vehicle window looks for feeds in the etc and cash tabs only (0x82ce39: tabs 5, and 4 when
+     * the content flag is on) - LIKELY.
      */
     public int bagFor(long item) {
+        if (data.cash(item)) {
+            return 1200;
+        }
         Integer c = data.itemClass(item);
         if (c == null) {
             long g = item / 1000000;
@@ -216,7 +222,7 @@ public final class Inventory {
         if (c >= 58 && c <= 67) {
             return 600;
         }
-        if ((c >= 11 && c <= 15) || (c >= 69 && c <= 73) || c == 115) {
+        if ((c >= 11 && c <= 15) || (c >= 69 && c <= 73) || c == 94 || c == 115) {
             return 1000;
         }
         return 400;

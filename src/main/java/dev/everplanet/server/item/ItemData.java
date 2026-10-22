@@ -180,6 +180,15 @@ public final class ItemData {
         return v == null ? null : v.intValue();
     }
 
+    /** isCashItem from the K table (b23; the T1 table lacks the K-only cash items), else the T1 table. */
+    public boolean cash(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r != null) {
+            return Json.truthy(r.get("b23"));
+        }
+        return isCash(item);
+    }
+
     /** b23 isCashItem. */
     public boolean isCash(long item) {
         Long v = t1Field(item, "b23");
@@ -300,6 +309,15 @@ public final class ItemData {
         }
         long d = Json.asLong(r.get("b63"));
         return d > 0 ? (int) d : null;
+    }
+
+    /** the days a vehicle feed (ItemClass 94 탈 것 먹이: b63 10 / 30 / 90) adds, or null for other items. */
+    public Integer feedDays(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || !Json.isInt(r.get("b45")) || Json.asLong(r.get("b45")) != 94 || !Json.isInt(r.get("b63"))) {
+            return null;
+        }
+        return (int) Json.asLong(r.get("b63"));
     }
 
     /**

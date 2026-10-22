@@ -106,6 +106,13 @@ class VehicleExpiryTest {
             assertTrue(h0 >= 30 * 24 - 1 && h0 <= 30 * 24, "30 days: " + h0 + " h");
             long h1 = Duration.between(until[0], until[1]).toHours();
             assertTrue(h1 >= 30 * 24 - 1 && h1 <= 30 * 24, "the second capsule adds 30 days: " + h1 + " h");
+            // a 10-day feed on that vehicle (24000036 = capsule % 10000 + 24000000): 10 more days
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": 203054023}}");
+            int feed = slotOf(game.barrier(), 203054023L);
+            byte[] fed = game.exchange(PacketWriter.message("PuExtendVehicle").u32(24000036L).u32(203054023L).u32(feed).toBytes()).stream()
+                    .filter(f -> ClassHash.ofBody(f) == ClassHash.of("PdVehicleAcquired")).findFirst().orElseThrow();
+            long h2 = Duration.between(until[1], ItemRecord.unpackDate((int) new PacketReader(fed, 9).u32())).toHours();
+            assertTrue(h2 >= 10 * 24 - 1 && h2 <= 10 * 24, "the feed adds 10 days: " + h2 + " h");
             // not due: nothing expires
             assertTrue(game.exchange(PacketWriter.message("PuTryExpireVehicle").toBytes()).stream()
                     .noneMatch(f -> ClassHash.ofBody(f) == ClassHash.of("PdVehicleExpired")));

@@ -70,6 +70,7 @@ public final class ItemHandlers {
                 .register("PqUnbindItem", (c, b) -> unbind(c.game(), b))
                 .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
                 .register("PuTryExpireVehicle", (c, b) -> expireVehicles(c.game(), "PuTryExpireVehicle"))
+                .register("PuExtendVehicle", (c, b) -> extendVehicle(c.game(), b))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
                 .register("PuCharActivity_InteractWithReactor", (c, b) -> c.game().log(String.format("InteractWithReactor 0x%08X - cast, answered at PqReactorTrigger",
                         b.length >= 8 ? new PacketReader(b, 4).u32() : 0)))
@@ -160,7 +161,7 @@ public final class ItemHandlers {
             code = ResultCodes.UNBIND_FROM_BAG_ITEM_ONLY;
         } else if (item == null || s.data().items().maxDurability(item) <= 0) {
             code = ResultCodes.UNBIND_EQUIP_ITEM_ONLY;
-        } else if (s.data().items().isCash(item)) {
+        } else if (s.data().items().cash(item)) {
             code = ResultCodes.UNBIND_CASH_ITEM_NOT_AVAILABLE;
         } else if (s.data().items().bindType(item) != dev.everplanet.server.item.ItemData.BIND_ON_USE) {
             code = ResultCodes.UNBIND_BIND_WHEN_USE_ONLY;
@@ -188,6 +189,43 @@ public final class ItemHandlers {
         s.send("PrUnbindItem", StatArchive.inventoryBlock(PacketWriter.message("PrUnbindItem").u32(0), ents, null).toBytes(),
                 "gen(unbind " + item + " @" + slot + ": " + need + " unbinders, unbound " + ((word >> 1 & 7) + 1) + " times)");
         s.save("unbind");
+    }
+
+    /**
+     * PuExtendVehicle [u32 vehicle][u32 feed item][u32 feed slot] (K 0x8319b6; the K dialog checks the feed slot holds
+     * that ItemClass 94 item). The feed adds its b63 days to the vehicle's date, from now when it already ran out (the
+     * item text: usable from 7 days left on, also after the end; an expired vehicle comes back). Answer (not captured,
+     * LIKELY): the feed -1 and PdVehicleAcquired with the new date (K: 'extendedVehicle_s'). Vehicles without an end
+     * are left alone.
+     */
+    void extendVehicle(GameSession s, byte[] body) {
+        if (body.length < 16) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long vehicle = r.u32();
+        long feed = r.u32();
+        int slot = (int) r.u32();
+        PlayerCharacter pc = pc(s);
+        Inventory inv = pc.inventory();
+        Integer days = s.data().items().feedDays(feed);
+        Integer cur = pc.vehicleExpire(vehicle);
+        Long inSlot = inv.itemAt(slot);
+        if (days == null || inSlot == null || inSlot != feed || cur == null) {
+            s.log("PuExtendVehicle vehicle " + vehicle + " feed " + feed + " @" + slot + ": " + (days == null ? "not a feed" : inSlot == null || inSlot != feed
+                    ? "slot holds " + inSlot : "no dated vehicle") + " - not answered");
+            return;
+        }
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDateTime from = dev.everplanet.server.item.ItemRecord.unpackDate(cur);
+        java.time.LocalDateTime until = (from.isBefore(now) ? now : from).plusDays(days);
+        int packed = dev.everplanet.server.item.ItemRecord.packDate(until);
+        pc.setVehicleExpire(vehicle, packed);
+        pc.addVehicle(vehicle);
+        s.send("PdStatArchive", StatArchive.inventory(s.playerId(), inv.remove(slot, 1).entries()), "gen(vehicle feed " + feed + " @" + slot + " -1)");
+        s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vehicle, packed), "gen(vehicle " + vehicle + " fed +" + days + " days -> " + until.withNano(0) + ")");
+        AchievementHandlers.itemConsumed(s, feed);
+        s.save("vehicle feed");
     }
 
     /** PuTryExpireVehicle and each zone ack (why null): vehicles past their date go, PdVehicleExpired lists them (dismounted first). */

@@ -627,18 +627,18 @@ public final class PlayerCharacter {
         }
     }
 
-    /** removes the vehicles whose date is at or before {@code now}; their ids. */
+    /**
+     * removes the vehicles whose date is at or before {@code now} from the owned set; their ids. The past date stays, so a
+     * vehicle feed can still bring an expired vehicle back ('만료된 후에도 사용 가능', feed item text).
+     */
     public synchronized List<Long> removeExpiredVehicles(java.time.LocalDateTime now) {
         List<Long> gone = new ArrayList<>();
         vehicleExpire.forEach((v, d) -> {
-            if (!dev.everplanet.server.item.ItemRecord.unpackDate(d).isAfter(now)) {
+            if (vehicles.contains(v) && !dev.everplanet.server.item.ItemRecord.unpackDate(d).isAfter(now)) {
                 gone.add(v);
             }
         });
-        gone.forEach(v -> {
-            vehicles.remove(v);
-            vehicleExpire.remove(v);
-        });
+        gone.forEach(vehicles::remove);
         return gone;
     }
 
