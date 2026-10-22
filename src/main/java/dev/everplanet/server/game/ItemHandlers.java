@@ -71,6 +71,7 @@ public final class ItemHandlers {
                 .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
                 .register("PuTryExpireVehicle", (c, b) -> expireVehicles(c.game(), "PuTryExpireVehicle"))
                 .register("PuExtendVehicle", (c, b) -> extendVehicle(c.game(), b))
+                .register("PqOverlayExtender", (c, b) -> overlayExtender(c.game(), b))
                 .register("PqInvenUseAttrCapsule", (c, b) -> attrCapsule(c.game(), b))
                 .register("PuCharActivity_InteractWithReactor", (c, b) -> c.game().log(String.format("InteractWithReactor 0x%08X - cast, answered at PqReactorTrigger",
                         b.length >= 8 ? new PacketReader(b, 4).u32() : 0)))
@@ -226,6 +227,44 @@ public final class ItemHandlers {
         s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(vehicle, packed), "gen(vehicle " + vehicle + " fed +" + days + " days -> " + until.withNano(0) + ")");
         AchievementHandlers.itemConsumed(s, feed);
         s.save("vehicle feed");
+    }
+
+    /** days left before the end that an extender may be used (K: GameConst +0x240 x 21600 quarter seconds; item text 7). */
+    static final int OVERLAY_EXTEND_WINDOW_DAYS = 7;
+
+    /**
+     * PqOverlayExtender [u32 extender slot][u32 target slot] (K 0x967d4a: window +0x44 = the extender, +0x48 = the item it
+     * checks with 0x4a8a60) -> PrOverlayExtender [u32 code][archive] (reader: code + archive). Refusals as the K check:
+     * 634 overlayExtender_Invalid (not an overlay / class 46 / 49 / 53 item, isNotExtenderble, or no end date), 635
+     * overlayExtender_NotExpired_d (more than 7 days left). Success: the date + the extender's b63 days, extender -1.
+     */
+    void overlayExtender(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        int extSlot = (int) r.u32();
+        int slot = (int) r.u32();
+        Inventory inv = pc(s).inventory();
+        Long ext = inv.itemAt(extSlot);
+        Long item = inv.itemAt(slot);
+        Integer days = ext == null ? null : s.data().items().overlayExtenderDays(ext);
+        Integer cur = item == null ? null : inv.expireAt(slot);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        int code = days == null || item == null || cur == null || !s.data().items().overlayExtendable(item) ? ResultCodes.OVERLAY_EXTENDER_INVALID
+                : dev.everplanet.server.item.ItemRecord.unpackDate(cur).isAfter(now.plusDays(OVERLAY_EXTEND_WINDOW_DAYS)) ? ResultCodes.OVERLAY_EXTENDER_NOT_EXPIRED : 0;
+        if (code != 0) {
+            s.send("PrOverlayExtender", PacketWriter.message("PrOverlayExtender").u32(code).zeros(16).toBytes(),
+                    "gen(overlay extender " + ext + " @" + extSlot + " on " + item + " @" + slot + " refused " + code + ")");
+            return;
+        }
+        java.time.LocalDateTime until = dev.everplanet.server.item.ItemRecord.unpackDate(cur).plusDays(days);
+        List<byte[]> ents = new ArrayList<>(inv.remove(extSlot, 1).entries());
+        ents.add(inv.setExpire(slot, dev.everplanet.server.item.ItemRecord.packDate(until)));
+        s.send("PrOverlayExtender", StatArchive.inventoryBlock(PacketWriter.message("PrOverlayExtender").u32(0), ents, null).toBytes(),
+                "gen(overlay item " + item + " @" + slot + " extended +" + days + " days -> " + until.withNano(0) + ")");
+        AchievementHandlers.itemConsumed(s, ext);
+        s.save("overlay extend");
     }
 
     /** PuTryExpireVehicle and each zone ack (why null): vehicles past their date go, PdVehicleExpired lists them (dismounted first). */

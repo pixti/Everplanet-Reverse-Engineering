@@ -322,6 +322,28 @@ public final class ItemData {
         return r == null || !Json.isInt(r.get("b4")) || Json.asLong(r.get("b4")) != 0;
     }
 
+    /** the days an overlay extender (ItemClass 116 기간 연장권: b63 7 / 30 / 60 / 90) adds, or null. */
+    public Integer overlayExtenderDays(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || !Json.isInt(r.get("b45")) || Json.asLong(r.get("b45")) != 116 || !Json.isInt(r.get("b63"))) {
+            return null;
+        }
+        return (int) Json.asLong(r.get("b63"));
+    }
+
+    /**
+     * K 0x4a8a60: an item an extender may extend - isOverlayEquip (b19) or ItemClass 46 / 49 / 53, and not
+     * isNotExtenderble (b25). (The date checks are the caller's.)
+     */
+    public boolean overlayExtendable(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || Json.truthy(r.get("b25"))) {
+            return false;
+        }
+        long c = Json.isInt(r.get("b45")) ? Json.asLong(r.get("b45")) : 0;
+        return Json.truthy(r.get("b19")) || c == 46 || c == 49 || c == 53;
+    }
+
     /** the days a vehicle feed (ItemClass 94 탈 것 먹이: b63 10 / 30 / 90) adds, or null for other items. */
     public Integer feedDays(long item) {
         JsonNode r = kItems.get().row(item);

@@ -770,6 +770,18 @@ public final class Inventory {
         return done;
     }
 
+    /** sets the expiry date of a slot (record flag 0x10): the kind 7 entry, or null for an empty slot. */
+    public synchronized byte[] setExpire(int slot, int packed) {
+        Stack e = slots.get(slot);
+        if (e == null) {
+            return null;
+        }
+        byte[] rec = e.record != null ? e.record : ItemRecord.create(e.item, e.count, data.maxDurability(e.item));
+        e.record = ItemRecord.withExpiry(rec, packed);
+        e.expire = packed;
+        return InventoryEntry.update(slot, e.record);
+    }
+
     /** the packed expiry date of a slot, or null. */
     public synchronized Integer expireAt(int slot) {
         Stack e = slots.get(slot);
