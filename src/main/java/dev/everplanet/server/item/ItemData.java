@@ -50,6 +50,7 @@ public final class ItemData {
     private final Lazy<Map<Long, CatalogInfo>> catalog;
     private final Lazy<DttbTable> t1Items;
     private final Lazy<DttbTable> kItems;
+    private final Lazy<DttbTable> kVehicles;
     private final Lazy<Map<Long, UseData>> use;
     private final Lazy<Map<Long, Long>> vehicles;
     private final Lazy<Map<Long, List<Long>>> skillBuffs;
@@ -62,6 +63,7 @@ public final class ItemData {
         this.catalog = Lazy.of(this::loadCatalog);
         this.t1Items = Lazy.of(() -> root.t1Table("ItemTable"));
         this.kItems = Lazy.of(() -> root.kTable("ItemTable"));
+        this.kVehicles = Lazy.of(() -> root.kTable("VehicleTable"));
         this.use = Lazy.of(this::loadUse);
         this.vehicles = Lazy.of(this::loadVehicles);
         this.skillBuffs = Lazy.of(this::loadSkillBuffs);
@@ -309,6 +311,15 @@ public final class ItemData {
         }
         long d = Json.asLong(r.get("b63"));
         return d > 0 ? (int) d : null;
+    }
+
+    /**
+     * VehicleTable isExtendable (K b4, XML name list: name, desc, .., isExtendable; 0 on 초보 노란 토토 인력거 - the K
+     * window says '이 탈 것은 기간 연장을 할 수 없습니다', K check 2026-10-22): absent = extendable.
+     */
+    public boolean vehicleExtendable(long vehicle) {
+        JsonNode r = kVehicles.get().row(vehicle);
+        return r == null || !Json.isInt(r.get("b4")) || Json.asLong(r.get("b4")) != 0;
     }
 
     /** the days a vehicle feed (ItemClass 94 탈 것 먹이: b63 10 / 30 / 90) adds, or null for other items. */

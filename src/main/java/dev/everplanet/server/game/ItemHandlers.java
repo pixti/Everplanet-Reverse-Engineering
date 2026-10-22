@@ -211,9 +211,9 @@ public final class ItemHandlers {
         Integer days = s.data().items().feedDays(feed);
         Integer cur = pc.vehicleExpire(vehicle);
         Long inSlot = inv.itemAt(slot);
-        if (days == null || inSlot == null || inSlot != feed || cur == null) {
+        if (days == null || inSlot == null || inSlot != feed || cur == null || !s.data().items().vehicleExtendable(vehicle)) {
             s.log("PuExtendVehicle vehicle " + vehicle + " feed " + feed + " @" + slot + ": " + (days == null ? "not a feed" : inSlot == null || inSlot != feed
-                    ? "slot holds " + inSlot : "no dated vehicle") + " - not answered");
+                    ? "slot holds " + inSlot : cur == null ? "no dated vehicle" : "not extendable (VehicleTable b4 0)") + " - not answered");
             return;
         }
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
