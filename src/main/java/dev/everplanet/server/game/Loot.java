@@ -76,6 +76,16 @@ public final class Loot {
                 groundTimers(inst);
             }
             worldDrops(m, lvl, x, y);
+            // monster cards (MonsterCardTable dropPb, gold with goldPb; not in the maps of MonsterCardSetup dropDisabledMapId)
+            Long cm = s.curMap();
+            var cms = cm == null ? null : s.services().world().map(cm);
+            Long card = s.data().monsterCards().roll(m.monsterId, cms == null ? null : cms.key(), cardBonus, s.rng());
+            if (card != null) {
+                long inst = s.ctx().newItemInstance();
+                s.ground().put(inst, new GameSession.GroundItem(card, 1, 0));
+                s.send("PdItemSpawn", GameMessages.itemSpawn(inst, card, 0, pid, x, y, 293), String.format("gen(monster card %d from 0x%08X)", card, m.inst));
+                groundTimers(inst);
+            }
             for (long it : s.data().starDrops().roll(mapGroup(), lvl, s.rng())) {          // GameConstDb_StarDrop planet drops
                 long inst = s.ctx().newItemInstance();
                 s.ground().put(inst, new GameSession.GroundItem(it, 1, 0));
