@@ -43,6 +43,7 @@ public final class ResultCodes {
     public static final int PLANET_CANNOT_USAGE_DEPLOYING_FURNI = 309;
     public static final int PLANET_CANNOT_SET_AREA_HERE = 310;
     public static final int PLANET_CANNOT_ACT_FURNI = 311;
+    public static final int ESALE_CANNOT_REGISTER_EXPIRABLE = 510;
     public static final int UNBIND_FROM_BAG_ITEM_ONLY = 540;
     public static final int UNBIND_EQUIP_ITEM_ONLY = 541;
     public static final int UNBIND_CASH_ITEM_NOT_AVAILABLE = 542;

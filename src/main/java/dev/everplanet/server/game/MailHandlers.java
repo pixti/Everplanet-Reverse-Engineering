@@ -10,6 +10,7 @@ import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.session.ServerContext;
 
@@ -220,6 +221,12 @@ public final class MailHandlers {
         String refusal = target == null ? "'" + to + "' is not another character of this account"
                 : cost > pc.inventory().money() ? "money " + pc.inventory().money() + " < " + cost
                 : slots.stream().anyMatch(sl -> pc.inventory().itemAt(sl) == null) ? "empty slot in " + slots : null;
+        if (refusal == null && slots.stream().anyMatch(sl -> pc.inventory().locked(sl, now))) {
+            // a locked item cannot be traded (ItemLock text) - K code 595 itemLock_CannotLockedItemChange (LIKELY)
+            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(ResultCodes.ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE).toBytes(),
+                    "gen(post send refused 595: a locked item in " + slots + ")");
+            return;
+        }
         if (refusal != null) {
             s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(1).toBytes(), "gen(post send refused: " + refusal + ", result 1 GUESS)");
             return;
@@ -233,8 +240,9 @@ public final class MailHandlers {
         for (int sl : slots) {
             long item = pc.inventory().itemAt(sl);
             int cnt = pc.inventory().countAt(sl);
+            Integer exp = pc.inventory().expireAt(sl);
             ents.addAll(pc.inventory().remove(sl, cnt).entries());
-            Mailbox.deliver(target, sender, title, text, item, cnt, now);
+            Mailbox.deliver(target, sender, title, text, item, cnt, exp, now);
         }
         if (money > 0) {
             target.money += money;

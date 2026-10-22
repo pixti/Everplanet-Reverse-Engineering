@@ -9,6 +9,7 @@ import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.time.LocalDateTime;
@@ -98,6 +99,15 @@ public final class EsaleHandlers {
         Long item = inv.itemAt(slot);
         if (item == null || price <= 0) {
             s.log("PqEsaleRegister slot " + slot + " price " + price + ": nothing to sell - not answered");
+            return;
+        }
+        // K reader 0x617750: [u32 code][u8 has sale][sale][archive] - a refusal carries no sale. 510 = a dated item
+        // (esale_CannotRegisterExpirableItem), 595 = a locked one (ItemLock: no trade - LIKELY code)
+        int refuse = inv.expireAt(slot) != null ? ResultCodes.ESALE_CANNOT_REGISTER_EXPIRABLE
+                : inv.locked(slot, now) ? ResultCodes.ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE : 0;
+        if (refuse != 0) {
+            s.send("PrEsaleRegister", PacketWriter.message("PrEsaleRegister").u32(refuse).u8(0).zeros(16).toBytes(),
+                    "gen(consignment of slot " + slot + " (" + item + ") refused " + refuse + ")");
             return;
         }
         int count = inv.countAt(slot);

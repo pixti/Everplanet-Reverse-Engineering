@@ -110,9 +110,15 @@ public final class Mailbox {
 
     /** a post into another character's save (sending to the account's other characters). False when its box is full. */
     public static boolean deliver(CharacterSave s, String sender, String title, String body, long item, int count, LocalDateTime now) {
+        return deliver(s, sender, title, body, item, count, null, now);
+    }
+
+    /** the same with the attachment's expiry date (packed, null = none). */
+    public static boolean deliver(CharacterSave s, String sender, String title, String body, long item, int count, Integer itemExpire,
+                                  LocalDateTime now) {
         Mailbox m = new Mailbox();
         m.load(s.posts, s.attendance);
-        Post p = m.add(sender, title, body, item, count, now);
+        Post p = m.add(sender, title, body, item, count, itemExpire, now);
         s.posts = m.savedPosts();
         return p != null;
     }
