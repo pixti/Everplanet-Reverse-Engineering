@@ -85,6 +85,11 @@ public class CharacterSave {
     /** Java only (T3 mail / attendance). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<SavedPost> posts = new ArrayList<>();
+    /** Java only: the monster card book (CardBook) and its slot count. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<SavedCard> cardBook = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Integer cardSlots;
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<String> attendance = new ArrayList<>();
     /** Java only: achievements whose reward was taken. */
@@ -165,6 +170,13 @@ public class CharacterSave {
         /** packed expiry date of the attachment (ItemRecord.packDate), left out when none. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public Integer itemExpire;
+    }
+
+    public static class SavedCard {
+        public int slot;
+        public int card;
+        public boolean gold;
+        public long xp;
     }
 
     public static class SavedBuff {

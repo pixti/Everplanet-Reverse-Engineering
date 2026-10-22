@@ -53,6 +53,7 @@ public final class ResultCodes {
     public static final int UNBIND_COUNT_EXCEEDED = 546;
     public static final int UNBIND_NOT_ENOUGH_UNBINDER = 547;
     public static final int ITEM_LOCK_CANNOT_LOCK = 593;
+    public static final int MONSTER_CARD_NOT_ENOUGH_CARD_INVEN = 670;
     public static final int OVERLAY_EXTENDER_INVALID = 634;
     public static final int OVERLAY_EXTENDER_NOT_EXPIRED = 635;
     public static final int ITEM_LOCK_ALREADY_LOCKED = 594;

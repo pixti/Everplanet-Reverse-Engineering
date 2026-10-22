@@ -67,6 +67,61 @@ public final class StatArchive {
         return inventoryBlock(PacketWriter.message("PdStatArchive"), entries, player).toBytes();
     }
 
+    // ---- monster card book (archive bit 99, mask byte 12 0x08; element reader T1 0x7cc610) ------------------------------
+
+    /**
+     * an archive with an optional inventory list (byte 12 0x04) and the card book operations (0x08), in reader order;
+     * {@code player} non-null adds the entity id (byte 10 0x02, the PdStatArchive form).
+     */
+    public static PacketWriter cardBookBlock(PacketWriter w, List<byte[]> inventory, List<byte[]> cardOps, Long player) {
+        byte[] m = new byte[15];
+        m[12] = (byte) ((inventory != null ? 0x04 : 0) | 0x08);
+        if (player != null) {
+            m[10] = ENTITY_MASK10;
+        }
+        w.bytes(m).u8(0);
+        if (player != null) {
+            w.u32(player);
+        }
+        if (inventory != null) {
+            w.u32(inventory.size());
+            inventory.forEach(w::bytes);
+        }
+        w.u32(cardOps.size());
+        cardOps.forEach(w::bytes);
+        return w;
+    }
+
+    /**
+     * card book element 1 (add) / 4 (update) [u8 op][i16 slot][card record]. Card record (T1 0x58f2b0): [u16 mask]
+     * 1: [u32 MonsterCardTable id] 2: [u8] 4: [u16, 1 when absent] 8: [vint] 0x100: [u32][u32]. Written here: 2 = the gold
+     * card flag, 8 = accumulated xp (GUESS: meanings not confirmed; the 4 field left out = 1).
+     */
+    public static byte[] cardPut(int op, int slot, int cardId, boolean gold, long xp) {
+        int mask = 1 | (gold ? 2 : 0) | (xp > 0 ? 8 : 0);
+        PacketWriter w = new PacketWriter(16).u8(op).u16(slot).u16(mask).u32(cardId);
+        if (gold) {
+            w.u8(1);
+        }
+        if (xp > 0) {
+            w.vint((int) Math.min(xp, Integer.MAX_VALUE));
+        }
+        return w.toBytes();
+    }
+
+    /** card book element 2: [u8 2][i16 slot] - the slot empties. */
+    public static byte[] cardRemove(int slot) {
+        return new PacketWriter(3).u8(2).u16(slot).toBytes();
+    }
+
+    /**
+     * card book element 5 [u8 5][u8 kind][i8 n]: T1 PrMonsterCardBookOpen [05 01 01][05 00 19] = deck slot 1 open and 25
+     * card slots, PrMonsterCardBookOpenDeckSlot [05 01 01] (kind 1 = deck slot n open, kind 0 = card slot count n).
+     */
+    public static byte[] cardSetting(int kind, int n) {
+        return new PacketWriter(3).u8(5).u8(kind).u8(n).toBytes();
+    }
+
     // ---- HP / MP -------------------------------------------------------------------------------------------------------
 
     /** [mask byte0 HP 0x02 / MP 0x04 / FP 0x08, byte10 0x02][0][player][vint HP][vint MP][u16 FP]. */

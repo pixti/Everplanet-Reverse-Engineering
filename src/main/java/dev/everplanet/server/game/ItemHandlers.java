@@ -338,6 +338,10 @@ public final class ItemHandlers {
             return;
         }
         Integer cls = s.data().items().itemClass(item);
+        if (cls != null && cls == 74) {
+            expandCardBook(s, slot, item);
+            return;
+        }
         if (cls != null && cls >= 75 && cls <= 80) {
             expandBag(s, slot, item, cls == 80 ? Inventory.VAULT : 200 * (cls - 74));
             return;
@@ -430,6 +434,29 @@ public final class ItemHandlers {
             }
         }
         s.mark("ITEM_USE");
+    }
+
+    /**
+     * monster card book slot tickets (ItemClass 74: 253260001 .. 3, b63 step 1 / 2 / 3 -> 30 / 35 / 40 slots, each step
+     * once and in order - item text; the K client says 'CannotExpandCardInvenByStep' itself). Answer: PrInvenUse with the
+     * ticket -1, then the card book slot count (element 5 kind 0) in a PdStatArchive (GUESS: no capture).
+     */
+    private void expandCardBook(GameSession s, int slot, long item) {
+        Integer step = s.data().items().iParam(item);
+        var book = pc(s).cardBook();
+        int want = step == null ? 0 : dev.everplanet.server.character.CardBook.BASE_SLOTS + 5 * step;
+        int need = want - 5;
+        if (step == null || book.capacity() != need) {
+            s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                    "gen(card slot ticket " + item + " step " + step + " refused: book has " + book.capacity() + ", the step needs " + need + ")");
+            return;
+        }
+        book.setCapacity(want);
+        s.send("PrInvenUse", GameMessages.invenUse(slot, pc(s).inventory().remove(slot, 1).entries()), "gen(card slot ticket " + item + " -1)");
+        s.send("PdStatArchive", StatArchive.cardBookBlock(PacketWriter.message("PdStatArchive"), null, List.of(StatArchive.cardSetting(0, want)), s.playerId()).toBytes(),
+                "gen(card book slots " + need + " -> " + want + ")");
+        AchievementHandlers.itemConsumed(s, item);
+        s.save("card slots");
     }
 
     /**

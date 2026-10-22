@@ -444,6 +444,7 @@ public final class EntryHandlers {
         if (s.vehicleSync()) {
             // T2: PdVehicleAcquired for the owned vehicles after every login (5/5), the vehicle window needs it
             s.setVehicleSync(false);
+            MonsterCardHandlers.resend(s);                   // the card book of the save (once per login, like the vehicles)
             for (long v : pc.vehicles()) {
                 s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(v, pc.vehicleExpire(v)), "gen(owned vehicle " + v + ", T2 login form)");
             }

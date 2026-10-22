@@ -344,6 +344,21 @@ public final class ItemData {
         return Json.truthy(r.get("b19")) || c == 46 || c == 49 || c == 53;
     }
 
+    /** ItemTable b63 iParam (K table), or null. */
+    public Integer iParam(long item) {
+        JsonNode r = kItems.get().row(item);
+        return r == null || !Json.isInt(r.get("b63")) ? null : (int) Json.asLong(r.get("b63"));
+    }
+
+    /** the MonsterCardTable id of a card item (ItemClass 115, b63), or null. */
+    public Integer monsterCardId(long item) {
+        JsonNode r = kItems.get().row(item);
+        if (r == null || !Json.isInt(r.get("b45")) || Json.asLong(r.get("b45")) != 115 || !Json.isInt(r.get("b63"))) {
+            return null;
+        }
+        return (int) Json.asLong(r.get("b63"));
+    }
+
     /** the days a vehicle feed (ItemClass 94 탈 것 먹이: b63 10 / 30 / 90) adds, or null for other items. */
     public Integer feedDays(long item) {
         JsonNode r = kItems.get().row(item);
