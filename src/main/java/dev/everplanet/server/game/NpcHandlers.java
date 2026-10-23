@@ -110,7 +110,12 @@ public final class NpcHandlers {
                 {"PqChannelInfo", "channel_info", "PrChannelInfo", "CHANNEL_INFO"}, {"PuTransferChannel", "channel_move", "PdTransferChannelError", "CHANNEL_MOVE"},
                 {"PqWhoIs", "whois", "PrWhoIs", "WHOIS"}};
         for (String[] r : replays) {
-            d.register(r[0], (c, b) -> replay(c, r[1], b, r[2], r[3]));
+            d.register(r[0], (c, b) -> {
+                if (replay(c, r[1], b, r[2], r[3]) && r[0].equals("PqMonsterCardBookOpen") && !c.game().player().cardBook().opened()) {
+                    c.game().player().cardBook().setOpened(true);
+                    c.game().save("card book opened");
+                }
+            });
         }
     }
 

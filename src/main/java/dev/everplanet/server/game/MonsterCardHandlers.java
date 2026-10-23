@@ -132,12 +132,16 @@ public final class MonsterCardHandlers {
     static void resend(GameSession s) {
         CardBook book = s.player().cardBook();
         Map<Integer, CardBook.Card> all = book.all();
-        if (all.isEmpty() && book.capacity() == CardBook.BASE_SLOTS) {
+        if (!book.opened() && all.isEmpty() && book.capacity() == CardBook.BASE_SLOTS) {
             return;
         }
         List<byte[]> ops = new ArrayList<>();
-        all.forEach((slot, c) -> ops.add(StatArchive.cardPut(1, slot, c.cardId(), c.gold(), c.xp())));
+        // the slot count first: cards put before it were dropped by the K client (K 2026-10-23: 0 / 25 after a relog).
+        // Element 5 kind 0 sets the count (a relog stays 25, not 50) and makes the book 'acquired'; the client says
+        // '보유 카드 슬롯이 25개 늘어났습니다' / '행성 카드 장착 슬롯이 열렸습니다' each time (the original login form UNKNOWN).
+        ops.add(StatArchive.cardSetting(1, 1));                 // deck slot 1 open (T1 PrMonsterCardBookOpen [05 01 01])
         ops.add(StatArchive.cardSetting(0, book.capacity()));
+        all.forEach((slot, c) -> ops.add(StatArchive.cardPut(1, slot, c.cardId(), c.gold(), c.xp())));
         s.send("PdStatArchive", StatArchive.cardBookBlock(PacketWriter.message("PdStatArchive"), null, ops, s.playerId()).toBytes(),
                 "gen(card book again: " + all.size() + " cards, " + book.capacity() + " slots)");
     }

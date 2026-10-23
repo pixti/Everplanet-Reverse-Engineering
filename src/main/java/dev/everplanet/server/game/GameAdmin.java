@@ -111,6 +111,13 @@ public final class GameAdmin {
                 say("탈것 " + v + " 만료 " + until.withNano(0));
                 yield until.toString();
             }
+            case "card_book_open" -> {
+                // TEST: the monster card book as if opened at its NPC (saved), sent again like at login
+                s.player().cardBook().setOpened(true);
+                MonsterCardHandlers.resend(s);
+                say("몬스터 도감 획득");
+                yield true;
+            }
             case "pet_hatch_now" -> {
                 // TEST: every egg in a hatchery is done now (the hatchery window shows 부화 완료 after the archive)
                 int n = 0;

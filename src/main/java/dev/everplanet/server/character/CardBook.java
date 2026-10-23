@@ -19,6 +19,16 @@ public final class CardBook {
 
     private final Map<Integer, Card> slots = new TreeMap<>();
     private int capacity = BASE_SLOTS;
+    /** the book was given (PrMonsterCardBookOpen at the NPC): without it the K client refuses card items ('몬스터 도감을 얻은 후에'). */
+    private boolean opened;
+
+    public synchronized boolean opened() {
+        return opened;
+    }
+
+    public synchronized void setOpened(boolean v) {
+        opened = v;
+    }
 
     public synchronized int capacity() {
         return capacity;

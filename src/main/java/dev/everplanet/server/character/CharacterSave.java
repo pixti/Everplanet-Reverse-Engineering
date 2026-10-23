@@ -90,6 +90,9 @@ public class CharacterSave {
     public List<SavedCard> cardBook = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer cardSlots;
+    /** Java only: the monster card book was opened at its NPC once. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Boolean cardBookOpened;
     /** Java only: the 버디몬 (Buddymons). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public SavedBuddymons buddymons;
