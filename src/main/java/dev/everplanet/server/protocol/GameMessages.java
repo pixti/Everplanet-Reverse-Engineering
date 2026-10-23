@@ -139,6 +139,17 @@ public final class GameMessages {
     }
 
     /**
+     * PcPetAppear (T3 4/4, 76 B, a 냥이 of another player): [inst][PetTable id][owner][u32 0][u16 x][u16 y]
+     * [mask 03 .. 06 + u8 0][inst][u8 1][u8 1][u8 level][vint HP][u32 3][u32 0][u32 0][wstr name][u32 0]. K handler 0x7a3800:
+     * +0x14 = the owner (compared with the own player id: own pet -> player +0x13fc = inst), +0x308 goes to the pet object
+     * with inst / id / owner. T3 carried level 1 HP 1 in the unit block (GUESS: the pet's own level / HP here).
+     */
+    public static byte[] petAppear(long inst, long petId, long owner, int x, int y, int level, int hp, String name) {
+        return PacketWriter.message("PcPetAppear").u32(inst).u32(petId).u32(owner).u32(0).u16(x).u16(y).bytes(DECOY_FLAGS)
+                .u32(inst).u8(1).u8(1).u8(Math.max(1, Math.min(255, level))).vint(Math.max(1, hp)).u32(3).u32(0).u32(0).wstr(name).u32(0).toBytes();
+    }
+
+    /**
      * PcGuardianAppear (T1 reader 0x6fa280, never captured): [inst][GuardianTable id][owner u32][u8 owner kind][u8 1]
      * [x][y][unit block]. Handler 0xaa9ee0 -> CzGuardian 0x6e7830: the {u32, u8, u8} triple is the owner reference
      * (kind 1 / 3 -> the id is looked up as a unit, 0x6e80c0 follows its position). Kind 1 = player (LIKELY). The unit

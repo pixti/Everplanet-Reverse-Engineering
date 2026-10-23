@@ -90,6 +90,9 @@ public class CharacterSave {
     public List<SavedCard> cardBook = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer cardSlots;
+    /** Java only: the 버디몬 (Buddymons). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public SavedBuddymons buddymons;
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<String> attendance = new ArrayList<>();
     /** Java only: achievements whose reward was taken. */
@@ -170,6 +173,13 @@ public class CharacterSave {
         /** packed expiry date of the attachment (ItemRecord.packDate), left out when none. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public Integer itemExpire;
+    }
+
+    public static class SavedBuddymons {
+        public Map<String, Buddymons.Pet> pets = new TreeMap<>();
+        public List<Buddymons.Hatchery> hatcheries = new ArrayList<>();
+        public int bagSize;
+        public Integer representative;
     }
 
     public static class SavedCard {

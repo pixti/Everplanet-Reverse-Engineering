@@ -155,6 +155,7 @@ public final class Loot {
             c.setProgress(r.level(), r.exp());
             sp = c.usedSkillPoints();
         }
+        s.pets().ownerXp(gained);
         if (r.levelsGained() > 0) {
             s.send("PdChangeLevel", StatArchive.changeLevel(r.exp(), c.vitality(), gained, base, r.level(), sp),
                     String.format("gen(kill EXP +%d (base %d, monster L%d) -> LEVEL UP L%d, exp %d/%s, SP %d)", gained, base, lvl, r.level(), r.exp(),

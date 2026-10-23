@@ -344,6 +344,11 @@ public final class ItemData {
         return Json.truthy(r.get("b19")) || c == 46 || c == 49 || c == 53;
     }
 
+    /** the K ItemTable row of an item (DTTB json fields b0..), or null. */
+    public JsonNode kRow(long item) {
+        return kItems.get().row(item);
+    }
+
     /** ItemTable b63 iParam (K table), or null. */
     public Integer iParam(long item) {
         JsonNode r = kItems.get().row(item);

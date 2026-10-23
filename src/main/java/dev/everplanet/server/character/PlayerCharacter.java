@@ -67,6 +67,7 @@ public final class PlayerCharacter {
     private final Professions professions = new Professions();
     private final Mailbox mailbox = new Mailbox();
     private final CardBook cardBook = new CardBook();
+    private final Buddymons buddymons = new Buddymons();
     private final CashWallet wallet = new CashWallet();
     private final Consignments consignments = new Consignments();
     private final Set<Long> achievementsRewarded = new TreeSet<>();
@@ -219,6 +220,7 @@ public final class PlayerCharacter {
         c.professions.load(s.professions, s.recipes, s.professionPractice);
         c.mailbox.load(s.posts, s.attendance);
         c.cardBook.load(s.cardBook, s.cardSlots);
+        c.buddymons.load(s.buddymons);
         c.wallet.load(s);
         c.consignments.load(s);
         if (s.achievements != null) {
@@ -323,6 +325,7 @@ public final class PlayerCharacter {
         s.posts = mailbox.savedPosts();
         s.cardBook = cardBook.saved();
         s.cardSlots = cardBook.capacity() > CardBook.BASE_SLOTS ? cardBook.capacity() : null;
+        s.buddymons = buddymons.saved();
         s.attendance = mailbox.savedDays();
         wallet.save(s);
         consignments.save(s);
@@ -541,6 +544,10 @@ public final class PlayerCharacter {
 
     public CardBook cardBook() {
         return cardBook;
+    }
+
+    public Buddymons buddymons() {
+        return buddymons;
     }
 
     public Mailbox mailbox() {

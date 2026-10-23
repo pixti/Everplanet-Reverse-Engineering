@@ -54,6 +54,7 @@ public final class GameSession {
     private final Rooms rooms;
     private final Minions minions;
     private final Guardians guardians;
+    private final Pets pets;
     private final LinkedBuffs linkedBuffs;
     private final NpcWalkers npcWalkers;
     private final MonsterScripts monsterScripts;
@@ -165,6 +166,7 @@ public final class GameSession {
         this.rooms = new Rooms(this);
         this.minions = new Minions(this);
         this.guardians = new Guardians(this);
+        this.pets = new Pets(this);
         this.linkedBuffs = new LinkedBuffs(this);
         this.npcWalkers = new NpcWalkers(this);
         this.monsterScripts = new MonsterScripts(this);
@@ -506,6 +508,10 @@ public final class GameSession {
 
     Guardians guardians() {
         return guardians;
+    }
+
+    Pets pets() {
+        return pets;
     }
 
     LinkedBuffs linkedBuffs() {

@@ -122,6 +122,114 @@ public final class StatArchive {
         return new PacketWriter(3).u8(5).u8(kind).u8(n).toBytes();
     }
 
+    // ---- 버디몬 (archive bits 109 / 110 / 111 = mask byte 13 0x20 / 0x40 / 0x80; K readers 0x4d04c0 / 0x57deb0 / 0x57e080) ----
+
+    /** no date (K global 0xe97a8c): [u16 0xffff][u16 0]. */
+    public static final int NO_DATE = 0xffff;
+
+    /**
+     * a pet archive in reader order: inventory entries (byte 12 0x04), the whole pet bag (bit 109: [u32 bag size][i16 n]
+     * [n x pet record]), the hatcheries (bit 110: [u32 n][n x hatchery record]) and pet bag operations (bit 111: [u32 n]
+     * [ops]); null parts are left out, {@code player} non-null adds the entity id (the PdStatArchive form).
+     */
+    public static PacketWriter petBlock(PacketWriter w, List<byte[]> inventory, Integer bagSize, List<byte[]> bag, List<byte[]> hatcheries,
+                                        List<byte[]> ops, Long player) {
+        byte[] m = new byte[15];
+        if (player != null) {
+            m[10] = ENTITY_MASK10;
+        }
+        if (inventory != null) {
+            m[12] = 0x04;
+        }
+        m[13] = (byte) ((bag != null ? 0x20 : 0) | (hatcheries != null ? 0x40 : 0) | (ops != null ? 0x80 : 0));
+        w.bytes(m).u8(0);
+        if (player != null) {
+            w.u32(player);
+        }
+        if (inventory != null) {
+            w.u32(inventory.size());
+            inventory.forEach(w::bytes);
+        }
+        if (bag != null) {
+            w.u32(bagSize == null ? 4 : bagSize).u16(bag.size());
+            bag.forEach(w::bytes);
+        }
+        if (hatcheries != null) {
+            w.u32(hatcheries.size());
+            hatcheries.forEach(w::bytes);
+        }
+        if (ops != null) {
+            w.u32(ops.size());
+            ops.forEach(w::bytes);
+        }
+        return w;
+    }
+
+    /** the pet fields of {@link #petRecord}. */
+    public record PetFields(long slot, long petId, int hp, long xp, int level, int life, int satiety, int intimacy, String name, int grade,
+                            int state, int date, List<long[]> abilities) {
+    }
+
+    /**
+     * pet record (K 0x4e3da0, CONFIRMED structure): [u8 mask] 1: [u32 +8][u32 +0x10 PetTable id][u32 +0x18 HP][u32 +0x1c]
+     * [u32 +0x20 level][u32 +0x24][u32 +0x28 포만감][u32 +0x2c 친밀도][wstr +0xc name][u32 +0x30 등급][4 B +0x14 state]
+     * [4 B date +0x34][u8 n][n x (u8, u32) 특기]. CONFIRMED from the pet window: level, grade, HP (max from the monster
+     * table by level), 포만감 / 친밀도 (max 100), state 3 = 기절 (깨우기); +8 = the bag slot (the 'slotIdx' of the requests,
+     * found by +8 in K 0x6bf040 / 0x6bee10, LIKELY); +0x18 HP > 0 needed to summon (K 0x6bee48); GUESS: +0x1c = xp, +0x24 = 생명력,
+     * the date, the 특기 pair = (type: K table 0xe62b98 1 buffSupport / 2 itemPickUp, param).
+     */
+    public static byte[] petRecord(PetFields p) {
+        PacketWriter w = new PacketWriter(64).u8(1).u32(p.slot()).u32(p.petId()).u32(Math.max(0, p.hp())).u32(Math.min(p.xp(), 0xffffffffL))
+                .u32(p.level()).u32(p.life()).u32(p.satiety()).u32(p.intimacy()).wstr(p.name()).u32(p.grade()).u32(p.state())
+                .u32(p.date() & 0xffffffffL).u8(p.abilities().size());
+        for (long[] a : p.abilities()) {
+            w.u8((int) a[0]).u32(a[1]);
+        }
+        return w.toBytes();
+    }
+
+    /** pet bag op 1 (add) / 4 (update): [u8 op][i16 slot][pet record] (K 0x4d0220). */
+    public static byte[] petPut(int op, int slot, byte[] record) {
+        return new PacketWriter(4 + record.length).u8(op).u16(slot).bytes(record).toBytes();
+    }
+
+    /** pet bag op 2: [u8 2][i16 slot] - the slot empties. */
+    public static byte[] petRemove(int slot) {
+        return new PacketWriter(3).u8(2).u16(slot).toBytes();
+    }
+
+    /** pet bag op 5: [u8 5][i16 slot] (K +0xac; GUESS: the summoned pet's slot, -1 = none). */
+    public static byte[] petSummoned(int slot) {
+        return new PacketWriter(3).u8(5).u16(slot & 0xffff).toBytes();
+    }
+
+    /**
+     * hatchery record (K reader 0x4e3ba0 / writer 0x4e3c30, CONFIRMED structure; 0x20 B in memory): [u8 mask]
+     * 1: [u32 +0] 2: [u64 +8 hatchery id] 4: [u32 +0x10 egg item] 8: [date +0x14] always: [u32 +0x18 영양도] 0x10: [u32 +0x1c state].
+     * The writer sets 2 / 4 / 0x10 for non-zero fields and 8 for a date other than 'none'. Meanings from the hatchery
+     * window (K 0x6c55b0 / 0x6c52a2 / 0x6c6a81, window +0x40 = the record): +8 = the 'phId' of the requests (lookup 0x4d0020),
+     * +0x10 > 0 = an egg is in, +0x18 = 0 -> 'stopHatcheryByNutrity', +0x1c 1 = hatching (the date = when it hatches,
+     * the time left is shown from it), 2 = incubationFailed, 3 = hatched. +0 UNKNOWN (left out).
+     */
+    public static byte[] hatcheryRecord(long id, long egg, int nutrition, int state, Integer doneDate) {
+        int mask = (id != 0 ? 2 : 0) | (egg != 0 ? 4 : 0) | (doneDate != null ? 8 : 0) | (state != 0 ? 0x10 : 0);
+        PacketWriter w = new PacketWriter(32).u8(mask);
+        if (id != 0) {
+            w.u64(id);
+        }
+        if (egg != 0) {
+            w.u32(egg);
+        }
+        if (doneDate != null) {
+            w.u32(doneDate & 0xffffffffL);
+        }
+        w.u32(Math.max(0, nutrition));
+        if (state != 0) {
+            w.u32(state);
+        }
+        return w.toBytes();
+    }
+
     // ---- HP / MP -------------------------------------------------------------------------------------------------------
 
     /** [mask byte0 HP 0x02 / MP 0x04 / FP 0x08, byte10 0x02][0][player][vint HP][vint MP][u16 FP]. */

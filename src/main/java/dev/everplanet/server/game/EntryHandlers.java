@@ -445,6 +445,7 @@ public final class EntryHandlers {
             // T2: PdVehicleAcquired for the owned vehicles after every login (5/5), the vehicle window needs it
             s.setVehicleSync(false);
             MonsterCardHandlers.resend(s);                   // the card book of the save (once per login, like the vehicles)
+            s.pets().resend();                               // the 버디몬 bag and hatcheries of the save
             for (long v : pc.vehicles()) {
                 s.send("PdVehicleAcquired", GameMessages.vehicleAcquired(v, pc.vehicleExpire(v)), "gen(owned vehicle " + v + ", T2 login form)");
             }
@@ -454,6 +455,7 @@ public final class EntryHandlers {
         }
         s.minions().zoneEntered(gen);
         s.guardians().zoneEntered();
+        s.pets().zoneEntered();
         s.npcWalkers().zoneEntered(gen);
     }
 }

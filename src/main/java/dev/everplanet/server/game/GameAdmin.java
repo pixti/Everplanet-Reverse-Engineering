@@ -111,6 +111,23 @@ public final class GameAdmin {
                 say("탈것 " + v + " 만료 " + until.withNano(0));
                 yield until.toString();
             }
+            case "pet_hatch_now" -> {
+                // TEST: every egg in a hatchery is done now (the hatchery window shows 부화 완료 after the archive)
+                int n = 0;
+                synchronized (s.player()) {
+                    for (var h : s.player().buddymons().hatcheries()) {
+                        if (!h.empty() && h.state == dev.everplanet.server.character.Buddymons.EGG_HATCHING) {
+                            h.remainS = 0;
+                            h.state = dev.everplanet.server.character.Buddymons.EGG_HATCHED;
+                            n++;
+                        }
+                    }
+                }
+                s.send("PdStatArchive", s.pets().block(dev.everplanet.server.protocol.PacketWriter.message("PdStatArchive"), null, false, true, null,
+                        s.playerId()).toBytes(), "gen(test command: " + n + " eggs hatched)");
+                say("부화 완료 " + n + "개");
+                yield n;
+            }
             case "buff" -> {
                 long id = intArg(a, "id");
                 s.buffs().on(id, "admin");
