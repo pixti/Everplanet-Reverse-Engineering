@@ -193,7 +193,8 @@ class CharacterGoldenTest {
             JsonNode w = e.getValue();
             assertEquals(w.path("maxStack").asInt(), items.maxStack(item), "max stack " + item);
             assertEquals(w.path("price").asInt(), items.priceUnit(item), "price " + item);
-            assertEquals(w.path("bag").asInt(), inv.bagFor(item), "bag " + item);
+            // WORK.md 4.96: cash items go to the cash tab (T3 7/7) - Java departs from the Python class rule there
+            assertEquals(items.isCash(item) ? 1200 : w.path("bag").asInt(), inv.bagFor(item), "bag " + item);
             assertEquals(w.path("maxDurability").asInt(), items.maxDurability(item), "durability " + item);
             List<Integer> slots = new ArrayList<>();
             w.path("slots").forEach(x -> slots.add(x.asInt()));
