@@ -176,10 +176,20 @@ public final class ItemData {
     public static final int BIND_ON_ACQUIRE = 2;
     public static final int BIND_ON_USE = 3;
 
-    /** b45 ItemClass, or null. */
+    /** b45 ItemClass of the K table only, or null (no K table / no row). */
+    public Integer kItemClass(long item) {
+        JsonNode r = kItems.get().row(item);
+        return r != null && Json.isInt(r.get("b45")) ? (int) Json.asLong(r.get("b45")) : null;
+    }
+
+    /** b45 ItemClass (T1 table, else the K table - the K-only items like the 버디몬 eggs), or null. */
     public Integer itemClass(long item) {
         Long v = t1Field(item, "b45");
-        return v == null ? null : v.intValue();
+        if (v == null) {
+            JsonNode r = kItems.get().row(item);
+            return r != null && Json.isInt(r.get("b45")) ? (int) Json.asLong(r.get("b45")) : null;
+        }
+        return v.intValue();
     }
 
     /** isCashItem from the K table (b23; the T1 table lacks the K-only cash items), else the T1 table. */

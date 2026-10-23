@@ -218,7 +218,7 @@ public final class PetHandlers {
             s.pets().disappear("another pet summoned", true);
         }
         bm.setSummoned(slot);
-        ok(s, "PrPetSummon", null, false, false, List.of(StatArchive.petSummoned(slot)), "slot " + slot + " pet " + p.petId);
+        ok(s, "PrPetSummon", null, true, false, null, "slot " + slot + " pet " + p.petId + " (state 2)");
         s.pets().appear("summoned");
     }
 
@@ -234,7 +234,7 @@ public final class PetHandlers {
             return;
         }
         s.pets().disappear("unsummoned", true);
-        ok(s, "PrPetUnsummon", null, false, false, List.of(StatArchive.petSummoned(-1)), "slot " + slot);
+        ok(s, "PrPetUnsummon", null, true, false, null, "slot " + slot + " (state 0)");
     }
 
     void delete(GameSession s, byte[] body) {
@@ -325,7 +325,7 @@ public final class PetHandlers {
             p.satiety = Pets.MAX_STAT;
             xp = (long) Math.floor(s.data().repairCost().itemValue(item).value() * s.data().pets().rules().feedXpRatio());
         }
-        ok(s, "PrPetFeed", inv, true, false, null, "slot " + slot + " ate " + item + " -> 포만감 100");
+        ok(s, "PrPetFeed", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "slot " + slot + " ate " + item + " -> 포만감 100");
         if (xp > 0) {
             s.pets().gainXp(slot, p, xp, "feed " + item);
         }

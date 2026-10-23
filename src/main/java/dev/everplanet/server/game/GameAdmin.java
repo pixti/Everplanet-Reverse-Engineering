@@ -432,6 +432,7 @@ public final class GameAdmin {
         }
         s.send("PdStatArchive", StatArchive.inventory(s.playerId(), r.entries()), "gen(test command item " + item + " x" + r.added() + ")");
         say("아이템 " + item + " x" + r.added());
+        s.pets().hatcheriesChanged("test command item " + item);
         return r.added();
     }
 

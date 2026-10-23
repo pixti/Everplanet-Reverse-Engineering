@@ -95,7 +95,33 @@ public final class Pets {
         }
     }
 
+    /** the hatcheries follow the 부화기 items in the bags (their serials); true when the list changed. */
+    boolean syncHatcheries() {
+        List<Long> serials = new ArrayList<>();
+        dev.everplanet.server.item.Inventory inv = s.player().inventory();
+        synchronized (s.player()) {
+            for (Map.Entry<Integer, long[]> e : inv.snapshot().entrySet()) {
+                Integer c = s.data().items().itemClass(e.getValue()[0]);
+                Long serial = c != null && c == dev.everplanet.server.item.Inventory.ITEM_CLASS_PET_HATCHERY
+                        ? ItemRecord.serialOf(inv.recordAt(e.getKey())) : null;
+                if (serial != null) {
+                    serials.add(serial);
+                }
+            }
+            return b().syncHatcheries(serials);
+        }
+    }
+
+    /** a 부화기 item came or went: the hatchery list again. */
+    void hatcheriesChanged(String why) {
+        if (syncHatcheries()) {
+            s.send("PdStatArchive", block(PacketWriter.message("PdStatArchive"), null, false, true, null, s.playerId()).toBytes(),
+                    "gen(hatcheries: " + why + ")");
+        }
+    }
+
     List<byte[]> hatcheryRecords() {
+        syncHatcheries();
         progressEggs();
         List<byte[]> out = new ArrayList<>();
         long now = nowS();
@@ -114,12 +140,21 @@ public final class Pets {
         return StatArchive.petBlock(w, inv, bag ? b().bagSize() : null, bag ? bagRecords() : null, hatcheries ? hatcheryRecords() : null, ops, player);
     }
 
+    /** one pet changed: pet bag op 4 (update) [4][i16 slot][record] (bit 111) - the open pet window follows it (GUESS: the
+     *  whole-bag form (bit 109) did not refresh an open window in the K test 2026-10-23). */
+    void sendPet(int slot, Buddymons.Pet p, String why) {
+        s.send("PdStatArchive", block(PacketWriter.message("PdStatArchive"), null, false, false, List.of(StatArchive.petPut(4, slot, record(slot, p))),
+                s.playerId()).toBytes(), "gen(pet slot " + slot + ": " + why + ")");
+    }
+
     void sendBag(String why) {
         s.send("PdStatArchive", block(PacketWriter.message("PdStatArchive"), null, true, false, null, s.playerId()).toBytes(), "gen(pet bag: " + why + ")");
     }
 
     /** login: the bag and the hatcheries of the save (nothing for a character that never had any). */
     void resend() {
+        syncHatcheries();
+        startTimers();                      // the 40 s tick also picks up 부화기 items that come later
         Buddymons bm = b();
         if (bm.bag().isEmpty() && bm.hatcheries().stream().allMatch(Buddymons.Hatchery::empty) && bm.bagSize() == Buddymons.BASE_BAG
                 && bm.hatcheries().size() == Buddymons.BASE_HATCHERIES) {
@@ -237,10 +272,11 @@ public final class Pets {
         if (faint) {
             disappear("life 0 - fainted", true);
         }
-        sendBag(String.format("slot %d 포만감 %d 생명력 %d%s", slot, p.satiety, p.life, faint ? " -> 기절" : ""));
+        sendPet(slot, p, String.format("포만감 %d 생명력 %d%s", p.satiety, p.life, faint ? " -> 기절" : ""));
     }
 
     void eggTick() {
+        hatcheriesChanged("bag check");
         double[] q = data().rules().egg().param();
         boolean any = false;
         synchronized (s.player()) {
@@ -309,7 +345,7 @@ public final class Pets {
                 p.hp = maxHp(p);
             }
         }
-        sendBag(String.format("slot %d +%d xp (%s) -> L%d xp %d%s", slot, xp, why, p.level, p.xp, p.level > before ? " LEVEL UP" : ""));
+        sendPet(slot, p, String.format("+%d xp (%s) -> L%d xp %d%s", xp, why, p.level, p.xp, p.level > before ? " LEVEL UP" : ""));
     }
 
     /** a new pet out of a hatched egg (level 1, full HP, a rolled 특기). */

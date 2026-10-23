@@ -50,7 +50,6 @@ class PetTest {
         assertEquals("1e" + "0100000000000000" + "31fd480c" + "44332211" + "64000000" + "01000000",
                 HexFormat.of().formatHex(StatArchive.hatcheryRecord(1, TOTO_EGG, 100, 1, 0x11223344)));
         assertEquals("02" + "0100000000000000" + "00000000", HexFormat.of().formatHex(StatArchive.hatcheryRecord(1, 0, 0, 0, null)), "an empty hatchery keeps its id");
-        assertEquals("05" + "ffff", HexFormat.of().formatHex(StatArchive.petSummoned(-1)));
     }
 
     @Test
@@ -117,37 +116,47 @@ class PetTest {
             game.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
             game.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
             game.barrier();
+            // the 부화기 item: [09][item][u64 serial] -> the hatchery list names it by that serial
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": 206120001}}");
+            String got0 = String.join(" ", game.barrier().stream().map(HexFormat.of()::formatHex).toList());
+            Matcher sm = Pattern.compile("09" + "4124490c" + "([0-9a-f]{16})").matcher(got0);
+            assertTrue(sm.find(), "hatchery item with a serial: " + got0);
+            long id = new PacketReader(HexFormat.of().parseHex(sm.group(1)), 0).u64();
+            assertTrue(got0.contains("02" + sm.group(1) + "00000000"), "an empty hatchery with the item serial as its id");
             call(in, out, "{\"op\": \"item\", \"args\": {\"id\": " + TOTO_EGG + "}}");
             int eggSlot = slotOf(game.barrier(), TOTO_EGG);
+            assertTrue(eggSlot >= 1000 && eggSlot < 1200, "an egg (ItemClass 121) goes to the etc tab (K 0x494ba0): " + eggSlot);
 
-            byte[] a = answer(game.exchange(PacketWriter.message("PqPetEggToHatchery").u32(0).u64(1).u32(eggSlot).u32(0).toBytes()), "PrPetEggToHatchery");
+            byte[] a = answer(game.exchange(PacketWriter.message("PqPetEggToHatchery").u32(0).u64(id).u32(eggSlot).u32(0).toBytes()), "PrPetEggToHatchery");
             assertEquals(0, code(a));
             String hex = HexFormat.of().formatHex(a);
-            assertTrue(hex.contains("1e" + "0100000000000000" + "31fd480c"), "hatchery 1 holds the egg: " + hex);
-            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetEggToHatchery").u32(0).u64(1).u32(eggSlot).u32(0).toBytes()),
+            assertTrue(hex.contains("1e" + sm.group(1) + "31fd480c"), "hatchery 1 holds the egg: " + hex);
+            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetEggToHatchery").u32(0).u64(id).u32(eggSlot).u32(0).toBytes()),
                     "PrPetEggToHatchery")), "the egg is gone and the hatchery busy");
-            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqHatcheryGetPet").u64(1).wstr("냥").toBytes()), "PrHatcheryGetPet")),
+            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqHatcheryGetPet").u64(id).wstr("냥").toBytes()), "PrHatcheryGetPet")),
                     "not hatched yet");
 
             call(in, out, "{\"op\": \"pet_hatch_now\", \"args\": {}}");
             game.barrier();
-            a = answer(game.exchange(PacketWriter.message("PqHatcheryGetPet").u64(1).wstr("냥").toBytes()), "PrHatcheryGetPet");
+            a = answer(game.exchange(PacketWriter.message("PqHatcheryGetPet").u64(id).wstr("냥").toBytes()), "PrHatcheryGetPet");
             assertEquals(0, code(a));
             hex = HexFormat.of().formatHex(a);
             // bag: [u32 4 slots][i16 1][record: mask 1, slot 0, PetTable 1..7]
             Matcher m = Pattern.compile("04000000" + "0100" + "01" + "00000000" + "0([1-7])000000").matcher(hex);
             assertTrue(m.find(), "pet bag with the new pet in slot 0: " + hex);
             assertTrue(hex.contains(HexFormat.of().formatHex("냥".getBytes(StandardCharsets.UTF_16LE))), "the given name");
-            assertTrue(hex.contains("02" + "0100000000000000" + "00000000"), "the hatchery is empty again");
+            assertTrue(hex.contains("02" + sm.group(1) + "00000000"), "the hatchery is empty again");
 
             List<byte[]> got = game.exchange(PacketWriter.message("PqPetSummon").u32(0).toBytes());
             assertEquals(0, code(answer(got, "PrPetSummon")));
             byte[] appear = answer(got, "PcPetAppear");
             assertNotNull(appear);
-            assertTrue(HexFormat.of().formatHex(answer(got, "PrPetSummon")).endsWith("01000000" + "050000"), "op 5 = the summoned slot");
+            String name = HexFormat.of().formatHex("냥".getBytes(StandardCharsets.UTF_16LE));
+            assertTrue(HexFormat.of().formatHex(answer(got, "PrPetSummon")).contains(name + "01000000" + "02000000"), "grade 1, state 2 = summoned");
             got = game.exchange(PacketWriter.message("PqPetUnsummon").u32(0).toBytes());
             assertEquals(0, code(answer(got, "PrPetUnsummon")));
             answer(got, "PcZoRemove");
+            assertTrue(HexFormat.of().formatHex(answer(got, "PrPetUnsummon")).contains(name + "01000000" + "00000000"), "state 0 again");
             assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetUnsummon").u32(0).toBytes()), "PrPetUnsummon")));
             assertEquals(0, code(answer(game.exchange(PacketWriter.message("PqPetRepresentativeSet").u32(0).toBytes()), "PrPetRepresentativeSet")));
             assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetSummon").u32(3).toBytes()), "PrPetSummon")), "empty slot");

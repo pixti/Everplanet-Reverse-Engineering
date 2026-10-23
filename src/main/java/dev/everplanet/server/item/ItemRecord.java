@@ -111,6 +111,23 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return new PacketWriter(8).u8(0x03).u32(item).vint(count).toBytes();
     }
 
+    /** [09][u32 item][u64 serial] - one item with a serial (the client keeps it at item +8). */
+    public static byte[] withSerial(long item, long serial) {
+        return new PacketWriter(13).u8(0x09).u32(item).u64(serial).toBytes();
+    }
+
+    /** the u64 serial (flag 8) of a record without an equipment object, or null. */
+    public static Long serialOf(byte[] rec) {
+        if (rec == null || rec.length == 0 || (rec[0] & 8) == 0 || (rec[0] & 4) != 0) {
+            return null;
+        }
+        int p = 1 + ((rec[0] & 1) != 0 ? 4 : 0);
+        if ((rec[0] & 2) != 0) {
+            p += vintLength(rec[p]);
+        }
+        return p + 8 <= rec.length ? new PacketReader(rec, p).u64() : null;
+    }
+
     // ---- enhancement level and sockets (T3 2nd capture: records before / after PqEnhanceItem, PqItemIdentify, PqGem*) ----
 
     /** socket field of an equipment object: header (0x80 = identified | socket count, LIKELY) and the attached gems. */

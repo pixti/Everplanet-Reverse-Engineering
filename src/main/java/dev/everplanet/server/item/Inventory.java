@@ -200,9 +200,18 @@ public final class Inventory {
         return InventoryEntry.money(delta);
     }
 
+    /** ItemClass 122 petHatchery (K ItemClass name table 0xe631d0). */
+    public static final int ITEM_CLASS_PET_HATCHERY = 122;
+
+    /** K 0x494ba0 jump tables 0x49545c (ItemClass - 2 -> tab 1 consume) and 0x4954e0 (ItemClass - 58 -> tab 2 material); the rest tab 4. */
+    static final java.util.Set<Integer> K_CONSUME = java.util.Set.of(2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 74, 88, 89, 90, 91, 92, 93, 95,
+            99, 100, 101, 102, 103, 104, 105, 110, 111, 115, 116, 118, 120, 124, 125);
+    static final java.util.Set<Integer> K_MATERIAL = java.util.Set.of(58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 71, 72);
+
     /**
      * bag of an item by ItemClass b45 (CONFIRMED on every captured slot; class ranges LIKELY): 16-57 equipment 200,
-     * 58-67 ingredients 600, 11-15 / 69-73 / 94 / 115 other 1000, the rest usable 400; no class -> by id group.
+     * 58-67 ingredients 600, 11-15 / 69-73 / 94 / 115 other 1000, the rest usable 400; no class -> by id group (T1 rule). Items of the K table follow
+     * the K client's rule instead ({@link #K_CONSUME} / {@link #K_MATERIAL}, else other).
      * Cash items (K b23) go to the cash tab 1200 whatever their class (T3 7/7, equipment class 40 included). Class 94
      * vehicleExtender: the K vehicle window looks for feeds in the etc and cash tabs only (0x82ce39: tabs 5, and 4 when
      * the content flag is on) - LIKELY.
@@ -218,6 +227,10 @@ public final class Inventory {
         }
         if (c >= 16 && c <= 57) {
             return 200;
+        }
+        if (data.kItemClass(item) != null) {
+            // the K client's own rule (K 0x494ba0 -> item +0x134, WORK.md 4.99; T3 slots agree): an item put in another tab is not shown
+            return K_CONSUME.contains(c) ? 400 : K_MATERIAL.contains(c) ? 600 : 1000;
         }
         if (c >= 58 && c <= 67) {
             return 600;
@@ -272,6 +285,11 @@ public final class Inventory {
                 Stack st = new Stack(item, n, null, expire);
                 slots.put(s, st);
                 out.add(InventoryEntry.setRecord(s, recordOf(st)));
+            } else if (Integer.valueOf(ITEM_CLASS_PET_HATCHERY).equals(data.itemClass(item))) {
+                // a 버디몬 부화기 is named by its item serial (K 0xacd195: item +8 u64 -> hatchery list 0x4d0020)
+                byte[] rec = ItemRecord.withSerial(item, java.util.concurrent.ThreadLocalRandom.current().nextLong(1L, Long.MAX_VALUE));
+                slots.put(s, new Stack(item, n, rec));
+                out.add(InventoryEntry.setRecord(s, rec));
             } else {
                 slots.put(s, new Stack(item, n, null));
                 out.add(InventoryEntry.set(s, item, n));
