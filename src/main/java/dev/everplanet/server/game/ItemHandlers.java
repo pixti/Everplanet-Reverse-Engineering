@@ -68,7 +68,7 @@ public final class ItemHandlers {
                 .register("PuTryUnlockItem", (c, b) -> unlockItems(c.game(), "PuTryUnlockItem"))
                 .register("PqInvenItemLock", (c, b) -> lockItem(c.game(), b))
                 .register("PqUnbindItem", (c, b) -> unbind(c.game(), b))
-                .register("PuTryExpireTitle", (c, b) -> c.game().log("PuTryExpireTitle: titles carry no expiry here - nothing expired"))
+                .register("PuTryExpireTitle", (c, b) -> expireTitles(c.game()))
                 .register("PuTryExpireVehicle", (c, b) -> expireVehicles(c.game(), "PuTryExpireVehicle"))
                 .register("PuExtendVehicle", (c, b) -> extendVehicle(c.game(), b))
                 .register("PqOverlayExtender", (c, b) -> overlayExtender(c.game(), b))
@@ -325,6 +325,39 @@ public final class ItemHandlers {
             "PiMonsterAwake", "PiZoneEffect", "PiNpcSpawn", "PiBookOpen", "PiUiOpen", "PiNotice");
 
     /**
+     * 칭호 부여 주문서 (ItemClass 103, WORK.md 4.107): b63 = the TitleTable id, b64 = f32 days (-1 / none = permanent; 14.0 for
+     * 'Keyboard warrior'). The title comes with PdTitleAcquired carrying its end date; an owned permanent title refuses
+     * (T3 refused-use form), an owned timed one gets the new end.
+     */
+    void titleScroll(GameSession s, int slot, long item) {
+        com.fasterxml.jackson.databind.JsonNode r = s.data().items().kRow(item);
+        long title = r != null && Json.isInt(r.get("b63")) ? Json.asLong(r.get("b63")) : 0;
+        float days = r != null && Json.isInt(r.get("b64")) ? Float.intBitsToFloat((int) Json.asLong(r.get("b64"))) : -1f;
+        PlayerCharacter pc = pc(s);
+        if (title == 0 || pc.ownsTitle(title) && pc.titleExpire(title) == null) {
+            s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                    "gen(title scroll " + item + " refused: " + (title == 0 ? "no title id" : "title " + title + " owned") + ", T3 form)");
+            return;
+        }
+        Integer end = days > 0 ? dev.everplanet.server.item.ItemRecord.packDate(java.time.LocalDateTime.now().plusSeconds((long) (days * 86400))) : null;
+        pc.acquireTitle(title, end);
+        s.send("PrInvenUse", GameMessages.invenUse(slot, pc.inventory().remove(slot, 1).entries()), "gen(title scroll " + item + " used)");
+        s.send("PdTitleAcquired", GameMessages.titleAcquired(title, end), "gen(title " + title + " from scroll " + item + (end == null ? ", permanent" : ", " + days + " days") + ")");
+        s.save("title scroll");
+    }
+
+    /** PuTryExpireTitle (the client saw a title end pass): PdTitleExpired with the titles whose end date passed. */
+    void expireTitles(GameSession s) {
+        List<Long> gone = pc(s).expireTitles(java.time.LocalDateTime.now());
+        if (gone.isEmpty()) {
+            s.log("PuTryExpireTitle: no title past its end");
+            return;
+        }
+        s.send("PdTitleExpired", GameMessages.titleExpired(gone), "gen(titles expired " + gone + ")");
+        s.save("title expiry");
+    }
+
+    /**
      * PqInvenUse [slot] -> PrInvenUse (slot -1, given items) + PdQuestUpdateMission for PiQuestAchieve (T1-1 quest 20
      * rebuilt byte-identical). Use script = K ItemTable b32 first, T1 for items K lacks.
      */
@@ -344,6 +377,10 @@ public final class ItemHandlers {
         }
         if (cls != null && cls >= 75 && cls <= 80) {
             expandBag(s, slot, item, cls == 80 ? Inventory.VAULT : 200 * (cls - 74));
+            return;
+        }
+        if (cls != null && cls == 103) {
+            titleScroll(s, slot, item);
             return;
         }
         ItemData.UseData use = s.data().items().use(item);

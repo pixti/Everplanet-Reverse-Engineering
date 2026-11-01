@@ -188,6 +188,22 @@ public final class GameMessages {
         return PacketWriter.message("PdHaveLearnedSkill").u32(skill).toBytes();
     }
 
+    /**
+     * PdTitleAcquired with an end date: reader K 0x617540 = [u8 flags][u32 title] + flags 1: [u32 date] (the client date
+     * type [u16 days][u16 seconds / 4]; none = 0xffff, 0 as the T1 captures sent it).
+     */
+    public static byte[] titleAcquired(long title, Integer packedDate) {
+        PacketWriter w = PacketWriter.message("PdTitleAcquired").u8(1).u32(title);
+        return (packedDate == null ? w.u16(0xffff).u16(0) : w.u32(packedDate & 0xffffffffL)).toBytes();
+    }
+
+    /** PdTitleExpired [u32 n][n x u32 title] (reader K 0x61bea0 -> u32 list 0x42b620). */
+    public static byte[] titleExpired(List<Long> titles) {
+        PacketWriter w = PacketWriter.message("PdTitleExpired").u32(titles.size());
+        titles.forEach(w::u32);
+        return w.toBytes();
+    }
+
     /** PdTitleAcquired [u8 1][u32 title][u16 0xffff][u16 0] (T1 2/2, after the quest report that gives it). */
     public static byte[] titleAcquired(long title) {
         return PacketWriter.message("PdTitleAcquired").u8(1).u32(title).u16(0xffff).u16(0).toBytes();

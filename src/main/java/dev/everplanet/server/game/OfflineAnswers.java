@@ -90,13 +90,14 @@ public final class OfflineAnswers {
         // latent ability: record form not settled (WORK.md 4.97 / 4.105) -> 636 latentAbilityActivation_Invalid, nothing used up
         code(d, "PqActivateLatentAbility", w -> archive(w.u32(636)));
         d.register("PqChatChannelMissingMsg", (c, b) -> {
-            // [u8 channel][wstr][u32][u32] (K writer 0x61a110) -> [u8 channel][wstr][u32][u32 n 0] (reader 0x61a1c0): no stored messages
+            // [u8 channel][cnt][u32][u32] (K writer 0x61a110: +0x10 through the stream's count reader vt+0x30, the same
+            // one the u32 lists use, 0x42b620) -> [u8 channel][cnt][u32][list n 0] (reader 0x61a1c0): no stored messages
             try {
                 PacketReader r = PacketReader.afterHash(b);
                 int ch = r.u8();
-                String t = r.wstr();
+                long a = r.u32();
                 long v = r.u32();
-                c.game().send("PrChatChannelMissingMsg", PacketWriter.message("PrChatChannelMissingMsg").u8(ch).wstr(t).u32(v).u32(0).toBytes(),
+                c.game().send("PrChatChannelMissingMsg", PacketWriter.message("PrChatChannelMissingMsg").u8(ch).u32(a).u32(v).u32(0).toBytes(),
                         "gen(chat channel " + ch + " missing messages: none)");
             } catch (RuntimeException e) {
                 c.game().log("PqChatChannelMissingMsg unparsable: " + e.getMessage());

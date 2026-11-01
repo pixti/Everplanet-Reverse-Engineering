@@ -106,6 +106,9 @@ public class CharacterSave {
     /** Java only: titles acquired (PdTitleAcquired). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public List<Long> titles = new ArrayList<>();
+    /** Java only: title -> packed client date of its end (title scrolls with b64 days, WORK.md 4.107). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public java.util.Map<String, Integer> titleExpire = new java.util.TreeMap<>();
     /** Java only: consignment listings (EsaleHandlers). */
     public long saleNext;
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

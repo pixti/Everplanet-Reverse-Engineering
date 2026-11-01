@@ -73,6 +73,7 @@ public final class PlayerCharacter {
     private final Set<Long> achievementsRewarded = new TreeSet<>();
     private final Map<String, Long> achievementCounters = new TreeMap<>();
     private final Set<Long> titlesOwned = new TreeSet<>();
+    private final Map<Long, Integer> titleExpire = new TreeMap<>();
     private String keyActionMap;
     private String chaOption;
     private Integer chaFlags;
@@ -233,6 +234,9 @@ public final class PlayerCharacter {
         if (s.titles != null) {
             c.titlesOwned.addAll(s.titles);
         }
+        if (s.titleExpire != null) {
+            s.titleExpire.forEach((k, v) -> c.titleExpire.put(Long.parseLong(k), v));
+        }
         if (s.achievementCounters != null) {
             c.achievementCounters.putAll(s.achievementCounters);
         }
@@ -338,6 +342,8 @@ public final class PlayerCharacter {
         s.achievements = new ArrayList<>(achievementsRewarded);
         s.achievementCounters = new TreeMap<>(achievementCounters);
         s.titles = new ArrayList<>(titlesOwned);
+        s.titleExpire = new TreeMap<>();
+        titleExpire.forEach((k, v) -> s.titleExpire.put(Long.toString(k), v));
         s.keyActionMap = keyActionMap;
         s.chaOption = chaOption;
         s.chaFlags = chaFlags;
@@ -596,6 +602,40 @@ public final class PlayerCharacter {
         boolean p = introPending;
         introPending = false;
         return p;
+    }
+
+    public synchronized boolean ownsTitle(long title) {
+        return titlesOwned.contains(title);
+    }
+
+    /** the packed end date of a title, null = permanent (or not owned). */
+    public synchronized Integer titleExpire(long title) {
+        return titleExpire.get(title);
+    }
+
+    /** records a title with an end date (null = permanent); a permanent title keeps no date. */
+    public synchronized void acquireTitle(long title, Integer expire) {
+        titlesOwned.add(title);
+        if (expire == null) {
+            titleExpire.remove(title);
+        } else {
+            titleExpire.put(title, expire);
+        }
+    }
+
+    /** removes the titles whose end date is before {@code now}; returns them. */
+    public synchronized List<Long> expireTitles(java.time.LocalDateTime now) {
+        List<Long> out = new ArrayList<>();
+        titleExpire.forEach((t, d) -> {
+            if (dev.everplanet.server.item.ItemRecord.unpackDate(d).isBefore(now)) {
+                out.add(t);
+            }
+        });
+        out.forEach(t -> {
+            titleExpire.remove(t);
+            titlesOwned.remove(t);
+        });
+        return out;
     }
 
     /** records a title; false when it was owned already. */
