@@ -32,6 +32,10 @@ import java.util.List;
  */
 public final class MagicStoneHandlers {
 
+    static final int OVERLAY_INVEN_NOT_ENOUGH = 494;
+    static final int OVERLAY_ACQUIRE = 495;
+    static final int OVERLAY_NON_DECOMPOSABLE = 496;
+    static final int OVERLAY_CANNOT_EXPIRE_SET = 497;
     static final int CANNOT_ATTACH = 574;
     static final int NOT_MAGIC_STONE = 575;
     static final int SOCKET_NOT_ENOUGH = 577;
@@ -49,7 +53,8 @@ public final class MagicStoneHandlers {
         d.register("PqMagicStoneAttach", (c, b) -> attach(c.game(), b))
                 .register("PqMagicStoneUpgrade", (c, b) -> upgrade(c.game(), b))
                 .register("PqDecomposeMagicStone", (c, b) -> decompose(c.game(), b))
-                .register("PqMagicStoneMove", (c, b) -> move(c.game(), b));
+                .register("PqMagicStoneMove", (c, b) -> move(c.game(), b))
+                .register("PqDecomposeOverlayItem", (c, b) -> decomposeOverlay(c.game(), b));
     }
 
     private static PacketWriter answer(String cls, int code, List<byte[]> entries) {
@@ -211,6 +216,57 @@ public final class MagicStoneHandlers {
         s.send("PrDecomposeMagicStone", StatArchive.inventoryBlock(PacketWriter.message("PrDecomposeMagicStone").u32(0).bytes(reward), ents, null).toBytes(),
                 "gen(magic stone " + stone + " decomposed -> " + n + " x " + d.decomposeReward() + ")");
         s.save("magic stone decompose");
+    }
+
+    /**
+     * 치장 아이템 분해 (NPC service 26): PqDecomposeOverlayItem [u32 overlay slot] (writer 4 B) -> PrDecomposeOverlayItem
+     * [code 495 on success][archive] (K handler 0x7add30 applies the archive, counts the stones / dust it added and
+     * 0x850530 shows code 495 decomposeOverlay_AcquireMagicStone_dd with them, other codes as their own message). OverlayDecomposeConst: stone count (1), grade (OrderGroup 0 weights 0.86 / 0.22 /
+     * 0.02), dust 4 / 5 / 6; refusals 496 NonDecomposable (no b24), 497 dated items (expireSetCheck), 494 bag. GUESS: the stone
+     * color is random and its part is the overlay's (random 1..6 for parts without stones); an attached stone is lost.
+     */
+    void decomposeOverlay(GameSession s, byte[] body) {
+        if (body.length < 8) {
+            return;
+        }
+        int slot = (int) new PacketReader(body, 4).u32();
+        Inventory inv = s.player().inventory();
+        MagicStoneData d = s.data().magicStones();
+        MagicStoneData.OverlayDecompose od = d.overlayDecompose();
+        List<byte[]> ents = new ArrayList<>();
+        List<Long> stones = new ArrayList<>();
+        int dust;
+        Long item;
+        synchronized (s.player()) {
+            item = inv.itemAt(slot);
+            int part = overlayPart(s, item);
+            int code = item == null || !s.data().items().takesMagicStone(item) ? OVERLAY_NON_DECOMPOSABLE
+                    : od.expireCheck() && inv.expireAt(slot) != null ? OVERLAY_CANNOT_EXPIRE_SET
+                    : inv.locked(slot, java.time.LocalDateTime.now()) ? ResultCodes.INVEN_LOCKED : 0;
+            if (code != 0) {
+                refuse(s, "PrDecomposeOverlayItem", code, "item " + item + " @" + slot);
+                return;
+            }
+            int n = MagicStoneData.pick(od.stoneCounts(), s.rng());
+            for (int i = 0; i < n; i++) {
+                int p = part > 0 ? Integer.numberOfTrailingZeros(part) : 1 + s.rng().nextInt(6);
+                long st = MagicStoneData.stone(Math.max(1, MagicStoneData.pick(od.grades(), s.rng())), 1 + s.rng().nextInt(4), Math.min(6, p));
+                if (s.data().items().itemClass(st) != null) {
+                    stones.add(st);
+                }
+            }
+            dust = MagicStoneData.pick(od.dustCounts(), s.rng());
+            ents.addAll(inv.remove(slot, 1).entries());
+            for (long st : stones) {
+                ents.addAll(inv.add(st, 1).entries());
+            }
+            ents.addAll(inv.add(MagicStoneData.DUST, dust).entries());
+        }
+        // success = 495 decomposeOverlay_AcquireMagicStone_dd: K 0x850530 formats that code with the counts it took from the
+        // archive (code 0 printed '[s:GameMsg.success]', K test 2026-11-01)
+        s.send("PrDecomposeOverlayItem", answer("PrDecomposeOverlayItem", OVERLAY_ACQUIRE, ents).toBytes(),
+                "gen(overlay " + item + " @" + slot + " decomposed -> stones " + stones + " + " + dust + " dust)");
+        s.save("overlay decompose");
     }
 
     void move(GameSession s, byte[] body) {

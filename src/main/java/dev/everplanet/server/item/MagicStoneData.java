@@ -23,7 +23,11 @@ public final class MagicStoneData {
     public record Upgrade(double up, double same, double down, double broken, int downLevels, long requireItem, int requireCount) {
     }
 
-    private record Db(Map<Integer, Upgrade> upgrade, long reward, List<double[]> counts) {
+    /** OverlayDecomposeConst: stone count weights, the grade weights of the first stone (OrderGroup 0), dust count weights. */
+    public record OverlayDecompose(boolean expireCheck, List<double[]> stoneCounts, List<double[]> grades, List<double[]> dustCounts) {
+    }
+
+    private record Db(Map<Integer, Upgrade> upgrade, long reward, List<double[]> counts, OverlayDecompose overlay) {
     }
 
     private final Lazy<Db> db;
@@ -36,6 +40,7 @@ public final class MagicStoneData {
         Map<Integer, Upgrade> up = new HashMap<>();
         List<double[]> counts = new ArrayList<>();
         long reward = DUST;
+        OverlayDecompose ov = new OverlayDecompose(true, List.of(new double[] {1, 1}), List.of(new double[] {1, 1}), List.of(new double[] {4, 1}));
         if (root.exists(DataRoot.GAMEDB_K + "GameConstDbLocal.bml.xml")) {
             XmlFile x = root.kGameDb("GameConstDbLocal");
             Element mu = x.first("MagicStoneUpgrade");
@@ -43,6 +48,18 @@ public final class MagicStoneData {
                 up.put(Integer.parseInt(u.getAttribute("grade").trim()), new Upgrade(XmlFile.number(u.getAttribute("pbUp")), XmlFile.number(u.getAttribute("pbSame")),
                         XmlFile.number(u.getAttribute("pbDown")), XmlFile.number(u.getAttribute("pbBreak")), Integer.parseInt(u.getAttribute("downLv").trim()),
                         Long.parseLong(u.getAttribute("requireItemId").trim()), Integer.parseInt(u.getAttribute("requireItemCount").trim())));
+            }
+            Element od = x.first("OverlayDecomposeConst");
+            if (od != null) {
+                Element order0 = null;
+                Element gt = XmlFile.first(od, "MagicStoneGradePbTable");
+                for (Element g : gt == null ? List.<Element>of() : XmlFile.all(gt, "OrderGroup")) {
+                    if ("0".equals(g.getAttribute("orderIdx").trim())) {
+                        order0 = g;
+                    }
+                }
+                ov = new OverlayDecompose(!"false".equals(od.getAttribute("expireSetCheck").trim()), weights(XmlFile.first(od, "MagicStoneCountPbTable"), "CountPb", "count"),
+                        weights(order0, "GradePb", "grade"), weights(XmlFile.first(od, "MagicStoneDustCountPbTable"), "CountPb", "count"));
             }
             Element dm = x.first("DecomposeMagicStone");
             if (dm != null) {
@@ -57,7 +74,40 @@ public final class MagicStoneData {
         if (counts.isEmpty()) {
             counts.add(new double[] {3, 1});
         }
-        return new Db(Map.copyOf(up), reward, List.copyOf(counts));
+        return new Db(Map.copyOf(up), reward, List.copyOf(counts), ov);
+    }
+
+    private static List<double[]> weights(Element scope, String tag, String key) {
+        List<double[]> out = new ArrayList<>();
+        for (Element c : scope == null ? List.<Element>of() : XmlFile.all(scope, tag)) {
+            out.add(new double[] {Integer.parseInt(c.getAttribute(key).trim()), XmlFile.number(c.getAttribute("pb"))});
+        }
+        return List.copyOf(out);
+    }
+
+    /** a weighted pick of [value, weight] lines (weights need not add up to 1: 0.86 / 0.22 / 0.02 - normalized). */
+    public static int pick(List<double[]> lines, RandomGenerator rng) {
+        double total = lines.stream().mapToDouble(l -> l[1]).sum();
+        if (lines.isEmpty() || total <= 0) {
+            return lines.isEmpty() ? 0 : (int) lines.get(0)[0];
+        }
+        double roll = rng.nextDouble() * total;
+        for (double[] l : lines) {
+            roll -= l[1];
+            if (roll < 0) {
+                return (int) l[0];
+            }
+        }
+        return (int) lines.get(lines.size() - 1)[0];
+    }
+
+    public OverlayDecompose overlayDecompose() {
+        return db.get().overlay();
+    }
+
+    /** a stone id 2061 0GG T P (T = color 1..4, P = part 1..6). */
+    public static long stone(int grade, int color, int part) {
+        return 206100000L + grade * 100L + color * 10L + part;
     }
 
     /** the stone's grade: the GG digits of 2061 0GG T P. */
