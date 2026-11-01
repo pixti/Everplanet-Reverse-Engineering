@@ -47,7 +47,11 @@ public final class OfflineAnswers {
             "PuSubRiderDisembark", "PuRoomBanPlayer", "PuRoomInvite", "PuRoomInviteRejected", "PuDeclineSharedQuest",
             "PuChaBadReportChat", "PuPlanetBoardBadReport", "PuWhisperBlocked", "PuReportDump", "PuSecTypeRaidReport", "PuHsReport",
             "PuLeaveLog_Survey", "PuEsaleRemoveCachedData", "PuCsReadInventory", "PuTickInverse", "PuFeRecommendCheck", "PuFeRoseNpcSell",
-            "PuAchvActivateDuplicate", "PqHsSvr", "PqGsxsData", "PqLoginBot", "PqChangeLevelByGm", "PqChangeJobClass");
+            "PuAchvActivateDuplicate", "PqHsSvr", "PqGsxsData", "PqLoginBot", "PqChangeLevelByGm", "PqChangeJobClass",
+            // party recall answer (K 0x73e857 'askPartyMemberRecall'), guild star emblems, horde / tower exit, zombie room start
+            "PuWarpZone", "PuStarEmblemRegister", "PuStarEmblemTake", "PqStarEmblemRanking", "PuExitSpecialDungeon", "PuRoomStart",
+            // no K builder (vtable never referenced): never sent by the K client
+            "PuNpcInteractQuery", "PqEcho");
 
     public void register(MessageDispatcher d) {
         for (String n : LOG_ONLY) {
@@ -80,6 +84,20 @@ public final class OfflineAnswers {
         code(d, "PqKeyAuthRequest", w -> w.u32(0));
         code(d, "PqCavenMove", w -> archive(w.u32(FAIL)));
         code(d, "PqCavenRemove", w -> archive(w.u32(FAIL)));
+        code(d, "PqFlagShopPurchase", w -> w.u32(FAIL));
+        d.register("PqChatChannelMissingMsg", (c, b) -> {
+            // [u8 channel][wstr][u32][u32] (K writer 0x61a110) -> [u8 channel][wstr][u32][u32 n 0] (reader 0x61a1c0): no stored messages
+            try {
+                PacketReader r = PacketReader.afterHash(b);
+                int ch = r.u8();
+                String t = r.wstr();
+                long v = r.u32();
+                c.game().send("PrChatChannelMissingMsg", PacketWriter.message("PrChatChannelMissingMsg").u8(ch).wstr(t).u32(v).u32(0).toBytes(),
+                        "gen(chat channel " + ch + " missing messages: none)");
+            } catch (RuntimeException e) {
+                c.game().log("PqChatChannelMissingMsg unparsable: " + e.getMessage());
+            }
+        });
         d.register("PqPlanetReposition", (c, b) -> {
             String name = wstrAt(b);
             c.game().send("PrPlanetReposition", PacketWriter.message("PrPlanetReposition").wstr(name).u8(0).toBytes(),
