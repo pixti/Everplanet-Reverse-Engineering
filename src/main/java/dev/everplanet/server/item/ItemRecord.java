@@ -138,8 +138,14 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
     /** socket field of an equipment object: header (0x80 = identified | socket count, LIKELY) and the attached gems. */
     public record Sockets(int header, List<Long> gems) {
 
+        /** socket count as the client counts it (K 0x451f90): (header & 7) + ((header >> 3) & 3) - bits 3-4 = extended sockets. */
         public int capacity() {
-            return header & 0x7f;
+            return (header & 7) + ((header >> 3) & 3);
+        }
+
+        /** sockets added by a socket extension scroll (header bits 3-4, GUESS: the K count adds them to the base 3 bits). */
+        public int extended() {
+            return (header >> 3) & 3;
         }
     }
 
@@ -255,6 +261,74 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
             w.u8(i).u32(s.gems().get(i));
         }
         return splice(rec, at[6], at[7], w.toBytes(), sub(rec, at) | 0x40, at[0]);
+    }
+
+    // ---- enhancement safety count and enchantment (K equipment reader 0x452f90, WORK.md 4.102) -------------------------
+
+    /**
+     * the enhancement failure safety count: equipment object sub 0x10 byte (K reader 0x452f90 stores it at object +0x11;
+     * the tooltip 0xa90b99 prints it signed when the flags word bit 0x80 is set, else 'Enhance.unidentifiedSafetyCount'). -1 when absent.
+     */
+    public static int safetyCount(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null || (sub(rec, at) & 0x10) == 0) {
+            return -1;
+        }
+        return rec[at[5]];
+    }
+
+    /** a copy with this safety count (the sub 0x10 byte added when absent). */
+    public static byte[] withSafetyCount(byte[] rec, int count) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        }
+        int sub = sub(rec, at);
+        if ((sub & 0x10) != 0) {
+            byte[] out = rec.clone();
+            out[at[5]] = (byte) count;
+            return out;
+        }
+        return splice(rec, at[5], at[5], new byte[] {(byte) count}, sub | 0x10, at[0]);
+    }
+
+    /** flags word bit: the safety count was revealed by identification (K tooltip 0xa90a69 tests bit 7). */
+    public static final int FLAG_SAFETY_KNOWN = 0x80;
+
+    /**
+     * the enchantment of an equipment record: equipment object sub 0x80 u32 (object +0x3c) = the item id of the enchant
+     * scroll whose b50 stats apply (K 0x871ca8 looks +0x3c up in the item table for 'EnchantItem.confirm00'); 0 when none.
+     */
+    public static long enchantment(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null || (sub(rec, at) & 0x80) == 0) {
+            return 0;
+        }
+        return new PacketReader(rec, at[7]).u32();
+    }
+
+    /** a copy enchanted with this scroll item (sub 0x80 field added or replaced). */
+    public static byte[] withEnchantment(byte[] rec, long scroll) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        }
+        int sub = sub(rec, at);
+        byte[] field = new PacketWriter(4).u32(scroll).toBytes();
+        return splice(rec, at[7], at[7] + ((sub & 0x80) != 0 ? 4 : 0), field, sub | 0x80, at[0]);
+    }
+
+    /** a copy without the socket field (sub 0x40) and the safety count (sub 0x10): an unidentified record again. */
+    public static byte[] withoutIdentification(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        }
+        int sub = sub(rec, at);
+        byte[] out = (sub & 0x40) != 0 ? splice(rec, at[6], at[7], new byte[0], sub & ~0x40, at[0]) : rec;
+        int[] at2 = layout(out);
+        int sub2 = sub(out, at2);
+        return (sub2 & 0x10) != 0 ? splice(out, at2[5], at2[5] + 1, new byte[0], sub2 & ~0x10, at2[0]) : out;
     }
 
     // ---- magic stones on overlay items (WORK.md 4.101) ----------------------------------------------------------------

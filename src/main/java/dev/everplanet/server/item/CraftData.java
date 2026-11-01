@@ -33,7 +33,7 @@ public final class CraftData {
     }
 
     private record Db(Map<String, List<EnhanceLevel>> enhance, Map<String, Map<String, int[]>> socketRange,
-                      Map<Integer, Double> attachProb, Map<String, Double> detachDust, double decomposeCritical) {
+                      Map<Integer, Double> attachProb, Map<String, Double> detachDust, double decomposeCritical, Map<String, int[]> safety) {
     }
 
     /** gem synthesis cost of a grade (gemSynthCostVector). */
@@ -99,6 +99,7 @@ public final class CraftData {
 
     private static Db load(XmlFile x) {
         Map<String, List<EnhanceLevel>> enhance = new HashMap<>();
+        Map<String, int[]> safety = new HashMap<>();
         Element ec = x.first("EnhanceConst");
         if (ec != null) {
             for (Element g : XmlFile.all(ec, "GradeEntity")) {
@@ -107,6 +108,7 @@ public final class CraftData {
                     levels.add(new EnhanceLevel(prob(l, "successProb"), intAttr(l, "reduceLevel"), prob(l, "destructionProb")));
                 }
                 enhance.put(g.getAttribute("grade"), List.copyOf(levels));
+                safety.put(g.getAttribute("grade"), new int[] {intAttr(g, "safetyMinCount"), intAttr(g, "safetyMaxCount")});
             }
         }
         Map<String, Map<String, int[]>> range = new HashMap<>();
@@ -132,7 +134,8 @@ public final class CraftData {
             }
         }
         String crit = XmlFile.attributes(x.root()).get("decomposeCriticalProb");
-        return new Db(Map.copyOf(enhance), Map.copyOf(range), Map.copyOf(attach), Map.copyOf(detach), crit == null ? 0 : XmlFile.number(crit));
+        return new Db(Map.copyOf(enhance), Map.copyOf(range), Map.copyOf(attach), Map.copyOf(detach), crit == null ? 0 : XmlFile.number(crit),
+                Map.copyOf(safety));
     }
 
     private static double prob(Element e, String name) {
@@ -181,6 +184,12 @@ public final class CraftData {
     public EnhanceLevel enhance(int grade, int level) {
         List<EnhanceLevel> l = db.get().enhance().get(gradeName(grade));
         return l == null || level < 0 || level >= l.size() ? null : l.get(level);
+    }
+
+    /** EnhanceConst GradeEntity safetyMinCount / safetyMaxCount of an item grade ({0, 0} when missing). */
+    public int[] safetyRange(int grade) {
+        int[] r = db.get().safety().get(gradeName(grade));
+        return r == null ? new int[] {0, 0} : r;
     }
 
     /** socket count range {min, max} for an item grade and equipment type; {0, 0} when not listed. */

@@ -35,6 +35,10 @@ public final class CraftHandlers {
 
     static final int ENHANCE_OK = 468;
     static final int ENHANCE_REFUSED = 481;
+    /** K code table (analysis/net/k-result-codes.txt): 469 enhance_Fail, 470 enhance_FailAndDestroyed, 477 EnhanceLevelLimitExcess. */
+    static final int ENHANCE_FAIL = 469;
+    static final int ENHANCE_DESTROYED = 470;
+    static final int ENHANCE_LEVEL_LIMIT = 477;
     static final int DECOMPOSE_OK = 482;
     /** detach star dust = this x StarDustOnDetach ratio (T3 1/1: uncommon 1.5 -> 15; base GUESS). */
     private static final int DETACH_DUST_BASE = 10;
@@ -127,9 +131,11 @@ public final class CraftHandlers {
     }
 
     /**
-     * enhancement: success / failure by EnhanceConst successProb of the current level; a failure lowers the level by
-     * reduceLevel and may destroy the item (destructionProb). The costs are the client's (request) - the server only
-     * checks that they can be paid. The safety counter (safetyMin/MaxCount) is not implemented.
+     * enhancement: success / failure by EnhanceConst successProb of the current level. A failure first spends one safety
+     * count (equipment sub 0x10, rolled at identification - the level stays, 'Enhance.safetyCountDown_ddd' is the
+     * client's), else lowers the level by reduceLevel and may destroy the item (destructionProb). The costs are the
+     * client's (request) - the server only checks that they can be paid. Codes = K table (WORK.md 4.102): 468 Success,
+     * 469 Fail, 470 FailAndDestroyed, 481 CostInvalid (the T3 refusal).
      */
     void enhance(GameSession s, byte[] body) {
         if (body.length < 16) {
@@ -150,8 +156,8 @@ public final class CraftHandlers {
         int level = ItemRecord.enhanceLevel(e.record());
         CraftData.EnhanceLevel rule = s.data().craft().enhance(e.grade(), level);
         if (rule == null || e.inv().money() < money || e.inv().countOf(CraftData.STAR_DUST) < dust) {
-            s.send("PrEnhanceItem", enhanceAnswer(ENHANCE_REFUSED, slot, List.of()),
-                    "gen(enhance slot " + slot + " L" + level + " refused: " + (rule == null ? "top level" : "money / star dust") + ", T3 refusal form)");
+            s.send("PrEnhanceItem", enhanceAnswer(rule == null ? ENHANCE_LEVEL_LIMIT : ENHANCE_REFUSED, slot, List.of()),
+                    "gen(enhance slot " + slot + " L" + level + " refused: " + (rule == null ? "top level (477)" : "money / star dust (481)") + ")");
             return;
         }
         List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
@@ -160,24 +166,34 @@ public final class CraftHandlers {
         }
         boolean ok = s.rng().nextDouble() < rule.successProb();
         String result;
+        int code = ENHANCE_OK;
+        int safety = ItemRecord.safetyCount(e.record());
         if (ok) {
             byte[] rec = ItemRecord.withEnhanceLevel(e.record(), level + 1);
             e.inv().put(slot, e.item(), 1, rec);
             ents.add(InventoryEntry.update(slot, rec));
             result = "success L" + level + " -> " + (level + 1);
             AchievementHandlers.enhanced(s, level + 1);
+        } else if (safety > 0) {
+            byte[] rec = ItemRecord.withSafetyCount(e.record(), safety - 1);
+            e.inv().put(slot, e.item(), 1, rec);
+            ents.add(InventoryEntry.update(slot, rec));
+            code = ENHANCE_FAIL;
+            result = "failure kept L" + level + ", safety " + safety + " -> " + (safety - 1);
         } else if (s.rng().nextDouble() < rule.destructionProb()) {
             ents.addAll(e.inv().remove(slot, 1).entries());
-            result = "failure, item destroyed (GUESS form)";
+            code = ENHANCE_DESTROYED;
+            result = "failure, item destroyed";
         } else {
             int to = Math.max(0, level - rule.reduceLevel());
             byte[] rec = ItemRecord.withEnhanceLevel(e.record(), to);
             e.inv().put(slot, e.item(), 1, rec);
             ents.add(InventoryEntry.update(slot, rec));
-            result = "failure L" + level + " -> " + to + " (GUESS form)";
+            code = ENHANCE_FAIL;
+            result = "failure L" + level + " -> " + to;
         }
-        s.send("PrEnhanceItem", enhanceAnswer(ok ? ENHANCE_OK : ENHANCE_REFUSED, slot, ents),
-                String.format("gen(enhance %d slot %d %s, prob %.2f, money %d dust %d)", e.item(), slot, result, rule.successProb(), money, dust));
+        s.send("PrEnhanceItem", enhanceAnswer(code, slot, ents),
+                String.format("gen(enhance %d slot %d %s, code %d, prob %.2f, money %d dust %d)", e.item(), slot, result, code, rule.successProb(), money, dust));
         s.save("enhance");
     }
 
@@ -208,10 +224,13 @@ public final class CraftHandlers {
         ents.add(e.inv().moneyDelta(-cost[0]));
         ents.addAll(takeDust(e.inv(), cost[1]));
         byte[] rec = ItemRecord.withSockets(e.record(), new ItemRecord.Sockets(0x80 | count, List.of()));
+        int[] sr = s.data().craft().safetyRange(e.grade());
+        int safety = sr[0] + (sr[1] > sr[0] ? s.rng().nextInt(sr[1] - sr[0] + 1) : 0);
+        rec = ItemRecord.withFlagsWord(ItemRecord.withSafetyCount(rec, safety), ItemRecord.flagsWord(rec) | ItemRecord.FLAG_SAFETY_KNOWN);
         e.inv().put(slot, e.item(), 1, rec);
         ents.add(InventoryEntry.update(slot, rec));
         s.send("PrItemIdentify", identifyAnswer(slot, ents),
-                "gen(identify " + e.item() + " slot " + slot + ": " + count + " sockets, cost " + cost[0] + " / dust " + cost[1] + ")");
+                "gen(identify " + e.item() + " slot " + slot + ": " + count + " sockets, safety " + safety + " (EnhanceConst safetyMin/Max), cost " + cost[0] + " / dust " + cost[1] + ")");
         s.save("identify");
     }
 

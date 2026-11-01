@@ -102,6 +102,7 @@ public final class GameServer implements AutoCloseable {
             new ProfessionHandlers().register(dispatcher);
             new CraftHandlers().register(dispatcher);
             new dev.everplanet.server.game.MagicStoneHandlers().register(dispatcher);
+            new dev.everplanet.server.game.ScrollHandlers().register(dispatcher);
             new MailHandlers(ctx).register(dispatcher);
             new AchievementHandlers().register(dispatcher);
             new CashShopHandlers(ctx).register(dispatcher);
