@@ -513,6 +513,10 @@ public final class NpcHandlers {
             ConsoleLauncher.open(s);                          // '!콘솔' opens the GameConsole GUI, not echoed (reference)
             return;
         }
+        if (channel == 0 && GmHandlers.isCommand(text)) {
+            GmHandlers.run(s, text.substring(1));               // '!이동 2049' etc. (WORK.md 4.104), not echoed
+            return;
+        }
         s.send("PdChaSay", GameMessages.chaSay(pc.charId(), pc.name(), channel, text), "gen(chat echo channel " + channel + ", " + text.length() + " chars)");
         s.mark("CHAT");
     }

@@ -49,6 +49,7 @@ public final class MovementHandlers {
         d.register("PuChaPosNotify", (c, b) -> position(c.game(), b))
                 .register("PuEnterPortal", (c, b) -> portal(c.game(), b))
                 .register("PqWayPoint", (c, b) -> wayPoint(c.game(), b))
+                .register("PuWarpPointRun", (c, b) -> warpPointRun(c.game(), b))
                 .register("PuCharUseSkill_Warp", (c, b) -> warpSkill(c.game(), b))
                 .register("PqChaTransport", (c, b) -> transport(c.game(), b))
                 .register("PuChaMoveSceneProgress", (c, b) -> sceneProgress(c.game(), b))
@@ -324,6 +325,49 @@ public final class MovementHandlers {
         s.sendMoveZone(mv.moveZone(), true, "gen(warp skill " + sk + " -> map " + dest + ", " + p.how() + ")");
         s.mark("WARP");
         s.save("warp");
+    }
+
+    /**
+     * 순간이동 장치 (WORK.md 4.104): PuWarpPointRun [u32 destination map][u32 device slot] (K 0x6e17e5: activity +0x15c / +0x138,
+     * sent when the use-item cast ends; the map list window 0xa518a0 checks 'theSamePlace' and, for ItemClass 111 행성 내
+     * 순간이동 장치, the same planet = map byte 1). The device (ItemClass 110 / 111) is used up unless reusable (b18 이용권);
+     * the move goes to the map's '#start' like the warp skills. No answer message exists (Pu); a refused run is only logged.
+     */
+    void warpPointRun(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        PacketReader r = new PacketReader(body, 4);
+        long dest = r.u32();
+        int slot = (int) r.u32();
+        PlayerCharacter pc = s.player();
+        Long item = pc.inventory().itemAt(slot);
+        Integer cls = item == null ? null : s.data().items().itemClass(item);
+        if (pc.isDead() || cls == null || cls != 110 && cls != 111) {
+            s.log("PuWarpPointRun map " + dest + " slot " + slot + ": " + (pc.isDead() ? "dead" : "no warp device (" + item + ")") + " - not run");
+            return;
+        }
+        long cur = s.curMap() == null ? -1 : s.curMap();
+        if (cls == 111 && ((dest >> 8) & 0xff) != ((cur >> 8) & 0xff)) {
+            s.log("PuWarpPointRun map " + dest + ": other planet with a planet device - not run");
+            return;
+        }
+        MapState ms = s.services().world().map(dest);
+        MapState.Placement p = ms == null ? new MapState.Placement(null, "unknown map") : ms.startPos();
+        if (p.pos() == null || !s.services().navigation().enterable(dest) || dest == cur) {
+            s.log("PuWarpPointRun -> map " + dest + ": " + (p.pos() == null ? p.how() : dest == cur ? "same map" : "not enterable") + " - not run");
+            return;
+        }
+        Navigation.Move mv = s.services().navigation().buildMoveZone(dest, s.curMap(), false, p.pos(), s.playerId(), 0);
+        if (mv.moveZone() == null) {
+            return;
+        }
+        if (!s.data().items().reusable(item)) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), pc.inventory().remove(slot, 1).entries()), "gen(warp device " + item + " used)");
+        }
+        s.sendMoveZone(mv.moveZone(), true, "gen(warp device " + item + " -> map " + dest + ", " + p.how() + ")");
+        s.mark("WARP");
+        s.save("warp device");
     }
 
     // ---- balloon / airship -----------------------------------------------------------------------------------------------
