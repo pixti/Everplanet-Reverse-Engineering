@@ -47,6 +47,15 @@ final class WorldScripts {
     static boolean apply(GameSession s, Reactors rx, Reactors.Live r, String n, JsonNode v) {
         int b = Reactors.argBase(v);
         switch (n) {
+            case "PiTriggerEvent" -> {
+                // [event]: 3 = the 시련의 탑 start of the layer 1 NPC 4081004 (WORK.md 4.108); others unknown
+                s.towers().trigger(v.size() > b ? Json.asLong(v.get(b)) : -1);
+                return true;
+            }
+            case "PiCheckPartyLeader" -> {
+                // single player = always the party leader: nothing to check
+                return true;
+            }
             case "PiNpcSpawn" -> {
                 if (v.size() > b + 4) {
                     long npc = Json.asLong(v.get(b));

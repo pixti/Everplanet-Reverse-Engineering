@@ -468,6 +468,7 @@ public final class EntryHandlers {
             s.send("PdOpenRebirthDlg", GameMessages.openRebirthDialog(0), "gen(revive window again after relog, localhost choice)");
         }
         s.dungeons().zoneAck(m);
+        s.towers().zoneAck(m);
         s.buffs().resyncAfterZone("zone ack map " + m);
         ItemHandlers.expireItems(s, null);                  // dated items that ran out while away / in the last zone
         ItemHandlers.unlockItems(s, null);

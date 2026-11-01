@@ -189,7 +189,12 @@ public final class Dungeons {
     private boolean admit(long dungeon, int difficulty) {
         DungeonData.Entry e = data().entry(dungeon);
         if (e == null) {
-            return true;
+            var t = s.services().towers().tower(dungeon);
+            if (t != null) {          // 시련의 탑 (DunTowerTable: level 60, ticket 206090003, 4 a day - WORK.md 4.108)
+                e = new DungeonData.Entry(t.name(), t.minLevel(), t.ticket(), t.perDay(), null, java.util.Set.of());
+            } else {
+                return true;
+            }
         }
         var pc = s.player();
         String today = java.time.LocalDate.now().toString();

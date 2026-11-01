@@ -49,6 +49,7 @@ public final class GameServices {
     private final QuestData quests;
     private final CapturedPairs pairs;
     private final DungeonData dungeons;
+    private final dev.everplanet.server.dungeon.TowerData towers;
     private final PlanetData planets;
     private final AtlasData atlas;
     private final Lazy<Map<Long, List<ReactorMachine.State>>> reactorMachines;
@@ -71,6 +72,7 @@ public final class GameServices {
         this.quests = new QuestData(root);
         this.pairs = CapturedPairs.load(root);
         this.dungeons = new DungeonData(root);
+        this.towers = new dev.everplanet.server.dungeon.TowerData(root);
         this.planets = new PlanetData(root);
         this.atlas = new AtlasData(root);
         this.reactorMachines = Lazy.of(() -> {
@@ -162,6 +164,11 @@ public final class GameServices {
 
     public CapturedPairs pairs() {
         return pairs;
+    }
+
+    /** 시련의 탑 (DunTowerTable, WORK.md 4.108). */
+    public dev.everplanet.server.dungeon.TowerData towers() {
+        return towers;
     }
 
     public DungeonData dungeons() {

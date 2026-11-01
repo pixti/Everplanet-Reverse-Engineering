@@ -120,6 +120,11 @@ public final class Vitals {
         if (pct == 0) {
             pct = 20;
         }
+        boolean tower = s.towers().inTower();         // 'noPenaltyInTowerDungeon' (WORK.md 4.108)
+        if (tower) {
+            pct = 0;
+            s.towers().onDeath();
+        }
         List<Inventory.DurabilityChange> changes = c.inventory().deathPenalty(pct);
         CharacterSave.Death d = new CharacterSave.Death();
         d.map = m == null ? null : m.intValue();
@@ -127,8 +132,10 @@ public final class Vitals {
         d.cause = cause;
         d.t = GameSession.wallNow();
         c.setDeath(d);
-        s.send("PdStatArchive", StatArchive.durabilityEvent(pid, StatArchive.DUR_EVENT_DEATH, -pct),
-                "gen(death durability event [3][-" + pct + "]: the client takes " + pct + " % itself)");
+        if (!tower) {
+            s.send("PdStatArchive", StatArchive.durabilityEvent(pid, StatArchive.DUR_EVENT_DEATH, -pct),
+                    "gen(death durability event [3][-" + pct + "]: the client takes " + pct + " % itself)");
+        }
         s.send("PdStatArchive", hp0Archive != null ? hp0Archive : StatArchive.hpMp(pid, 0, null, null),
                 "gen(player HP " + hpBefore + " -> 0, " + cause + ")");
         if (hp0Archive != null) {        // a hit record may be queued by the client: make HP 0 immediate

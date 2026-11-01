@@ -49,7 +49,7 @@ public final class OfflineAnswers {
             "PuLeaveLog_Survey", "PuEsaleRemoveCachedData", "PuCsReadInventory", "PuTickInverse", "PuFeRecommendCheck", "PuFeRoseNpcSell",
             "PuAchvActivateDuplicate", "PqHsSvr", "PqGsxsData", "PqLoginBot", "PqChangeLevelByGm", "PqChangeJobClass",
             // party recall answer (K 0x73e857 'askPartyMemberRecall'), guild star emblems, horde / tower exit, zombie room start
-            "PuWarpZone", "PuStarEmblemRegister", "PuStarEmblemTake", "PqStarEmblemRanking", "PuExitSpecialDungeon", "PuRoomStart",
+            "PuWarpZone", "PuStarEmblemRegister", "PuStarEmblemTake", "PqStarEmblemRanking", "PuRoomStart",
             // no K builder (vtable never referenced): never sent by the K client
             "PuNpcInteractQuery", "PqEcho",
             // not implemented yet (WORK.md 4.105): bingo (fun event list format unknown), DtEvent mini games (events of 2010 - 2014)
@@ -80,7 +80,8 @@ public final class OfflineAnswers {
         code(d, "PqFeRecommendSet", w -> archive(w.u32(FAIL)));
         code(d, "PqFeJumpUpRewardAccept", w -> w.u32(FAIL));
         code(d, "PqFeReturnUserReward", w -> w);
-        code(d, "PqGetSpecialDungeonReward", w -> archive(w.u32(FAIL)));
+        d.register("PqGetSpecialDungeonReward", (c, b) -> c.game().towers().reward());      // WORK.md 4.108
+        d.register("PuExitSpecialDungeon", (c, b) -> c.game().towers().exit());
         code(d, "PqCsCheckCoupon", w -> w.u32(FAIL).u32(0));
         code(d, "PqCsUseCoupon", w -> w.u32(FAIL));
         code(d, "PqKeyAuthRequest", w -> w.u32(0));

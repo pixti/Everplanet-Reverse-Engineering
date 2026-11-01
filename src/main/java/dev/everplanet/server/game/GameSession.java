@@ -49,6 +49,7 @@ public final class GameSession {
     private final Vitals vitals;
     private final Loot loot;
     private final Dungeons dungeons;
+    private final Towers towers;
     private final Invasions invasions;
     private final Planets planets;
     private final Rooms rooms;
@@ -161,6 +162,7 @@ public final class GameSession {
         this.vitals = new Vitals(this);
         this.loot = new Loot(this);
         this.dungeons = new Dungeons(this);
+        this.towers = new Towers(this);
         this.invasions = new Invasions(this);
         this.planets = new Planets(this);
         this.rooms = new Rooms(this);
@@ -544,6 +546,11 @@ public final class GameSession {
 
     public Dungeons dungeons() {
         return dungeons;
+    }
+
+    /** 시련의 탑 runs (WORK.md 4.108). */
+    public Towers towers() {
+        return towers;
     }
 
     public Invasions invasions() {

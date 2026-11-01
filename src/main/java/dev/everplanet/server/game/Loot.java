@@ -132,6 +132,7 @@ public final class Loot {
             }
         }
         s.dungeons().onKill(m.monsterId);
+        s.towers().onKill(m);
         if (!s.options().killExp()) {
             s.log(String.format("monster 0x%08X (%d) dead (EXP off)", m.inst, m.monsterId));
             return;
