@@ -163,7 +163,65 @@ class PetTest {
 
             a = answer(game.exchange(PacketWriter.message("PqPetDelete").u32(0).toBytes()), "PrPetDelete");
             assertEquals(0, code(a));
-            assertTrue(HexFormat.of().formatHex(a).endsWith("04000000" + "0000"), "an empty bag of 4");
+            assertTrue(HexFormat.of().formatHex(a).endsWith("01000000" + "02" + "0000"), "pet bag op 2 (remove) slot 0");
+        }
+    }
+
+    @Test
+    void composeData() {
+        ReferenceData.require("extracted/official/GameDb/@kr/PetTable.bml.xml");
+        DataRoot root = new DataRoot(ReferenceData.root());
+        PetData.Compose c = new PetData(root, new ItemData(root)).compose();
+        // K test 2026-11-01: grade 3 L12 shows 900 / 13,000, grade 4 L12 1,050 / 18,000 (level key = the first >= the level)
+        assertEquals(900, c.starDust(3, 12));
+        assertEquals(13000, c.marble(3, 12));
+        assertEquals(1050, c.starDust(4, 12));
+        assertEquals(18000, c.marble(4, 12));
+        assertEquals(100 + 100, c.starDust(1, 1));
+        assertEquals(1400 + 4500, c.starDust(9, 99), "past the last level key: the last line");
+        assertEquals(0.7 + 0.0, c.gradeUpPb(1, 1), 1e-9);
+        assertEquals(0.4 + 0.15, c.gradeUpPb(3, 4), 1e-9);
+        assertEquals(0, c.gradeUpPb(9, 9), 1e-9, "grade 9 has no chancePb");
+        assertEquals(0.525, c.xpRatio(2), 1e-9);
+    }
+
+    @Test
+    void compose() throws IOException {
+        ServerConfig.Builder b = TestServers.config(saves);
+        b.game.adminPort = freePort();
+        try (GameServer server = GameServer.start(b.build()); TestClient game = new TestClient(server.port());
+             Socket admin = new Socket(InetAddress.getLoopbackAddress(), server.admin().port());
+             BufferedReader in = new BufferedReader(new InputStreamReader(admin.getInputStream(), StandardCharsets.UTF_8));
+             OutputStream out = admin.getOutputStream()) {
+            game.read();
+            game.exchange(PacketWriter.message("PuChaEnterServer").u8(1).toBytes());
+            game.exchange(PacketWriter.message("PuChaMoveZoneAck").u32(0).toBytes());
+            game.barrier();
+            call(in, out, "{\"op\": \"pet_add\", \"args\": {\"pet\": 1, \"level\": 12, \"grade\": 3, \"name\": \"A\"}}");
+            call(in, out, "{\"op\": \"pet_add\", \"args\": {\"pet\": 1, \"level\": 5, \"grade\": 1, \"name\": \"B\"}}");
+            game.barrier();
+            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetCompose").u32(0).u32(1).toBytes()), "PrPetCompose")),
+                    "no 별가루");
+            call(in, out, "{\"op\": \"item\", \"args\": {\"id\": 204890001, \"count\": 1000}}");
+            call(in, out, "{\"op\": \"marble\", \"args\": {\"n\": 100000}}");
+            game.barrier();
+            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetCompose").u32(0).u32(0).toBytes()), "PrPetCompose")),
+                    "the same pet twice");
+            List<byte[]> got = game.exchange(PacketWriter.message("PqPetCompose").u32(0).u32(1).toBytes());
+            byte[] a = answer(got, "PrPetCompose");
+            assertEquals(0, code(a));
+            PacketReader r = new PacketReader(a, a.length - 9);
+            int big = r.u8();
+            long xp = r.u32();
+            long up = r.u32();
+            assertTrue(big == 0 || big == 1);
+            assertTrue(up == 0 || up == 1);
+            // (10000 + the material's xp: L5 = needXp(1..4)) x 0.5 (grade 1), x 2 on a big success
+            assertTrue(xp > 5000, "xp gained " + xp);
+            String hex = HexFormat.of().formatHex(a);
+            assertTrue(hex.contains("01000000" + "02" + "0100"), "the material (slot 1) removed: " + hex);
+            assertEquals(1, code(answer(game.exchange(PacketWriter.message("PqPetCompose").u32(0).u32(1).toBytes()), "PrPetCompose")),
+                    "the material is gone");
         }
     }
 }

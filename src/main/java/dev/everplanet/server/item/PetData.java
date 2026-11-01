@@ -67,7 +67,48 @@ public final class PetData {
                         List<Ability> cashAbilities, List<PlayReward> playRewards, long eggFood) {
     }
 
-    private record Db(Map<Integer, Pet> pets, Rules rules) {
+    /**
+     * PetDb Compose (합성): PriceTable ReqStarDust / ReqMarble For Grade (key = grade) and For Level (keys 1, 5, 10 .. 85: the
+     * client takes the first key >= the level, not the band the XML comments describe), XpGainTable (bigSuccessPb, bigSuccessRatio, xpGainBase, defaultXpGain, XpGain materialGrade -> ratio),
+     * GradePbTable (defaultChancePb / defaultBonusPb, GradePb grade -> chancePb / bonusPb; a grade without chancePb cannot go up).
+     */
+    public record Compose(Map<Integer, Long> dustGrade, java.util.NavigableMap<Integer, Long> dustLevel, Map<Integer, Long> marbleGrade,
+                          java.util.NavigableMap<Integer, Long> marbleLevel, double bigPb, double bigRatio, double xpBase, double defaultXp,
+                          Map<Integer, Double> xpRatio, double defaultChance, double defaultBonus, Map<Integer, Double> chance,
+                          Map<Integer, Double> bonus, int maxGrade) {
+
+        /** the first key >= the level, else the last (K 0x6e9b70 lower_bound; K test 2026-11-01: L12 -> the 20 line, 900 / 13,000 at grade 3). */
+        private static long band(java.util.NavigableMap<Integer, Long> m, int level) {
+            Map.Entry<Integer, Long> e = m.ceilingEntry(level);
+            if (e == null) {
+                e = m.lastEntry();
+            }
+            return e == null ? 0 : e.getValue();
+        }
+
+        /** 별가루 for a pet of this grade and level (the two tables added). */
+        public long starDust(int grade, int level) {
+            return dustGrade.getOrDefault(grade, 0L) + band(dustLevel, level);
+        }
+
+        public long marble(int grade, int level) {
+            return marbleGrade.getOrDefault(grade, 0L) + band(marbleLevel, level);
+        }
+
+        public double xpRatio(int materialGrade) {
+            return xpRatio.getOrDefault(materialGrade, defaultXp);
+        }
+
+        /** the chance the base pet's grade goes up: its grade's chancePb (none = cannot) + the material grade's bonusPb. */
+        public double gradeUpPb(int grade, int materialGrade) {
+            if (grade >= maxGrade || (!chance.containsKey(grade) && bonus.containsKey(grade))) {
+                return 0;
+            }
+            return chance.getOrDefault(grade, defaultChance) + bonus.getOrDefault(materialGrade, defaultBonus);
+        }
+    }
+
+    private record Db(Map<Integer, Pet> pets, Rules rules, Compose compose) {
     }
 
     private static final Rules NONE = new Rules(82, 203056001L, 0.3, 0.8, 12, new Timer(257_000, new double[] {10, 20, 1, 3, 0}),
@@ -169,7 +210,58 @@ public final class PetData {
                     List.copyOf(abilities(ab == null ? null : XmlFile.first(ab, "Normal"))), List.copyOf(abilities(ab == null ? null : XmlFile.first(ab, "Cash"))),
                     List.copyOf(play), egg == null ? NONE.eggFood() : longAttr(egg, "petFoodItemId", NONE.eggFood()));
         }
-        return new Db(Map.copyOf(pets), rules);
+        return new Db(Map.copyOf(pets), rules, compose(root.exists(DataRoot.GAMEDB_K + "PetDb.bml.xml") ? root.kGameDb("PetDb") : null));
+    }
+
+    private static Compose compose(XmlFile x) {
+        Map<Integer, Long> dg = new HashMap<>();
+        java.util.TreeMap<Integer, Long> dl = new java.util.TreeMap<>();
+        Map<Integer, Long> mg = new HashMap<>();
+        java.util.TreeMap<Integer, Long> ml = new java.util.TreeMap<>();
+        Map<Integer, Double> xr = new HashMap<>();
+        Map<Integer, Double> ch = new HashMap<>();
+        Map<Integer, Double> bo = new HashMap<>();
+        double bigPb = 0.3, bigRatio = 2, base = 10000, defXp = 0.5, defCh = 0.1, defBo = 0;
+        if (x != null) {
+            values(x.first("ReqStarDustForGrade"), dg);
+            values(x.first("ReqStarDustForLevel"), dl);
+            values(x.first("ReqMarbleForGrade"), mg);
+            values(x.first("ReqMarbleForLevel"), ml);
+            Element t = x.first("XpGainTable");
+            if (t != null) {
+                bigPb = numAttr(t, "bigSuccessPb", bigPb);
+                bigRatio = numAttr(t, "bigSuccessRatio", bigRatio);
+                base = numAttr(t, "xpGainBase", base);
+                defXp = numAttr(t, "defaultXpGain", defXp);
+                for (Element g : XmlFile.all(t, "XpGain")) {
+                    xr.put(intAttr(g, "materialGrade", 0), numAttr(g, "ratio", defXp));
+                }
+            }
+            Element gp = x.first("GradePbTable");
+            if (gp != null) {
+                defCh = numAttr(gp, "defaultChancePb", defCh);
+                defBo = numAttr(gp, "defaultBonusPb", defBo);
+                for (Element g : XmlFile.all(gp, "GradePb")) {
+                    int k = intAttr(g, "grade", 0);
+                    if (!g.getAttribute("chancePb").isEmpty()) {
+                        ch.put(k, numAttr(g, "chancePb", defCh));
+                    }
+                    bo.put(k, numAttr(g, "bonusPb", defBo));
+                }
+            }
+        }
+        int maxGrade = dg.keySet().stream().mapToInt(Integer::intValue).max().orElse(9);
+        return new Compose(Map.copyOf(dg), java.util.Collections.unmodifiableNavigableMap(dl), Map.copyOf(mg),
+                java.util.Collections.unmodifiableNavigableMap(ml), bigPb, bigRatio, base, defXp, Map.copyOf(xr), defCh, defBo, Map.copyOf(ch),
+                Map.copyOf(bo), maxGrade);
+    }
+
+    private static void values(Element scope, Map<Integer, Long> out) {
+        if (scope != null) {
+            for (Element v : XmlFile.all(scope, "Value")) {
+                out.put(Integer.parseInt(v.getAttribute("k").trim()), (long) XmlFile.number(v.getAttribute("v")));
+            }
+        }
     }
 
     private static int intAttr(Element e, String a, int fallback) {
@@ -193,6 +285,10 @@ public final class PetData {
 
     public Rules rules() {
         return db.get().rules();
+    }
+
+    public Compose compose() {
+        return db.get().compose();
     }
 
     /** the pets an egg item hatches into: {Pet id, weight} (ItemTable b68), empty for other items. */

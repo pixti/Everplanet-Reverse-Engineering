@@ -305,6 +305,19 @@ public final class SkillData {
         return null;
     }
 
+    /** SrPlayWith [1, n] of a 버디몬 play skill (PetDb PlayWith 2059824..8: '친밀도가 n 증가'), 0 when the skill has none. */
+    public int playWithIntimacy(long skill, int level) {
+        JsonNode r = row(skill);
+        JsonNode e = r == null || Json.size(r.get("b17")) < 2 ? null : pick(levelEntries(r.get("b17"), false), level);
+        for (JsonNode x : Json.list(e == null ? null : e.get("v"))) {
+            JsonNode v = Json.values(x);
+            if ("SrPlayWith".equals(Json.action(x)) && Json.size(v) >= 2 && Json.isInt(v.get(1))) {
+                return (int) Json.asLong(v.get(1));
+            }
+        }
+        return 0;
+    }
+
     /**
      * the attribute bonus ratio of a skill heal: SrHeal [flags, value per set bit in bit order], bit 6 = the attribute
      * (75 in every job heal), bit 7 = f32 ratio - 2020122 평온 [193, 240, 75, 0.3] = '체력 회복량: {healHp}+지능의

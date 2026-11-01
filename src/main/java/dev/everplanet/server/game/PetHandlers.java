@@ -61,8 +61,8 @@ public final class PetHandlers {
                 .register("PuPetAutoFeedSet", (c, b) -> autoFeed(c.game(), b))
                 .register("PuPetSayOneself", (c, b) -> say(c.game(), b))
                 .register("PuPetSkill", (c, b) -> c.game().log("PuPetSkill ignored (pet skills: no data)"))
-                .register("PqPetCompose", (c, b) -> refuse(c.game(), "PrPetCompose", "compose not implemented", 9))
-                .register("PqPetPlayWith", (c, b) -> refuse(c.game(), "PrPetPlayWith", "play with not implemented", -1));
+                .register("PqPetCompose", (c, b) -> compose(c.game(), b))
+                .register("PqPetPlayWith", (c, b) -> refuse(c.game(), "PrPetPlayWith", "PqPetPlayWith (no K sender; play = PuCharUseSkill_PlayWith)", -1));
     }
 
     // ---- answers ------------------------------------------------------------------------------------------------------
@@ -214,11 +214,19 @@ public final class PetHandlers {
             refuse(s, "PrPetSummon", "slot " + slot + (p == null ? " empty" : " HP " + p.hp + " state " + p.state), 0);
             return;
         }
-        if (bm.summoned() != null) {
+        List<byte[]> ops = new ArrayList<>();
+        Integer before = bm.summoned();
+        if (before != null) {
             s.pets().disappear("another pet summoned", true);
+            Buddymons.Pet old = bm.at(before);
+            if (old != null) {
+                ops.add(StatArchive.petPut(4, before, s.pets().record(before, old)));
+            }
         }
         bm.setSummoned(slot);
-        ok(s, "PrPetSummon", null, true, false, null, "slot " + slot + " pet " + p.petId + " (state 2)");
+        // op 4 updates, not the whole bag: the open 버디몬 window stayed empty after a whole-bag answer (K test 2026-11-01)
+        ops.add(StatArchive.petPut(4, slot, s.pets().record(slot, p)));
+        ok(s, "PrPetSummon", null, false, false, ops, "slot " + slot + " pet " + p.petId + " (state 2)");
         s.pets().appear("summoned");
     }
 
@@ -234,7 +242,9 @@ public final class PetHandlers {
             return;
         }
         s.pets().disappear("unsummoned", true);
-        ok(s, "PrPetUnsummon", null, true, false, null, "slot " + slot + " (state 0)");
+        Buddymons.Pet p = bm.at(slot);
+        ok(s, "PrPetUnsummon", null, false, false, p == null ? null : List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))),
+                "slot " + slot + " (state 0)");
     }
 
     void delete(GameSession s, byte[] body) {
@@ -256,7 +266,7 @@ public final class PetHandlers {
             refuse(s, "PrPetDelete", "slot " + slot + " empty", 0);
             return;
         }
-        ok(s, "PrPetDelete", null, true, false, null, "slot " + slot + " pet " + p.petId + " '" + p.name + "' deleted");
+        ok(s, "PrPetDelete", null, false, false, List.of(StatArchive.petRemove(slot)), "slot " + slot + " pet " + p.petId + " '" + p.name + "' deleted");
         s.save("pet delete");
     }
 
@@ -285,8 +295,9 @@ public final class PetHandlers {
         int itemSlot = (int) r.u32();
         PlayerCharacter pc = s.player();
         List<byte[]> inv;
+        Buddymons.Pet p;
         synchronized (pc) {
-            Buddymons.Pet p = pc.buddymons().at(slot);
+            p = pc.buddymons().at(slot);
             Long item = pc.inventory().itemAt(itemSlot);
             if (p == null || p.state != Buddymons.STATE_FAINT || item == null || item != s.data().pets().rules().reviveItem()) {
                 refuse(s, "PrPetWake", "slot " + slot + (p == null ? " empty" : " state " + p.state) + ", item " + item + " @" + itemSlot, 0);
@@ -297,7 +308,7 @@ public final class PetHandlers {
             p.life = Pets.MAX_STAT;                          // GUESS: woken with full life and HP
             p.hp = s.pets().maxHp(p);
         }
-        ok(s, "PrPetWake", inv, true, false, null, "slot " + slot + " woken");
+        ok(s, "PrPetWake", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "slot " + slot + " woken");
         s.save("pet wake");
     }
 
@@ -357,7 +368,7 @@ public final class PetHandlers {
                 p.abilities.add(new long[] {PetData.abilityType(a.type()), a.param()});
             }
         }
-        ok(s, "PrPetAbilityReset", inv, true, false, null, "slot " + slot + " 특기 -> " + (p.abilities.isEmpty() ? "none" : p.abilities.get(0)[0] + "/" + p.abilities.get(0)[1]));
+        ok(s, "PrPetAbilityReset", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "slot " + slot + " 특기 -> " + (p.abilities.isEmpty() ? "none" : p.abilities.get(0)[0] + "/" + p.abilities.get(0)[1]));
         s.save("pet ability reset");
     }
 
@@ -415,8 +426,110 @@ public final class PetHandlers {
             inv = new ArrayList<>(a.entries());
             p.presentDay = today;
         }
-        ok(s, "PrPetPresentGet", inv, true, false, null, "reward " + idx + " item " + w.item() + " x" + w.count() + " from slot " + slot);
+        ok(s, "PrPetPresentGet", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "reward " + idx + " item " + w.item() + " x" + w.count() + " from slot " + slot);
         s.save("pet present");
+    }
+
+    /**
+     * 놀아주기: PuCharUseSkill_PlayWith [u64 skill + level][u32][u8][u8][u16 ..] (K writer 0x611cf0) of a PetDb PlayWith skill
+     * (SrPlayWith [1, n]) -> the summoned pet's 친밀도 +n (up to 100) and PrPetPlayWith [u32 code][u32 친밀도] (K handler 0x7bde40:
+     * code 1 = 'fal play' message, else the 버디몬 window's 친밀도 '%d/100' (+0x68) = the value) + the pet update. No pet = code 1.
+     */
+    static void playWith(GameSession s, byte[] body) {
+        if (body.length < 12) {
+            return;
+        }
+        long skill64 = new PacketReader(body, 4).u64();
+        int n = s.data().skills().playWithIntimacy(skill64 & 0xffffffffL, (int) Math.max(1, skill64 >>> 32));
+        Buddymons bm = s.player().buddymons();
+        Integer slot = bm.summoned();
+        Buddymons.Pet p = slot == null ? null : bm.at(slot);
+        if (n <= 0) {
+            return;
+        }
+        if (p == null) {
+            s.send("PrPetPlayWith", PacketWriter.message("PrPetPlayWith").u32(ResultCodes.FAIL).u32(0).toBytes(), "gen(play with: no summoned pet)");
+            return;
+        }
+        synchronized (s.player()) {
+            p.intimacy = Math.min(Pets.MAX_STAT, p.intimacy + n);
+        }
+        s.send("PrPetPlayWith", PacketWriter.message("PrPetPlayWith").u32(0).u32(p.intimacy).toBytes(),
+                "gen(play with skill " + (skill64 & 0xffffffffL) + ": slot " + slot + " 친밀도 +" + n + " -> " + p.intimacy + ")");
+        s.pets().sendPet(slot, p, "play with");
+        s.save("pet play");
+    }
+
+    /** 별가루 (PetDb Compose cost item; K IfPetCompose 0x6c3a80 counts it for lbCurStarDustCount). */
+    static final long STAR_DUST = 204890001L;
+
+    /**
+     * PqPetCompose [u32 pet slot][u32 material pet slot] (K 0x6c2f1b: window +0x5c sgPet, +0xac sgMaterialPet) ->
+     * PrPetCompose [u32 code][archive][u8 big success][u32 xp gained][u32 grade change] (reader K 0x61bc40, shown by 0x6c30b0:
+     * LPet.bigSuccess / LPet.success, lbXpAcquire '+n', lbGradeChange '+n'; code != 0 only clears the window's wait flag).
+     * Rules (PetDb Compose; the formula is a GUESS): cost = 별가루 / 마블 For Grade + For Level of the pet in the first slot (the
+     * K window fills its cost labels from it, 0x6c3bf8), xp = (xpGainBase + the material's xp) x XpGain[material grade],
+     * big success bigSuccessPb x bigSuccessRatio; grade +1 with GradePb[grade].chancePb + GradePb[material grade].bonusPb.
+     * The material pet is gone.
+     */
+    void compose(GameSession s, byte[] body) {
+        PacketReader r = reader(body, 8);
+        if (r == null) {
+            return;
+        }
+        int slot = (int) r.u32();
+        int matSlot = (int) r.u32();
+        PlayerCharacter pc = s.player();
+        Buddymons bm = pc.buddymons();
+        PetData.Compose c = s.data().pets().compose();
+        List<byte[]> inv = new ArrayList<>();
+        Buddymons.Pet p;
+        Buddymons.Pet m;
+        long dust;
+        long marble;
+        boolean big;
+        long gain;
+        int up;
+        synchronized (pc) {
+            p = bm.at(slot);
+            m = bm.at(matSlot);
+            if (p == null || m == null || slot == matSlot || (bm.summoned() != null && bm.summoned() == matSlot)) {
+                refuse(s, "PrPetCompose", "slots " + slot + " / " + matSlot + " (summoned " + bm.summoned() + ")", 9);
+                return;
+            }
+            dust = c.starDust(p.grade, p.level);
+            marble = c.marble(p.grade, p.level);
+            if (pc.inventory().countOf(STAR_DUST) < dust || pc.inventory().money() < marble) {
+                refuse(s, "PrPetCompose", "needs " + dust + " 별가루 (" + pc.inventory().countOf(STAR_DUST) + ") and " + marble + " marble", 9);
+                return;
+            }
+            if (dust > 0) {
+                inv.addAll(pc.inventory().removeItem(STAR_DUST, (int) dust));
+            }
+            if (marble > 0) {
+                inv.add(pc.inventory().moneyDelta(-marble));
+            }
+            big = s.rng().nextDouble() < c.bigPb();
+            long matXp = m.xp;
+            for (int l = 1; l < m.level; l++) {
+                Long need = s.data().progression().needXp(l);
+                matXp += need == null ? 0 : need;
+            }
+            gain = (long) Math.floor((c.xpBase() + matXp) * c.xpRatio(m.grade) * (big ? c.bigRatio() : 1));
+            up = s.rng().nextDouble() < c.gradeUpPb(p.grade, m.grade) ? 1 : 0;
+            p.grade += up;
+            bm.remove(matSlot);
+            if (bm.representative() != null && bm.representative() == matSlot) {
+                bm.setRepresentative(null);
+            }
+        }
+        List<byte[]> ops = List.of(StatArchive.petRemove(matSlot));
+        s.send("PrPetCompose", s.pets().block(PacketWriter.message("PrPetCompose").u32(0), inv, false, false, ops, null).u8(big ? 1 : 0)
+                        .u32(gain).u32(up).toBytes(),
+                String.format("gen(compose slot %d (grade %d) + material slot %d (pet %d L%d grade %d) -> +%d xp%s, grade +%d, cost %d 별가루 %d marble)",
+                        slot, p.grade, matSlot, m.petId, m.level, m.grade, gain, big ? " (big success)" : "", up, dust, marble));
+        s.pets().gainXp(slot, p, gain, "compose");
+        s.save("pet compose");
     }
 
     void produce(GameSession s, byte[] body) {
@@ -429,8 +542,9 @@ public final class PetHandlers {
         PlayerCharacter pc = s.player();
         List<byte[]> inv = new ArrayList<>();
         PetData.Produce pr;
+        Buddymons.Pet p;
         synchronized (pc) {
-            Buddymons.Pet p = pc.buddymons().at(slot);
+            p = pc.buddymons().at(slot);
             PetData.Pet d = p == null ? null : s.data().pets().pet(p.petId);
             pr = d == null || idx < 0 || idx >= d.produce().size() ? null : d.produce().get(idx);
             Inventory bag = pc.inventory();
@@ -448,7 +562,7 @@ public final class PetHandlers {
             }
             p.intimacy -= pr.intimacy();
         }
-        ok(s, "PrPetProduce", inv, true, false, null, "slot " + slot + " line " + idx + " -> " + pr.items().stream().map(i -> i[0] + "x" + i[1]).toList());
+        ok(s, "PrPetProduce", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "slot " + slot + " line " + idx + " -> " + pr.items().stream().map(i -> i[0] + "x" + i[1]).toList());
         s.save("pet produce");
     }
 

@@ -51,7 +51,10 @@ public final class SkillHandlers {
                 .register("PuCharUseSkill_BuffDetach", (c, b) -> buffDetach(c.game(), b))
                 .register("PuCharUseSkill_ForceMove", (c, b) -> forceMove(c.game(), b))
                 .register("PuCharUseSkill_Drain", (c, b) -> acknowledge(c.game(), b, "Drain"))
-                .register("PuCharUseSkill_PlayWith", (c, b) -> acknowledge(c.game(), b, "PlayWith"))
+                .register("PuCharUseSkill_PlayWith", (c, b) -> {
+                    acknowledge(c.game(), b, "PlayWith");
+                    PetHandlers.playWith(c.game(), b);
+                })
                 .register("PuCharUseSkill_SimpleHandler", (c, b) -> c.game().minions().summon(b))
                 .register("PuCharUseSkill_MinionCommand", (c, b) -> c.game().minions().command(b))
                 .register("PuCharUseSkill_Decoy", (c, b) -> c.game().minions().decoy(b))

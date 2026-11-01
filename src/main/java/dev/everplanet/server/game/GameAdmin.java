@@ -118,6 +118,31 @@ public final class GameAdmin {
                 say("몬스터 도감 획득");
                 yield true;
             }
+            case "pet_add" -> {
+                // TEST: a pet straight into the pet bag (PetTable id, default 1), with level / grade / xp
+                var d = s.data().pets().pet(a.get("pet") == null ? 1 : intArg(a, "pet"));
+                if (d == null) {
+                    say("PetTable 에 없는 펫");
+                    yield null;
+                }
+                int slot;
+                synchronized (s.player()) {
+                    var p = s.pets().newPet(d, a.get("name") == null ? null : a.get("name").toString(), false);
+                    p.level = a.get("level") == null ? 1 : intArg(a, "level");
+                    p.grade = a.get("grade") == null ? 1 : intArg(a, "grade");
+                    p.xp = a.get("xp") == null ? 0 : intArg(a, "xp");
+                    p.hp = s.pets().maxHp(p);
+                    slot = s.player().buddymons().add(p);
+                }
+                if (slot < 0) {
+                    say("펫 가방 가득");
+                    yield null;
+                }
+                s.pets().sendBag("test command pet_add slot " + slot);
+                s.save("test pet_add");
+                say("펫 추가 칸 " + slot);
+                yield slot;
+            }
             case "pet_hatch_now" -> {
                 // TEST: every egg in a hatchery is done now (the hatchery window shows 부화 완료 after the archive)
                 int n = 0;
