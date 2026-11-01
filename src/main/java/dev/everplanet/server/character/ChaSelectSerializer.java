@@ -293,6 +293,25 @@ public final class ChaSelectSerializer {
         return w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_TITLES + 4, tail.length)).toBytes();
     }
 
+    /** raw_tail offset of the learned professions (+0xc0c, after the 32 B at +0xbec). */
+    private static final int TAIL_PROFESSIONS = 32;
+
+    /**
+     * learned professions at login (WORK.md 4.107, the '접속 시 목록 복원 위치' of 4.13): raw_tail +0xc0c = [u32 n][(u32 profession,
+     * u32 grade) x n] (K reader 0x639480; the handler 0x79e898 copies it to +0xe18, the list 0x6d3b50 updates on
+     * PrLearnProfession). Applied after {@link #titleList} (it inserts before that offset).
+     */
+    static byte[] professionList(byte[] tail, CharacterSave save) {
+        if (save.professions == null || save.professions.isEmpty() || tail.length < TAIL_PROFESSIONS + 4
+                || new PacketReader(tail, TAIL_PROFESSIONS).u32() != 0) {
+            return tail;
+        }
+        PacketWriter w = new PacketWriter(tail.length + 8 * save.professions.size()).bytes(java.util.Arrays.copyOfRange(tail, 0, TAIL_PROFESSIONS));
+        w.u32(save.professions.size());
+        save.professions.forEach((k, v) -> w.u32(Long.parseLong(k)).u32(v));
+        return w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_PROFESSIONS + 4, tail.length)).toBytes();
+    }
+
     /** PrChaSelect for a save (result 0). */
     public byte[] serialize(CharacterSave save) {
         HexFormat hex = HexFormat.of();
@@ -322,6 +341,7 @@ public final class ChaSelectSerializer {
                     }
                     raw = clientSettings(raw, save);
                     raw = titleList(raw, save);
+                    raw = professionList(raw, save);
                 }
                 if (g.name().equals("raw_d")) {
                     // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)
