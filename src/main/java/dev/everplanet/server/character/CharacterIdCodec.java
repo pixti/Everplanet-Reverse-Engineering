@@ -51,6 +51,11 @@ public final class CharacterIdCodec {
         return v;
     }
 
+    /** a u8 field: {@code SBOX[v]} (one byte). */
+    public static byte[] encodeU8(int v) {
+        return new byte[] {SBOX[v & 0xff]};
+    }
+
     public static int decodeU8(byte b) {
         return INVERSE[b & 0xff];
     }

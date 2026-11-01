@@ -93,6 +93,8 @@ public class CharacterSave {
     /** Java only: the monster card book was opened at its NPC once. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Boolean cardBookOpened;
+    /** 금고 비밀번호: hex of the 32-byte value the client sends (PqSafePinRegister), null = none (WORK.md 4.105). */
+    public String safePin;
     /** Java only: the 버디몬 (Buddymons). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public SavedBuddymons buddymons;

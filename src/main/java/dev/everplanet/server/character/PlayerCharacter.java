@@ -89,6 +89,8 @@ public final class PlayerCharacter {
     // places
     private Integer savedMap;
     private double[] savedPos;
+    private String safePin;
+    private int safePinFails;
     private Integer hubOrigin;
     private Integer waypoint;
     private int waypointUses;
@@ -221,6 +223,7 @@ public final class PlayerCharacter {
         c.mailbox.load(s.posts, s.attendance);
         c.cardBook.load(s.cardBook, s.cardSlots);
         c.cardBook.setOpened(Boolean.TRUE.equals(s.cardBookOpened) || !c.cardBook.all().isEmpty());
+        c.safePin = s.safePin;
         c.buddymons.load(s.buddymons);
         c.wallet.load(s);
         c.consignments.load(s);
@@ -327,6 +330,7 @@ public final class PlayerCharacter {
         s.cardBook = cardBook.saved();
         s.cardSlots = cardBook.capacity() > CardBook.BASE_SLOTS ? cardBook.capacity() : null;
         s.cardBookOpened = cardBook.opened() ? Boolean.TRUE : null;
+        s.safePin = safePin;
         s.buddymons = buddymons.saved();
         s.attendance = mailbox.savedDays();
         wallet.save(s);
@@ -696,6 +700,22 @@ public final class PlayerCharacter {
 
     public synchronized void setSavedMap(Integer m) {
         savedMap = m;
+    }
+
+    /** the 금고 비밀번호 value (hex of the client's 32 bytes), null = none. */
+    public synchronized String safePin() {
+        return safePin;
+    }
+
+    public synchronized void setSafePin(String hex) {
+        safePin = hex;
+        safePinFails = 0;
+    }
+
+    /** counts a wrong safe PIN; returns the count (reset by a right one). */
+    public synchronized int safePinFailed(boolean wrong) {
+        safePinFails = wrong ? safePinFails + 1 : 0;
+        return safePinFails;
     }
 
     public synchronized double[] savedPos() {
