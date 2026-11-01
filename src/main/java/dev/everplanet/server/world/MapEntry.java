@@ -102,6 +102,20 @@ public final class MapEntry {
             out.add(entity(x, ms, cap, clock));
         }
         out.removeIf(p -> p == null);
+        if (ms != null) {
+            // fun event NPCs the capture did not have (WORK.md 4.106): an NPC id already captured on this map is not doubled
+            Set<Long> shown = new HashSet<>();
+            for (Packet p : out) {
+                if (p.cls().equals("PdNpcAppear") && p.body().length >= 12) {
+                    shown.add(new dev.everplanet.server.protocol.PacketReader(p.body(), 8).u32());
+                }
+            }
+            for (Spawns.Npc n : ms.eventNpcs()) {
+                if (!snap.contains(n.inst()) && !shown.contains(n.npcId())) {
+                    out.add(new Packet("PdNpcAppear", n.appear(), "fun event(npc " + n.npcId() + ")"));
+                }
+            }
+        }
         for (Spawns.Monster m : extra) {
             out.add(new Packet("PcMonsterAppear", m.appear(), String.format("world(monster %d L%d HP %s, %s)", m.monsterId, m.level, m.maxHp(), m.source)));
         }

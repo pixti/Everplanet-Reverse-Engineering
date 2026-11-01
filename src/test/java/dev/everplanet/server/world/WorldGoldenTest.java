@@ -121,7 +121,9 @@ class WorldGoldenTest {
             MapState ms = world.map(m);
             assertNotNull(ms, "map " + m);
             // the reference sends every NPC standing; path NPCs now use the T1 walking form (pathNpcAppearT1Form)
-            List<byte[]> npcs = ms.visibleNpcs().stream().map(n -> WorldMessages.npcAppear(n.inst(), n.npcId(), n.x4(), n.y4(), n.orient())).toList();
+            // the fun event NPCs (WORK.md 4.106) are not in the Python reference
+            List<byte[]> npcs = ms.visibleNpcs().stream().filter(n -> !ms.eventNpcs().contains(n))
+                    .map(n -> WorldMessages.npcAppear(n.inst(), n.npcId(), n.x4(), n.y4(), n.orient())).toList();
             assertEquals(w.path("npcCount").asInt(), npcs.size(), "npc count " + m);
             assertEquals(w.path("npcs").asText(), digest(npcs), "npcs " + m);
             // without fixed slots (multi-spawn map, no capture) the instance ids follow a random monster count: compare the rest

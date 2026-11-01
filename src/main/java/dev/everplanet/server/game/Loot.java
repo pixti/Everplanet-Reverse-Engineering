@@ -76,6 +76,7 @@ public final class Loot {
                 groundTimers(inst);
             }
             worldDrops(m, lvl, x, y);
+            funEventDrops(m, x, y);
             // monster cards (MonsterCardTable dropPb, gold with goldPb; not in the maps of MonsterCardSetup dropDisabledMapId)
             Long cm = s.curMap();
             var cms = cm == null ? null : s.services().world().map(cm);
@@ -265,6 +266,28 @@ public final class Loot {
             s.send("PdItemSpawn", GameMessages.itemSpawn(inst, d.item(), 0, s.playerId(), x, y, 293),
                     String.format("gen(world drop %d%s from 0x%08X, group %s %s)", d.item(), d.preset() != null ? " preset " + d.preset() : "", m.inst, group, type));
             groundTimers(inst);
+        }
+    }
+
+    /**
+     * the always-on fun event drops (FunEventTableLocal ItemDrop: 비린내 훈장 206040070 / 71 at 0.0001, 봄의 물약 203056001
+     * at P41 = 41 / 2^20): they are DungeonReward entries, so they roll on kills inside an instance dungeon (GUESS: the
+     * dungeon reward of the live server was not captured). WORK.md 4.106.
+     */
+    private void funEventDrops(dev.everplanet.server.monster.LiveMonster m, int x, int y) {
+        Long cm = s.curMap();
+        var ms = cm == null ? null : s.services().world().map(cm);
+        if (ms == null || ms.key() == null || !ms.key().startsWith("i")) {
+            return;
+        }
+        for (var d : s.services().world().data().funEvents().drops()) {
+            if (s.rng().nextDouble() < d.pb()) {
+                long inst = s.ctx().newItemInstance();
+                s.ground().put(inst, new GameSession.GroundItem(d.item(), 1, 0));
+                s.send("PdItemSpawn", GameMessages.itemSpawn(inst, d.item(), 0, s.playerId(), x, y, 293),
+                        String.format("gen(fun event drop %d from 0x%08X, %s)", d.item(), m.inst, d.event()));
+                groundTimers(inst);
+            }
         }
     }
 

@@ -448,6 +448,10 @@ public final class EntryHandlers {
             s.log("COLLISION map " + m + ": " + walls + " reactor walls (state models)");
         }
         s.reactors().autostart(s.reactors().all(), true);
+        // fun event reactors (FunEventTableLocal Spawner: 스쿨플래닛 포털 15080264 on n8:1, WORK.md 4.106)
+        for (dev.everplanet.server.world.FunEventData.Spawn fe : ctx.services().world().data().funEvents().spawnsOn(m, true)) {
+            s.reactors().spawnReactorAt(fe.id(), new double[] {fe.pos()[0] * 4, fe.pos()[1] * 4}, fe.pos()[2], 0);
+        }
         s.invasions().zoneEntered();
         PlayerCharacter pc = s.player();
         if (pc.savedMap() == null || pc.savedMap() != m || s.viaPortal()) {

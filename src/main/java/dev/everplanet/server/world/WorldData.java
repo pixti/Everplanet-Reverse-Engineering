@@ -21,6 +21,7 @@ public final class WorldData {
     private final Lazy<DttbTable> eventSpaceTable;
     private final Lazy<DttbTable> breakableTable;
     private final boolean spawnRanks;
+    private final Lazy<FunEventData> funEvents;
 
     public WorldData(DataRoot root, CombatData combat, boolean spawnRanks) {
         this.catalog = new MapCatalog(root);
@@ -31,6 +32,12 @@ public final class WorldData {
         this.regionTable = Lazy.of(() -> root.kTable("RegionTable"));
         this.eventSpaceTable = Lazy.of(() -> root.kTable("EventSpaceTable"));
         this.breakableTable = Lazy.of(() -> root.kTable("BreakableTable"));
+        this.funEvents = Lazy.of(() -> FunEventData.load(root));
+    }
+
+    /** the always-on fun events (FunEventTableLocal, WORK.md 4.106). */
+    public FunEventData funEvents() {
+        return funEvents.get();
     }
 
     public MapCatalog catalog() {

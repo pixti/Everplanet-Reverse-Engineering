@@ -42,6 +42,7 @@ public final class MapState {
     private final int monsterSlots;
     private final String monsterSlotsSource;
     private final Map<Long, Spawns.Npc> npcs = new LinkedHashMap<>();
+    private final List<Spawns.Npc> eventNpcs = new ArrayList<>();
     private final Map<Long, Long> npcHidden = new LinkedHashMap<>();
     private final Map<Long, Spawns.Monster> monsters = new LinkedHashMap<>();
     private final Map<Long, Spawns.Portal> portals = new LinkedHashMap<>();
@@ -70,6 +71,13 @@ public final class MapState {
                     Spawns.orient(Numbers.floats(a.path("orient").asText(null))), a.path("idleMoveType").asText(null),
                     a.path("idlePathId").asText(null));
             npcs.put(st.inst(), st);
+        }
+        // fun event NPCs (FunEventTableLocal Spawner, WORK.md 4.106): instances in a band of their own (slot 0xE00 + i)
+        int ev = 0;
+        for (FunEventData.Spawn fe : data.funEvents().spawnsOn(mapId, false)) {
+            Spawns.Npc st = new Spawns.Npc(MapIds.objectInstance(mapId, EVENT_NPC_SLOT + ev++), fe.id(), fe.pos(), null, null, null);
+            npcs.put(st.inst(), st);
+            eventNpcs.add(st);
         }
         List<Spawns.Npc> list = new ArrayList<>(npcs.values());
         for (int i = 0; i < list.size(); i++) {
@@ -311,6 +319,14 @@ public final class MapState {
 
     public boolean hasFile() {
         return file != null;
+    }
+
+    /** first object slot of the fun event NPCs (map objects use the low slots). */
+    static final int EVENT_NPC_SLOT = 0xE00;
+
+    /** the fun event NPCs of this map (also in {@link #npcs()}). */
+    public List<Spawns.Npc> eventNpcs() {
+        return Collections.unmodifiableList(eventNpcs);
     }
 
     public Map<Long, Spawns.Npc> npcs() {
