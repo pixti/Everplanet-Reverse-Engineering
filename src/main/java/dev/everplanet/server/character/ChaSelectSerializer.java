@@ -293,23 +293,61 @@ public final class ChaSelectSerializer {
         return w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_TITLES + 4, tail.length)).toBytes();
     }
 
-    /** raw_tail offset of the learned professions (+0xc0c, after the 32 B at +0xbec). */
-    private static final int TAIL_PROFESSIONS = 32;
+    /** raw_d offset of the primary profession list (+0x2f8, after the character id and the u8 +0x2f4). */
+    private static final int RAWD_PROFESSIONS = 5;
 
     /**
-     * learned professions at login (WORK.md 4.107, the '접속 시 목록 복원 위치' of 4.13): raw_tail +0xc0c = [u32 n][(u32 profession,
-     * u32 grade) x n] (K reader 0x639480; the handler 0x79e898 copies it to +0xe18, the list 0x6d3b50 updates on
-     * PrLearnProfession). Applied after {@link #titleList} (it inserts before that offset).
+     * learned professions at login (WORK.md 4.107, the '접속 시 목록 복원 위치' of 4.13): raw_d +0x2f8 primary / +0x308 secondary
+     * (ProfessionDb primary="true" / "false"; the K table flag +0x34 that 0x6e5620 tests) = [u32 n][(u32 profession, u32 grade,
+     * u32 level, u32 xp, u32 m, m x u32 recipe) x n] (K reader 0x4249d0; PrLearnProfession 0x6e5620 builds the same entry
+     * {id, grade, level 1, xp 0, no recipes}; PdPracticeProfession 0x6e5a50 sets +8 level / +0xc xp; PrLearnRecipe 0x6e5f20
+     * adds to +0x10). The handler 0x79e6e8 copies them to +0x250 / +0x260. Recipes go to the entry of their RecipeTable b7
+     * profession; recipes of professions not learned (forgotten) are left out.
      */
-    static byte[] professionList(byte[] tail, CharacterSave save) {
-        if (save.professions == null || save.professions.isEmpty() || tail.length < TAIL_PROFESSIONS + 4
-                || new PacketReader(tail, TAIL_PROFESSIONS).u32() != 0) {
-            return tail;
+    private byte[] professionLists(byte[] rawD, CharacterSave save) {
+        if (save.professions == null || save.professions.isEmpty() || rawD.length < RAWD_PROFESSIONS + 8
+                || new PacketReader(rawD, RAWD_PROFESSIONS).u32() != 0 || new PacketReader(rawD, RAWD_PROFESSIONS + 4).u32() != 0) {
+            return rawD;
         }
-        PacketWriter w = new PacketWriter(tail.length + 8 * save.professions.size()).bytes(java.util.Arrays.copyOfRange(tail, 0, TAIL_PROFESSIONS));
-        w.u32(save.professions.size());
-        save.professions.forEach((k, v) -> w.u32(Long.parseLong(k)).u32(v));
-        return w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_PROFESSIONS + 4, tail.length)).toBytes();
+        java.util.Map<Integer, List<Long>> byProf = new java.util.TreeMap<>();
+        if (save.recipes != null && recipeProfession != null) {
+            for (long r : save.recipes) {
+                Integer p = recipeProfession.apply(r);
+                if (p != null) {
+                    byProf.computeIfAbsent(p, k -> new ArrayList<>()).add(r);
+                }
+            }
+        }
+        PacketWriter prim = new PacketWriter(64);
+        PacketWriter sec = new PacketWriter(64);
+        int np = 0;
+        int ns = 0;
+        for (var e : save.professions.entrySet()) {
+            int id = Integer.parseInt(e.getKey());
+            List<Integer> lx = save.professionPractice == null ? null : save.professionPractice.get(e.getKey());
+            List<Long> rec = byProf.getOrDefault(id, List.of());
+            boolean primary = professionPrimary == null || professionPrimary.test(id);
+            PacketWriter w = primary ? prim : sec;
+            w.u32(id).u32(e.getValue()).u32(lx != null && lx.size() >= 2 ? lx.get(0) : 1).u32(lx != null && lx.size() >= 2 ? lx.get(1) : 0).u32(rec.size());
+            rec.forEach(w::u32);
+            if (primary) {
+                np++;
+            } else {
+                ns++;
+            }
+        }
+        return new PacketWriter(rawD.length + 64).bytes(java.util.Arrays.copyOfRange(rawD, 0, RAWD_PROFESSIONS))
+                .u32(np).bytes(prim.toBytes()).u32(ns).bytes(sec.toBytes())
+                .bytes(java.util.Arrays.copyOfRange(rawD, RAWD_PROFESSIONS + 8, rawD.length)).toBytes();
+    }
+
+    private java.util.function.IntPredicate professionPrimary;
+    private java.util.function.LongFunction<Integer> recipeProfession;
+
+    /** profession data for {@link #professionLists}: ProfessionDb primary flag and RecipeTable b7 (set by the services). */
+    public void useProfessionData(java.util.function.IntPredicate primary, java.util.function.LongFunction<Integer> recipeToProfession) {
+        this.professionPrimary = primary;
+        this.recipeProfession = recipeToProfession;
     }
 
     /** PrChaSelect for a save (result 0). */
@@ -341,11 +379,11 @@ public final class ChaSelectSerializer {
                     }
                     raw = clientSettings(raw, save);
                     raw = titleList(raw, save);
-                    raw = professionList(raw, save);
                 }
                 if (g.name().equals("raw_d")) {
                     // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)
                     System.arraycopy(CharacterIdCodec.encode(save.charId), 0, raw, 0, 4);
+                    raw = professionLists(raw, save);
                 }
                 w.bytes(raw);
             } else {

@@ -70,7 +70,15 @@ public final class GameData {
         this.progression = new Progression(root);
         this.repairCost = new RepairCost(items);
         // the Korean hidden achievements (PrLogin) stay out of the template achievement list (K 2026-10-21, WORK.md 4.78)
-        this.chaSelect = Lazy.of(() -> new ChaSelectSerializer(root, bagSize).hidingAchievements(new java.util.HashSet<>(contentKr().achievements())));
+        this.chaSelect = Lazy.of(() -> {
+            ChaSelectSerializer c = new ChaSelectSerializer(root, bagSize).hidingAchievements(new java.util.HashSet<>(contentKr().achievements()));
+            // learned professions / recipes at login (WORK.md 4.107)
+            c.useProfessionData(id -> {
+                var p = professions().profession(id);
+                return p == null || p.primary();
+            }, professions()::recipeProfession);
+            return c;
+        });
         this.factory = Lazy.of(() -> new CharacterFactory(root, items, progression));
         this.skills = new SkillData(root);
         this.buffs = new BuffData(root);
