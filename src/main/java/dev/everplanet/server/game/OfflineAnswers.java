@@ -51,7 +51,9 @@ public final class OfflineAnswers {
             // party recall answer (K 0x73e857 'askPartyMemberRecall'), guild star emblems, horde / tower exit, zombie room start
             "PuWarpZone", "PuStarEmblemRegister", "PuStarEmblemTake", "PqStarEmblemRanking", "PuExitSpecialDungeon", "PuRoomStart",
             // no K builder (vtable never referenced): never sent by the K client
-            "PuNpcInteractQuery", "PqEcho");
+            "PuNpcInteractQuery", "PqEcho",
+            // not implemented yet (WORK.md 4.105): bingo (fun event list format unknown), DtEvent mini games (events of 2010 - 2014)
+            "PqBingoStamp", "PqBingoReceiveReward", "PqDtEvent");
 
     public void register(MessageDispatcher d) {
         for (String n : LOG_ONLY) {
@@ -85,6 +87,8 @@ public final class OfflineAnswers {
         code(d, "PqCavenMove", w -> archive(w.u32(FAIL)));
         code(d, "PqCavenRemove", w -> archive(w.u32(FAIL)));
         code(d, "PqFlagShopPurchase", w -> w.u32(FAIL));
+        // latent ability: record form not settled (WORK.md 4.97 / 4.105) -> 636 latentAbilityActivation_Invalid, nothing used up
+        code(d, "PqActivateLatentAbility", w -> archive(w.u32(636)));
         d.register("PqChatChannelMissingMsg", (c, b) -> {
             // [u8 channel][wstr][u32][u32] (K writer 0x61a110) -> [u8 channel][wstr][u32][u32 n 0] (reader 0x61a1c0): no stored messages
             try {
