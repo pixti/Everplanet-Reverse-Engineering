@@ -271,6 +271,28 @@ public final class ChaSelectSerializer {
         return w.toBytes();
     }
 
+    /** raw_tail offset of the owned title list (+0xc30: 32 B, 2 lists, u8 before it - see {@link #TAIL_KEYMAP}). */
+    private static final int TAIL_TITLES = 41;
+
+    /**
+     * the owned titles at login (WORK.md 4.107): raw_tail +0xc30 = [u32 n][(u8 1, u32 title, u32 end date) x n] (K reader
+     * 0x637823 -> 0x424ba0; the PrChaSelect handler 0x79e8c0 copies it to the title list +0xe80 that PdTitleAcquired 0x6e6140
+     * also fills). Date 'none' = 0xffff, 0. Applied last (the other raw_tail edits use template offsets after it).
+     */
+    static byte[] titleList(byte[] tail, CharacterSave save) {
+        if (save.titles == null || save.titles.isEmpty() || tail.length < TAIL_TITLES + 4
+                || new PacketReader(tail, TAIL_TITLES).u32() != 0) {
+            return tail;
+        }
+        PacketWriter w = new PacketWriter(tail.length + 9 * save.titles.size()).bytes(java.util.Arrays.copyOfRange(tail, 0, TAIL_TITLES));
+        w.u32(save.titles.size());
+        for (long t : save.titles) {
+            Integer end = save.titleExpire == null ? null : save.titleExpire.get(Long.toString(t));
+            w.u8(1).u32(t).u32(end == null ? 0xffffL : end & 0xffffffffL);
+        }
+        return w.bytes(java.util.Arrays.copyOfRange(tail, TAIL_TITLES + 4, tail.length)).toBytes();
+    }
+
     /** PrChaSelect for a save (result 0). */
     public byte[] serialize(CharacterSave save) {
         HexFormat hex = HexFormat.of();
@@ -299,6 +321,7 @@ public final class ChaSelectSerializer {
                         raw = achievementLists(raw, hiddenAchievements);
                     }
                     raw = clientSettings(raw, save);
+                    raw = titleList(raw, save);
                 }
                 if (g.name().equals("raw_d")) {
                     // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)
