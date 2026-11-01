@@ -83,6 +83,10 @@ public final class EntryHandlers {
                 .register("PuChaDeleteCompleteError", (c, b) -> deleteComplete(c, b, "PuChaDeleteCompleteError"))
                 .register("PqUserPin2Check", (c, b) -> reply(c, "PrUserPin2Check"))
                 .register("PqUserPin2Register", (c, b) -> reply(c, "PrUserPin2Register"))
+                .register("PqUserPin2Change", (c, b) -> pin2Ack(c, "PrUserPin2Change"))
+                .register("PqUserPin2Unregister", (c, b) -> pin2Ack(c, "PrUserPin2Unregister"))
+                .register("PqUserPin2Init", (c, b) -> pin2Ack(c, "PrUserPin2Init"))
+                .register("PqChaRename", this::onRename)
                 .register("PqWorldLeave", (c, b) -> reply(c, "PrWorldLeave"))
                 .register("PqChaSelect", this::onChaSelect)
                 .register("PuChaEnterServer", this::onEnterServer)
@@ -101,6 +105,41 @@ public final class EntryHandlers {
 
     private void reply(ClientConnection c, String className) throws IOException {
         c.send(className, profile.reply(className), "fixture");
+    }
+
+    /**
+     * PIN2 change / delete / reset (WORK.md 4.103): the server accepts any PIN (the check is a capture replay), so these
+     * are acknowledged with the 12-byte body of the captured PrUserPin2Register ([u32 0 = ok][u32][u32]) under their own
+     * class (K: the same 24-byte objects). The PIN state is not stored - the next login still pre-sends the configured one.
+     */
+    private void pin2Ack(ClientConnection c, String className) throws IOException {
+        byte[] m = profile.reply("PrUserPin2Register").clone();
+        int h = dev.everplanet.server.protocol.ClassHash.of(className);
+        m[0] = (byte) h;
+        m[1] = (byte) (h >> 8);
+        m[2] = (byte) (h >> 16);
+        m[3] = (byte) (h >> 24);
+        c.send(className, m, "gen(PIN2 ack with the PrUserPin2Register body)");
+    }
+
+    /**
+     * PqChaRename [4 B S-box character id][wstr name] (K 0x77a2c0: 'selectedCid' + the name field) -> PrChaRename [u32 code]
+     * (0 = 'renameSuccess', else 'renameFail_d' with the code). Codes: 0, 1 not on the roster, NAME_TAKEN (as PrChaCheckName).
+     */
+    private void onRename(ClientConnection c, byte[] body) throws IOException {
+        long code;
+        String name = "";
+        Long cid = null;
+        try {
+            PacketReader r = PacketReader.afterHash(body);
+            r.u32();
+            cid = CharacterIdCodec.decode(body, 4);                // S-box encoded like PqChaDelete (K 0x76b240)
+            name = r.wstr();
+            code = ctx.character().rename(cid, name);
+        } catch (PacketFormatException e) {
+            code = 1;
+        }
+        c.send("PrChaRename", PacketWriter.message("PrChaRename").u32(code).toBytes(), "gen(rename " + cid + " -> '" + name + "': " + code + ")");
     }
 
     private void replyMark(ClientConnection c, String className, Milestone m) throws IOException {

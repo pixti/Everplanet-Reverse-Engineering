@@ -369,8 +369,13 @@ public final class PlayerCharacter {
         return charId;
     }
 
-    public String name() {
+    public synchronized String name() {
         return name;
+    }
+
+    /** PqChaRename (WORK.md 4.103): the new name of this character (the caller checked it is free). */
+    public synchronized void rename(String newName) {
+        this.name = newName;
     }
 
     public synchronized int job() {

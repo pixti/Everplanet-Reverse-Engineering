@@ -83,6 +83,30 @@ public final class ActiveCharacter {
         LOG.info(String.format("ACCOUNT active character -> %d %s (L%d job %d)", current.charId(), current.name(), current.level(), current.job()));
     }
 
+    /**
+     * PqChaRename: renames a roster character (the live one in memory, any other in its file). 0 = done, NAME_TAKEN for
+     * a blank / used name, 1 when the character is not on the roster.
+     */
+    public synchronized long rename(long charId, String name) {
+        if (account().find(charId) == null) {
+            return 1;
+        }
+        if (name == null || name.isBlank() || account().nameTaken(name)) {
+            return dev.everplanet.server.character.CharacterListSerializer.NAME_TAKEN;
+        }
+        if (charId == current.charId()) {
+            current.rename(name);
+            save("rename");
+            return 0;
+        }
+        dev.everplanet.server.character.CharacterSave other = store.read(charId);
+        if (other == null) {
+            return 1;
+        }
+        other.name = name;
+        return store.save(other, "rename") ? 0 : 1;
+    }
+
     /** writes the current character (only when changed); a failure is logged and never ends the session. */
     public boolean save(String why) {
         try {
