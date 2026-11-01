@@ -111,6 +111,11 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return new PacketWriter(8).u8(0x03).u32(item).vint(count).toBytes();
     }
 
+    /** [05][u32 item][u16 sub 0] - one item with an empty equipment object (overlay items that take a magic stone). */
+    public static byte[] createWithObject(long item) {
+        return new PacketWriter(7).u8(0x05).u32(item).u16(0).toBytes();
+    }
+
     /** [09][u32 item][u64 serial] - one item with a serial (the client keeps it at item +8). */
     public static byte[] withSerial(long item, long serial) {
         return new PacketWriter(13).u8(0x09).u32(item).u64(serial).toBytes();
@@ -250,6 +255,72 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
             w.u8(i).u32(s.gems().get(i));
         }
         return splice(rec, at[6], at[7], w.toBytes(), sub(rec, at) | 0x40, at[0]);
+    }
+
+    // ---- magic stones on overlay items (WORK.md 4.101) ----------------------------------------------------------------
+
+    /**
+     * the socket header of a magic stone socket: the client counts sockets as (header & 7) + ((header >> 3) & 3) and a stone
+     * as a non-zero socket entry (K 0x451f90, the MagicStone.Move 'errMsgMagicStoneCount' check 0x90d55e); bits 3-4 = the
+     * magic stone sockets (GUESS: the low bits stay the gem sockets of equipment).
+     */
+    public static final int STONE_SOCKET_HEADER = 1 << 3;
+
+    /** the magic stone in the sockets of an overlay record (the last non-zero entry), or null. */
+    public static Long magicStone(byte[] rec) {
+        if (rec == null || rec.length == 0 || (rec[0] & 4) == 0) {
+            return null;
+        }
+        Sockets so = sockets(rec);
+        if (so == null) {
+            return null;
+        }
+        Long out = null;
+        for (Long g : so.gems()) {
+            if (g != null && g != 0) {
+                out = g;
+            }
+        }
+        return out;
+    }
+
+    /** a copy with an empty equipment object ([u16 sub 0]) after the count, for a record without one. */
+    public static byte[] withEmptyObject(byte[] rec) {
+        int flags = rec[0] & 0xff;
+        if ((flags & 4) != 0) {
+            return rec;
+        }
+        int p = 1 + ((flags & 1) != 0 ? 4 : 0);
+        if ((flags & 2) != 0) {
+            p += vintLength(rec[p]);
+        }
+        byte[] out = new byte[rec.length + 2];
+        System.arraycopy(rec, 0, out, 0, p);
+        System.arraycopy(rec, p, out, p + 2, rec.length - p);
+        out[0] = (byte) (flags | 4);
+        return out;
+    }
+
+    /**
+     * a copy with one magic stone socket holding {@code stone} (0 = empty). Records without an equipment object (overlay
+     * items: [01][item] / with a date [11][item][date]) get one: [u16 sub 0x40][header][1][0][u32 stone] after the count.
+     */
+    public static byte[] withMagicStone(byte[] rec, long stone) {
+        int flags = rec[0] & 0xff;
+        if ((flags & 4) != 0) {
+            return withSockets(rec, new Sockets(STONE_SOCKET_HEADER, List.of(stone)));
+        }
+        int p = 1 + ((flags & 1) != 0 ? 4 : 0);
+        if ((flags & 2) != 0) {
+            p += vintLength(rec[p]);
+        }
+        byte[] obj = new PacketWriter(9).u16(0x40).u8(STONE_SOCKET_HEADER).u8(1).u8(0).u32(stone).toBytes();
+        byte[] out = new byte[rec.length + obj.length];
+        System.arraycopy(rec, 0, out, 0, p);
+        System.arraycopy(obj, 0, out, p, obj.length);
+        System.arraycopy(rec, p, out, p + obj.length, rec.length - p);
+        out[0] = (byte) (flags | 4);
+        return out;
     }
 
     // ---- expiry date (record flag 0x10) ---------------------------------------------------------------------------------

@@ -148,7 +148,10 @@ public final class NpcData {
         return out;
     }
 
-    /** NpcTable b8 = [n, packed u32 pairs as u64] -> n service ids. */
+    /**
+     * NpcTable b8 = [n, packed u32 pairs as u64] -> n service ids; an odd count comes as one hex string of n LE u32
+     * (K 4081072 마호: [5, '020000001a0000001d0000002000000019000000'] = 2, 26, 29, 32, 25).
+     */
     static List<Long> services(JsonNode b8) {
         List<Long> out = new ArrayList<>();
         if (Json.size(b8) == 0 || !Json.isInt(b8.get(0))) {
@@ -159,6 +162,11 @@ public final class NpcData {
                 long v = Json.asLong(b8.get(i));
                 out.add(v & 0xffffffffL);
                 out.add(v >>> 32);
+            } else if (b8.get(i).isTextual() && b8.get(i).asText().matches("([0-9a-fA-F]{8})+")) {
+                byte[] raw = java.util.HexFormat.of().parseHex(b8.get(i).asText());
+                for (int p = 0; p + 4 <= raw.length; p += 4) {
+                    out.add(new dev.everplanet.server.protocol.PacketReader(raw, p).u32());
+                }
             }
         }
         return out.subList(0, (int) Math.min(out.size(), Json.asLong(b8.get(0))));

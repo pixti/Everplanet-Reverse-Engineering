@@ -354,6 +354,12 @@ public final class ItemData {
         return Json.truthy(r.get("b19")) || c == 46 || c == 49 || c == 53;
     }
 
+    /** ItemTable b24: an overlay (or accessory) item with a magic stone socket (1,169 K rows, 1,065 of them b19 overlay). */
+    public boolean takesMagicStone(long item) {
+        JsonNode r = kItems.get().row(item);
+        return r != null && Json.truthy(r.get("b24"));
+    }
+
     /** the K ItemTable row of an item (DTTB json fields b0..), or null. */
     public JsonNode kRow(long item) {
         return kItems.get().row(item);

@@ -97,6 +97,9 @@ public final class Inventory {
             byte[] rec = hex.parseHex(h);
             ItemRecord r = ItemRecord.parse(rec);
             if (r.item() != null && r.item() != 0) {
+                if ((rec[0] & 4) == 0 && data.maxDurability(r.item()) <= 0 && data.takesMagicStone(r.item())) {
+                    rec = ItemRecord.withEmptyObject(rec);        // saves from before 4.101: the stone socket needs the object
+                }
                 inv.slots.put(Integer.parseInt(k), new Stack(r.item(), r.count(), rec));
             }
         });
@@ -114,8 +117,8 @@ public final class Inventory {
             byte[] rec = st.record;
             if (rec == null) {
                 int max = data.maxDurability(st.item);
-                rec = st.expire != null ? recordOf(st) : ItemRecord.create(st.item, st.count, max);
-                if (max > 0) {
+                rec = st.expire != null ? recordOf(st) : newRecord(st.item, st.count);
+                if (max > 0 || data.takesMagicStone(st.item)) {
                     st.record = rec;
                 }
             }
@@ -272,10 +275,10 @@ public final class Inventory {
             int n = Math.min(cap, left);
             left -= n;
             int max = data.maxDurability(item);
-            if (max > 0) {
+            if (max > 0 || data.takesMagicStone(item)) {
                 // equipment: the kind 3 entry carries the full record (equipment object) - without it the client tooltip
                 // shows the name only (K report 2026-10-06)
-                byte[] rec = ItemRecord.create(item, n, max);
+                byte[] rec = newRecord(item, n);
                 if (expire != null) {
                     rec = ItemRecord.withExpiry(rec, expire);
                 }
@@ -718,12 +721,21 @@ public final class Inventory {
         return null;
     }
 
+    /**
+     * a new record: equipment with its durability, overlay items that take a magic stone (ItemTable b24) with an empty
+     * equipment object (the K stone check 0x4a8710 needs item +0x20), the short forms otherwise.
+     */
+    private byte[] newRecord(long item, int count) {
+        int max = data.maxDurability(item);
+        return max <= 0 && data.takesMagicStone(item) ? ItemRecord.createWithObject(item) : ItemRecord.create(item, count, max);
+    }
+
     /** a generated record of a stack with its expiry date: [create(item, count)] + flag 0x10. */
     private byte[] recordOf(Stack st) {
         if (st.record != null) {
             return st.record;
         }
-        byte[] rec = ItemRecord.create(st.item, st.count, data.maxDurability(st.item));
+        byte[] rec = newRecord(st.item, st.count);
         return st.expire == null ? rec : ItemRecord.withExpiry(rec, st.expire);
     }
 
@@ -754,7 +766,7 @@ public final class Inventory {
         }
         byte[] rec = recordOf(e);
         if (rec == null) {
-            rec = ItemRecord.create(e.item, e.count, data.maxDurability(e.item));
+            rec = newRecord(e.item, e.count);
         }
         e.record = ItemRecord.withFlagsWord(rec, f.applyAsInt(ItemRecord.flagsWord(rec)));
         return InventoryEntry.update(slot, e.record);
@@ -767,7 +779,7 @@ public final class Inventory {
             return null;
         }
         byte[] rec = recordOf(e);
-        rec = ItemRecord.withLock(rec != null ? rec : ItemRecord.create(e.item, e.count, data.maxDurability(e.item)), packed);
+        rec = ItemRecord.withLock(rec != null ? rec : newRecord(e.item, e.count), packed);
         e.record = ItemRecord.withFlagsWord(rec, ItemRecord.flagsWord(rec) | ItemRecord.FLAG_LOCKED);
         return InventoryEntry.update(slot, e.record);
     }
@@ -794,7 +806,7 @@ public final class Inventory {
         if (e == null) {
             return null;
         }
-        byte[] rec = e.record != null ? e.record : ItemRecord.create(e.item, e.count, data.maxDurability(e.item));
+        byte[] rec = e.record != null ? e.record : newRecord(e.item, e.count);
         e.record = ItemRecord.withExpiry(rec, packed);
         e.expire = packed;
         return InventoryEntry.update(slot, e.record);

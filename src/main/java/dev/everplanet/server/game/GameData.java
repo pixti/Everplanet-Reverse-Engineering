@@ -56,6 +56,7 @@ public final class GameData {
     private final dev.everplanet.server.item.StarDropData starDrops;
     private final dev.everplanet.server.item.MonsterCardData monsterCards;
     private final dev.everplanet.server.item.PetData pets;
+    private final dev.everplanet.server.item.MagicStoneData magicStones;
 
     public GameData(DataRoot root, int bagSize) {
         this(root, bagSize, true);
@@ -89,6 +90,7 @@ public final class GameData {
         this.starDrops = new dev.everplanet.server.item.StarDropData(root);
         this.monsterCards = new dev.everplanet.server.item.MonsterCardData(root);
         this.pets = new dev.everplanet.server.item.PetData(root, items);
+        this.magicStones = new dev.everplanet.server.item.MagicStoneData(root);
         this.contentKr = Lazy.of(() -> dev.everplanet.server.protocol.LoginContent.korean(root));
         this.stringBag = new dev.everplanet.server.data.StringBag(root);
     }
@@ -123,6 +125,10 @@ public final class GameData {
 
     public dev.everplanet.server.item.PetData pets() {
         return pets;
+    }
+
+    public dev.everplanet.server.item.MagicStoneData magicStones() {
+        return magicStones;
     }
 
     public dev.everplanet.server.item.WorldDropData worldDrops() {
