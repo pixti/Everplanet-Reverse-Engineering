@@ -77,6 +77,8 @@ public final class PlayerCharacter {
     private String keyActionMap;
     private String chaOption;
     private Integer chaFlags;
+    private final int[] openMapFlags = new int[8];
+    private boolean openMapsKnown;
     private boolean introPending;
     private final List<long[]> quickSlots = new ArrayList<>();
     private final Set<Long> vehicles = new TreeSet<>();
@@ -243,6 +245,13 @@ public final class PlayerCharacter {
         c.keyActionMap = s.keyActionMap;
         c.chaOption = s.chaOption;
         c.chaFlags = s.chaFlags;
+        if (s.openMapFlags != null && s.openMapFlags.length() == 64) {
+            byte[] b = java.util.HexFormat.of().parseHex(s.openMapFlags);
+            for (int i = 0; i < 8; i++) {
+                c.openMapFlags[i] = java.nio.ByteBuffer.wrap(b, 4 * i, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
+            }
+            c.openMapsKnown = true;
+        }
         c.introPending = s.introSeen != null && !s.introSeen;
         c.extra.putAll(s.extra());
         return c;
@@ -347,6 +356,7 @@ public final class PlayerCharacter {
         s.keyActionMap = keyActionMap;
         s.chaOption = chaOption;
         s.chaFlags = chaFlags;
+        s.openMapFlags = openMapsKnown ? java.util.HexFormat.of().formatHex(openMapFlagBytes()) : null;
         s.introSeen = introPending ? Boolean.FALSE : null;
         extra.forEach(s::putExtra);
         return s;
@@ -595,6 +605,28 @@ public final class PlayerCharacter {
 
     public synchronized void setChaFlags(int flags) {
         chaFlags = flags;
+    }
+
+    /** sets open-map flag idx (MapDb openMapFlagIdx, the bit K 0x6d3910 sets before PuMapOpen); false if already set / out of range. */
+    public synchronized boolean openMap(int idx) {
+        if (idx < 0 || idx >= 256 || (openMapFlags[idx >> 5] & (1 << (idx & 31))) != 0) {
+            return false;
+        }
+        openMapFlags[idx >> 5] |= 1 << (idx & 31);
+        openMapsKnown = true;
+        return true;
+    }
+
+    /** the 32 B open-map bit set (little-endian u32 words, K test 0x6d3880), or null when nothing was ever recorded. */
+    public synchronized byte[] openMapFlagBytes() {
+        if (!openMapsKnown) {
+            return null;
+        }
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(32).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int w : openMapFlags) {
+            b.putInt(w);
+        }
+        return b.array();
     }
 
     /** true once for a new character's first game-server entry (the airship intro), then false. */

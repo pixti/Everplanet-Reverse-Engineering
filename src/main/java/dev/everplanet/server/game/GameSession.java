@@ -188,8 +188,14 @@ public final class GameSession {
         }
     }
 
+    /** EP_MOVE_LOG=1: log every quiet message (monster moves) as hex, to match k_teleport_probe.py times. */
+    private static final boolean MOVE_LOG = System.getenv("EP_MOVE_LOG") != null;
+
     /** send without a log line (high-volume movement / ticks). */
     public void quiet(String cls, byte[] body) {
+        if (MOVE_LOG) {
+            log("MOVE " + cls + " " + java.util.HexFormat.of().formatHex(body));
+        }
         try {
             conn.sendQuiet(cls, body);
         } catch (IOException e) {

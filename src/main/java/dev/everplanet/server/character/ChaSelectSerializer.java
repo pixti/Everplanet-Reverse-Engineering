@@ -271,6 +271,21 @@ public final class ChaSelectSerializer {
         return w.toBytes();
     }
 
+    /**
+     * the open-map flags (K PrChaSelect handler 0x79e879 copies raw_tail +0 32 B to player +0xdf8; world map / warp device
+     * test 0x6d3880 = bit MapDb openMapFlagIdx for veil / visit maps; the client sets the bit itself and sends PuMapOpen [map]).
+     * The saved bits are OR-ed into the template bytes.
+     */
+    static void openMaps(byte[] tail, CharacterSave save) {
+        if (save.openMapFlags == null || save.openMapFlags.length() != 64 || tail.length < 32) {
+            return;
+        }
+        byte[] b = HexFormat.of().parseHex(save.openMapFlags);
+        for (int i = 0; i < 32; i++) {
+            tail[i] |= b[i];
+        }
+    }
+
     /** raw_tail offset of the owned title list (+0xc30: 32 B, 2 lists, u8 before it - see {@link #TAIL_KEYMAP}). */
     private static final int TAIL_TITLES = 41;
 
@@ -379,6 +394,7 @@ public final class ChaSelectSerializer {
                     }
                     raw = clientSettings(raw, save);
                     raw = titleList(raw, save);
+                    openMaps(raw, save);
                 }
                 if (g.name().equals("raw_d")) {
                     // reader T1 0xa12a60: [enc u32 own character id +0x2f0] - the ground-item owner check (0x6a2830)

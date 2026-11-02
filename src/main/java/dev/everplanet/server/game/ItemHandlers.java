@@ -330,18 +330,31 @@ public final class ItemHandlers {
      * (T3 refused-use form), an owned timed one gets the new end.
      */
     void titleScroll(GameSession s, int slot, long item) {
+        titleScroll(s, slot, item, false);
+    }
+
+    /** func = the K client sent PuInvenUseFuncItem (K 2026-11-02: title scrolls come this way, no Pr answer awaited). */
+    void titleScroll(GameSession s, int slot, long item, boolean func) {
         com.fasterxml.jackson.databind.JsonNode r = s.data().items().kRow(item);
         long title = r != null && Json.isInt(r.get("b63")) ? Json.asLong(r.get("b63")) : 0;
         float days = r != null && Json.isInt(r.get("b64")) ? Float.intBitsToFloat((int) Json.asLong(r.get("b64"))) : -1f;
         PlayerCharacter pc = pc(s);
         if (title == 0 || pc.ownsTitle(title) && pc.titleExpire(title) == null) {
+            if (func) {
+                s.log("title scroll " + item + " refused: " + (title == 0 ? "no title id" : "title " + title + " owned"));
+                return;
+            }
             s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
                     "gen(title scroll " + item + " refused: " + (title == 0 ? "no title id" : "title " + title + " owned") + ", T3 form)");
             return;
         }
         Integer end = days > 0 ? dev.everplanet.server.item.ItemRecord.packDate(java.time.LocalDateTime.now().plusSeconds((long) (days * 86400))) : null;
         pc.acquireTitle(title, end);
-        s.send("PrInvenUse", GameMessages.invenUse(slot, pc.inventory().remove(slot, 1).entries()), "gen(title scroll " + item + " used)");
+        if (func) {
+            s.send("PdStatArchive", StatArchive.inventory(s.playerId(), pc.inventory().remove(slot, 1).entries()), "gen(title scroll " + item + " slot " + slot + " -1)");
+        } else {
+            s.send("PrInvenUse", GameMessages.invenUse(slot, pc.inventory().remove(slot, 1).entries()), "gen(title scroll " + item + " used)");
+        }
         s.send("PdTitleAcquired", GameMessages.titleAcquired(title, end), "gen(title " + title + " from scroll " + item + (end == null ? ", permanent" : ", " + days + " days") + ")");
         s.save("title scroll");
     }
@@ -762,6 +775,11 @@ public final class ItemHandlers {
         long item = r.u32();
         Inventory inv = pc(s).inventory();
         Long inSlot = inv.itemAt(slot);
+        Integer cls = inSlot != null && inSlot == item ? s.data().items().itemClass(item) : null;
+        if (cls != null && cls == 103) {
+            titleScroll(s, slot, item, true);
+            return;
+        }
         Long vid = inSlot != null && inSlot == item ? s.data().items().vehicleForCapsule(item) : null;
         if (vid == null || !s.data().items().vehicles().containsKey(vid)) {
             NpcHandlers.replayAll(s, "func_item", body, "FUNC_ITEM");

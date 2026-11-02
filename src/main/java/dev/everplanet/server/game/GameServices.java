@@ -57,6 +57,7 @@ public final class GameServices {
     private final Collision collision;
     private final ClientHitFunction clientHit;
     private final NpcPaths npcPaths;
+    private final dev.everplanet.server.world.MoveGrids moveGrids;
 
     public GameServices(ServerConfig config, RandomGenerator rng) throws IOException {
         DataRoot root = new DataRoot(config.referenceRoot());
@@ -83,6 +84,7 @@ public final class GameServices {
         });
         this.wander = Lazy.of(() -> WanderModel.load(root));
         this.npcPaths = new NpcPaths(m -> mapFile(root, m));
+        this.moveGrids = new dev.everplanet.server.world.MoveGrids(root);
         ChiFormats chi = chiFormats(root);
         this.collision = chi == null ? Collision.NONE : collision(root, chi, config.game().monsterCollision());
         this.clientHit = chi == null ? null : new ClientHitFunction(chi::keystream);
@@ -122,6 +124,11 @@ public final class GameServices {
     /** patrol routes of path NPCs. */
     public NpcPaths npcPaths() {
         return npcPaths;
+    }
+
+    /** the K client monster movement grids (WORK.md 4.109). */
+    public dev.everplanet.server.world.MoveGrids moveGrids() {
+        return moveGrids;
     }
 
     /** the original client hit function (null without the client tables: the formula model is used). */

@@ -164,6 +164,10 @@ public final class SkillHandlers {
             PacketReader r = new PacketReader(body, 22);                 // Dd: the attacker position at the hit
             from = new double[] {r.u16(), r.u16()};
         }
+        if (from != null && s.options().monsterMove()) {
+            s.setPlayerPos(from);
+            snapToHit(s, m, from, new PacketReader(body, 4).u32());
+        }
         // a pushing skill (SrForceMove 1 in its SrDamage) moves a monster it hurt and that survives (4.50)
         double push = m.hp > 0 && dlt < 0 && body.length >= 12 && s.options().monsterMove() && !s.data().combat().ponderous(m.monsterId)
                 ? s.data().skills().hitKnockback(new PacketReader(body, 4).u32(), (int) Math.max(1, new PacketReader(body, 8).u32())) : 0;
@@ -174,9 +178,6 @@ public final class SkillHandlers {
         } else {
             s.send("PdStatArchive", StatArchive.ddHit(arc, m.hp), String.format("gen(combat hit 0x%08X %d delta %d -> HP %d/%d, field[10] echoed)",
                     tgt, m.monsterId, dlt, m.hp, m.maxHp));
-        }
-        if (m.hp > 0 && s.options().monsterMove() && from != null) {
-            s.setPlayerPos(from);
         }
         if (dlt < 0) {
             shockHits(s, m);                 // debuffs already on count this hit; the ones it puts on count from the next
@@ -189,6 +190,30 @@ public final class SkillHandlers {
             hitProcs(s, m);
         }
         s.monsters().afterHit(m);
+    }
+
+    /**
+     * client evidence for the monster's position: the K client hit it from {@code from} (Dd attacker position) with a skill of
+     * target range R (SkillTable b17 [10, n, flags, min, max], metres; 3 m when absent), so it stood within ~R of the player
+     * on screen. A server position farther than R + 1.5 m is drift (K 2026-11-02: deaths at 20~60 packet units, drops away
+     * from the body, the next chase starting from the server spot = visible teleport) -> the server monster is placed on the
+     * player -> server-position line at distance R. No message: the client already draws it there.
+     */
+    private static void snapToHit(GameSession s, LiveMonster m, double[] from, long skill) {
+        var ms = s.data().skills().monsterSkill(skill);
+        double reach = (ms != null && ms.maxRange() > 0 ? ms.maxRange() : 3.0) * 4;
+        double now = GameSession.now();
+        double[] p = m.position(now);
+        double dx = p[0] - from[0];
+        double dy = p[1] - from[1];
+        double d = Math.hypot(dx, dy);
+        if (d <= reach + 6 || m.homing != null) {        // a homing chase already follows the player's live position
+            return;
+        }
+        m.settle(now);
+        m.pos = new double[] {Math.rint(from[0] + dx / d * reach), Math.rint(from[1] + dy / d * reach)};
+        s.log(String.format("SNAP 0x%08X server pos (%.0f,%.0f) was %.1f from the attacker (%.0f,%.0f), skill %d reach %.1f -> (%.0f,%.0f)",
+                m.inst, p[0], p[1], d, from[0], from[1], skill, reach, m.pos[0], m.pos[1]));
     }
 
     /**
@@ -604,7 +629,7 @@ public final class SkillHandlers {
         int gen = s.zoneGen();
         double[] sp = s.playerPos() != null ? s.playerPos() : new double[] {tx, ty};
         if (ap.range() > 0) {
-            areaPass(s, sid, lvl, ap, sp, new double[] {tx, ty}, new HashSet<>(), gen, 1);
+            areaPass(s, sid, lvl, ap, sp, projectileEnd(s, ap, sp, tx, ty), new HashSet<>(), gen, 1);
             return;
         }
         Set<Long> hit = new HashSet<>();
@@ -613,6 +638,33 @@ public final class SkillHandlers {
             double[] at = ap.removeAfterHit() ? sp : null;                       // a trap stays where it was cast
             s.after((k + (ap.skipFirst() ? 1 : 0)) * ap.intervalMs() / 1000.0, () -> areaPass(s, sid, lvl, ap, at, at, hit, gen, tick));
         }
+    }
+
+    /** 8-direction index of PdAreaEventMove / the player's facing (same table as MonsterAi push directions). */
+    private static final int[][] DIRS = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+
+    /**
+     * end of a thrown area skill's path: the request point is only the throw start (K 2026-11-02: ~3 world in front of the
+     * player, so the old player -> point segment hit nothing farther), the projectile flies SrAreaEvent range ('전방 9m')
+     * from there along the facing (direction 6 = +y, 7 = +x+y matched the request points), else along player -> point.
+     */
+    private static double[] projectileEnd(GameSession s, SkillData.Area ap, double[] sp, int tx, int ty) {
+        double len = ap.range() * 4;
+        double dx;
+        double dy;
+        int n = s.playerDir();
+        if (n >= 0 && n < DIRS.length) {
+            dx = DIRS[n][0];
+            dy = DIRS[n][1];
+        } else {
+            dx = tx - sp[0];
+            dy = ty - sp[1];
+        }
+        double l = Math.hypot(dx, dy);
+        if (l < 1e-6) {
+            return new double[] {tx, ty};
+        }
+        return new double[] {tx + dx / l * len, ty + dy / l * len};
     }
 
     /** marks a trap (isRemoveAfterAction) that has gone off in its pass set. */

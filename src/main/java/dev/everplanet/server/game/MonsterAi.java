@@ -144,6 +144,23 @@ public final class MonsterAi {
             return;
         }
         double[] p0 = m.settle(now());
+        var grids = s.services().moveGrids().of(s.curMap());
+        if (grids != null) {
+            // WORK.md 4.109: the K client walks only a path whose start and end cells are free on its grid and ignores
+            // the move otherwise -> pick a measured offset whose straight line is free; none (or a blocked start) = stand
+            int g = s.services().moveGrids().gridOf(m.monsterId);
+            for (int tries = 0; tries < 8; tries++) {
+                double[] off = pick(w.offsets());
+                int x1 = r(m.home[0] + off[0]);
+                int y1 = r(m.home[1] + off[1]);
+                if (grids.straightFree(g, p0[0], p0[1], x1, y1)) {
+                    walkLegs(m, gen, w, List.of(new int[] {(int) p0[0], (int) p0[1], x1, y1}), 0);
+                    return;
+                }
+            }
+            s.after(pick(w.waits()), () -> wanderStep(m, gen, w));
+            return;
+        }
         double[] off = pick(w.offsets());
         int x1 = r(m.home[0] + off[0]);
         int y1 = r(m.home[1] + off[1]);

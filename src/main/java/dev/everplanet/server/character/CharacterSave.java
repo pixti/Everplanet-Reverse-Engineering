@@ -133,6 +133,9 @@ public class CharacterSave {
     public String chaOption;
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer chaFlags;
+    /** Java only: open-map flags (MapDb openMapFlagIdx bits set by PuMapOpen), PrChaSelect raw_tail +0 32 B - K player +0xdf8 (hex). */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public String openMapFlags;
     /** Java only: repeatable quests done in the current period, quest -> [count, epoch day, b9 type] (WORK.md 4.66). */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public Map<String, List<Integer>> repeatQuests = new TreeMap<>();

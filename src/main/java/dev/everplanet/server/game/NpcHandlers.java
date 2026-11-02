@@ -79,10 +79,26 @@ public final class NpcHandlers {
                 .register("PuLeaveLog_LevelInfo", (c, b) -> c.game().vitals().onLevelInfo(b));
         // client logs / notifications the T1 server never answered (no S2C class follows them in any T1 capture)
         for (String n : List.of("PuLeaveLog_Position", "PuLeaveLog_Stat", "PuLeaveLog_Login", "PuLeaveLog_SkillStat", "PuLeaveLog_UserCustom",
-                "PuNpcMapPosNotify", "PuMapOpen", "PuCharActivity_Directing", "PuCharActivity_Cancel", "PuCharActivity_SkillPrecast",
+                "PuNpcMapPosNotify", "PuCharActivity_Directing", "PuCharActivity_Cancel", "PuCharActivity_SkillPrecast",
                 "PuCharActivity_UseItem", "PuChangeAutoTargetFix")) {
             d.register(n, (c, b) -> { });
         }
+        // PuMapOpen [u32 map] (T3 3/3, K 0x8b1ed0 after setting the open-map bit itself): stored for the next PrChaSelect
+        d.register("PuMapOpen", (c, b) -> {
+            if (b.length < 8) {
+                return;
+            }
+            GameSession s = c.game();
+            long map = new PacketReader(b, 4).u32();
+            var row = s.data().worldData().catalog().row(map);
+            String idx = row == null ? null : row.path("raw_attrs").path("openMapFlagIdx").asText(null);
+            if (idx == null || !idx.chars().allMatch(Character::isDigit)) {
+                s.log("PuMapOpen map " + map + ": no openMapFlagIdx - nothing stored");
+            } else if (s.player().openMap(Integer.parseInt(idx))) {
+                s.log("PuMapOpen map " + map + ": open-map flag " + idx + " stored");
+                s.save("map open");
+            }
+        });
         // client settings (no answer, T3 3/3 · 5/5 · 1/1): stored and handed back in the next PrChaSelect (WORK.md 4.58)
         d.register("PuSaveKeyActionMap", (c, b) -> {
             if (b.length >= 5 && b[4] == 0) {
