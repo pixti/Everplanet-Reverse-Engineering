@@ -4,7 +4,8 @@ package dev.everplanet.server.character;
  * One buff on the character (group = BuffTable b1, else the buff id; a newer buff of the same group replaces it).
  *
  * <p>Mutable on purpose: the tick and the timer flag are filled in when the buff is re-sent after a zone change.
- * Instances are only touched on the owning session's thread or under the character's monitor.
+ * Instances are only touched by game tasks (under the server-wide game lock, ActiveCharacter) or under the character's
+ * monitor.
  */
 public final class ActiveBuff {
 

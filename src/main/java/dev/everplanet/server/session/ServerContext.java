@@ -10,13 +10,14 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Logger;
 import java.util.random.RandomGenerator;
 
 /**
  * State shared by all connections of one server process (Python reference: ep_server.Shared). Each field is either
- * immutable or thread-safe, so connection threads use it without a global lock; the milestone list is guarded by
- * {@code synchronized}.
+ * immutable or thread-safe; the milestone list is guarded by {@code synchronized}. The character state behind
+ * {@link #character()} is guarded by the server-wide {@link #gameLock()}, which every connection task already holds.
  */
 public final class ServerContext {
 
@@ -71,6 +72,11 @@ public final class ServerContext {
 
     public ActiveCharacter character() {
         return character;
+    }
+
+    /** the server-wide game lock every connection task holds ({@link ActiveCharacter#lock()}, REVIEW 26.1). */
+    public ReentrantLock gameLock() {
+        return character.lock();
     }
 
     public ServerClock clock() {

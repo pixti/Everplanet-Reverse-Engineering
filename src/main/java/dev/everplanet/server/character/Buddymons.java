@@ -10,7 +10,8 @@ import java.util.TreeMap;
  * PetDb maxMyPetsSize 12 with 252020002 버디몬 가방 확장권), the hatcheries (부화기: an egg, its nutrition and the hatching
  * time left), the representative and the summoned pet. The client names pets by their bag slot (pet record +8 = 'slotIdx',
  * K 0x6bf040) and hatcheries by a u64 id (hatchery record +8 = 'phId', K 0x4d0020) = the serial of a 버디몬 부화기 item
- * (ItemClass 122, K 0xacd195) - one hatchery per hatchery item in the bags. Only touched under the character's monitor.
+ * (ItemClass 122, K 0xacd195) - one hatchery per hatchery item in the bags. Only touched under the game lock (ActiveCharacter);
+ * the methods are also {@code synchronized}.
  */
 public final class Buddymons {
 

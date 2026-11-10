@@ -29,6 +29,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,6 +50,8 @@ import java.util.random.RandomGenerator;
 public final class GameServer implements AutoCloseable {
 
     private static final Logger LOG = Logger.getLogger(GameServer.class.getName());
+    /** how long the stop save waits for a running game task (the Windows console close allows about 5 s in all). */
+    private static final Duration STOP_SAVE_WAIT = Duration.ofSeconds(3);
 
     private final ServerSocket serverSocket;
     private final ServerContext context;
@@ -128,7 +131,13 @@ public final class GameServer implements AutoCloseable {
             }
             if (game.save() && game.autosaveSeconds() > 0) {
                 long ms = (long) (game.autosaveSeconds() * 1000);
-                server.autosave.scheduleWithFixedDelay(() -> character.save("autosave"), ms, ms, TimeUnit.MILLISECONDS);
+                server.autosave.scheduleWithFixedDelay(() -> {
+                    try {
+                        character.autosave();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();     // server stop (shutdownNow) while waiting for a game task
+                    }
+                }, ms, ms, TimeUnit.MILLISECONDS);
             }
             LOG.info(String.format("listening on %s:%d (plaintext, key 0), world/game advertised as %s:%d/%d, %d class names, %d handlers, character %d %s",
                     config.host(), socket.getLocalPort(), config.publicHost(), ctx.worldPort(), ctx.gamePort(), names.size(),
@@ -185,9 +194,10 @@ public final class GameServer implements AutoCloseable {
         if (admin != null) {
             admin.close();
         }
+        // the sockets first: a game task blocked in a send then fails and releases the game lock
         connections.forEach(ClientConnection::close);
         autosave.shutdownNow();
-        context.character().save("server stop");
+        context.character().saveFinal("server stop", STOP_SAVE_WAIT);
         LOG.info("milestones reached: " + context.reached());
     }
 }

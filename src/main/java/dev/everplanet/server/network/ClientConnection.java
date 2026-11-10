@@ -18,10 +18,11 @@ import java.io.UncheckedIOException;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.util.HexFormat;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
@@ -32,8 +33,10 @@ import java.util.logging.Logger;
  *
  * <p>Threading - an actor per connection: the reader thread only reads frames and queues them; every request and every
  * timer of the connection (monster AI, buffs, respawns) runs on ONE single-threaded scheduler. Game state of the
- * connection is therefore only touched by one thread at a time and needs no locks. Sending is still guarded by a lock
- * because the reader thread sends PcFirstMessage before the scheduler takes over.
+ * connection is therefore only touched by one thread at a time and needs no locks. Each scheduler task also holds the
+ * server-wide game lock (REVIEW 26.1, see ActiveCharacter): the WORLD and GAME connections share the character, so
+ * their tasks - and the autosave snapshot - run one at a time. Sending is still guarded by a lock because the reader
+ * thread sends PcFirstMessage before the scheduler takes over.
  *
  * <p>Error policy (same as the Python reference): a malformed or unexpected request is logged and the connection is
  * kept; socket errors, a timeout or an impossible frame length end the connection.
@@ -65,8 +68,44 @@ public final class ClientConnection implements Runnable {
         this.dispatcher = dispatcher;
         this.names = names;
         this.id = context.newConnectionId();
-        this.executor = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("conn-" + id + "-game").factory());
+        this.executor = new GameScheduler(Thread.ofVirtual().name("conn-" + id + "-game").factory(), context.gameLock());
         this.game = new GameSession(this, context);
+    }
+
+    /**
+     * The connection's single-threaded scheduler; each task run (each run of a periodic task too) holds the server-wide
+     * game lock ({@link dev.everplanet.server.game.ActiveCharacter#lock()}). The lock is taken at the task boundary,
+     * outside every monitor. ThreadPoolExecutor.runWorker calls afterExecute on the same thread exactly when
+     * beforeExecute returned (also when the task threw), so the hold taken here is always released.
+     */
+    private static final class GameScheduler extends ScheduledThreadPoolExecutor {
+
+        private final ReentrantLock gameLock;
+
+        GameScheduler(ThreadFactory factory, ReentrantLock gameLock) {
+            super(1, factory);
+            this.gameLock = gameLock;
+        }
+
+        @Override
+        protected void beforeExecute(Thread t, Runnable r) {
+            gameLock.lock();
+        }
+
+        @Override
+        protected void afterExecute(Runnable r, Throwable x) {
+            if (!gameLock.isHeldByCurrentThread()) {
+                return;                 // runWorker calls afterExecute again when it threw: the hold is already gone
+            }
+            gameLock.unlock();
+            if (gameLock.isHeldByCurrentThread()) {
+                // a task took the lock without releasing it: release it, or every connection and the autosave stop
+                LOG.severe("game lock still held after a task (" + gameLock.getHoldCount() + " holds) - released");
+                while (gameLock.isHeldByCurrentThread()) {
+                    gameLock.unlock();
+                }
+            }
+        }
     }
 
     @Override

@@ -8,7 +8,8 @@ import java.util.TreeMap;
 /**
  * The monster card book of a character (Java-only save keys {@code cardBook}, {@code cardSlots}): card slots -> cards.
  * A card = MonsterCardTable id, gold flag, accumulated xp (the level follows from the xp, MonsterCardData.level).
- * 25 slots (MonsterCardSetup '25 + 50' up to maxInvenCount 75). Only touched under the character's monitor.
+ * 25 slots (MonsterCardSetup '25 + 50' up to maxInvenCount 75). Only touched under the game lock (ActiveCharacter); the
+ * methods are also {@code synchronized}.
  */
 public final class CardBook {
 

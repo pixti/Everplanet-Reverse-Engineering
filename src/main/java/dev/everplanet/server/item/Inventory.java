@@ -19,7 +19,8 @@ import java.util.TreeMap;
  * 1000 other. Stacking goes onto the first slot of the same item below its max stack, then the first free slot.
  *
  * <p>Thread safety: methods are {@code synchronized}. The game session changes the inventory on its own thread, but
- * saving and the admin channel read it from other threads; one monitor keeps slot and record changes atomic.
+ * saving and the admin channel read it from other threads; one monitor keeps slot and record changes atomic. Changes
+ * that span several objects (money spent + item added) are atomic through the server-wide game lock (ActiveCharacter).
  */
 public final class Inventory {
 

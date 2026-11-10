@@ -73,11 +73,30 @@ public final class CharacterStore {
 
     /** writes the save if it changed since the last write; returns true when a file was written. */
     public boolean save(CharacterSave save, String why) {
-        if (!enabled) {
+        return enabled && write(save, json(save), why);
+    }
+
+    /**
+     * the save file text of a save. The text is a detached copy of the state: {@link #write} of it may run after the
+     * live objects the save still points to (planet maps, hatcheries) changed again.
+     */
+    public String json(CharacterSave save) {
+        try {
+            return MAPPER.writeValueAsString(save);
+        } catch (IOException e) {
+            throw new UncheckedIOException("save of character " + save.charId + " failed", e);
+        }
+    }
+
+    /**
+     * writes the text {@link #json} made of {@code save} if it changed since the last write; returns true when a file
+     * was written. {@code save} is only read for the file name and the log line.
+     */
+    public boolean write(CharacterSave save, String text, String why) {
+        if (!enabled || text == null) {
             return false;
         }
         try {
-            String text = MAPPER.writeValueAsString(save);
             synchronized (writeLock) {
                 if (text.equals(lastWritten)) {
                     return false;

@@ -22,7 +22,8 @@ import java.util.logging.Logger;
  * point (map change, death, quest, ...) and by the autosave.
  *
  * <p>Threading: the game session thread changes it; saving and the admin channel read it. Fields are plain and the
- * public operations that touch several of them are {@code synchronized}, so a save never sees half an update.
+ * public operations that touch several of them are {@code synchronized}, so a save never sees half an update. Changes
+ * spanning several calls or sub-objects are atomic through the server-wide game lock (ActiveCharacter, REVIEW 26.1).
  */
 public final class PlayerCharacter {
 
