@@ -10,8 +10,6 @@ import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
 import org.luaj.vm2.Varargs;
-import org.luaj.vm2.lib.VarArgFunction;
-import org.luaj.vm2.lib.jse.JsePlatform;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -73,25 +71,10 @@ final class MonsterBrains {
         }
     }
 
-    private static final class Fn extends VarArgFunction {
-        private final Function<Varargs, Varargs> f;
-
-        Fn(Function<Varargs, Varargs> f) {
-            this.f = f;
-        }
-
-        @Override
-        public Varargs invoke(Varargs a) {
-            return f.apply(a);
-        }
-    }
-
     private final GameSession s;
-    private Globals globals;
-    private final Map<String, LuaValue> compiled = new HashMap<>();
-    private final Set<String> broken = new HashSet<>();
+    /** the Lua runtime: shared base with the functions below, one environment per script text (REVIEW 26.5). */
+    private final BrainScripts scripts = new BrainScripts(this::hostApi);
     private final Set<Long> failed = new HashSet<>();
-    private Ctx cur;
     private final Map<String, Integer> counts = new HashMap<>();
     private final Set<Long> decided = new HashSet<>();
 
@@ -120,7 +103,7 @@ final class MonsterBrains {
             return false;
         }
         MonsterRecords.Record rec = s.data().combat().record(m.monsterId, s.dungeons().difficulty());
-        return rec != null && rec.lua() != null && !broken.contains(rec.lua());
+        return rec != null && rec.lua() != null && !scripts.broken(rec.lua());
     }
 
     /** runs the monster's makeDecision; null when the script failed (the caller uses the plain rotation). */
@@ -136,15 +119,12 @@ final class MonsterBrains {
         param.set("self", LuaValue.userdataOf(new Unit(m)));
         param.set("combatTarget", LuaValue.userdataOf(PLAYER));
         param.set("tick", LuaValue.valueOf((double) (s.ctx().clock().tickMs() & 0xffffffffL)));
-        cur = c;
         try {
-            fn.call(param);
+            scripts.call(c, () -> fn.call(param));      // restores the outer context afterwards (nested calls)
         } catch (LuaError | IllegalArgumentException | IllegalStateException e) {
             failed.add(m.monsterId);
             s.log(String.format("AI LUA 0x%08X monster %d: script error - plain attacks from now on (%s)", m.inst, m.monsterId, e.getMessage()));
             return null;
-        } finally {
-            cur = null;
         }
         counts.merge(c.out == null ? "NONE" : c.out.kind().name(), 1, Integer::sum);
         decided.add(m.monsterId);
@@ -155,25 +135,9 @@ final class MonsterBrains {
     }
 
     private LuaValue function(String script, long monster) {
-        if (broken.contains(script)) {
-            return null;
-        }
-        LuaValue f = compiled.get(script);
-        if (f != null) {
-            return f;
-        }
         try {
-            Globals g = globals();
-            g.set("makeDecision", LuaValue.NIL);
-            g.load(script, "monster" + monster).call();
-            f = g.get("makeDecision");
-            if (!f.isfunction()) {
-                throw new LuaError("no makeDecision");
-            }
-            compiled.put(script, f);
-            return f;
+            return scripts.function(script, "monster" + monster);
         } catch (LuaError e) {
-            broken.add(script);
             s.log(String.format("AI LUA monster %d: script does not load (%s)", monster, e.getMessage()));
             return null;
         }
@@ -181,11 +145,8 @@ final class MonsterBrains {
 
     // ---- the server functions ---------------------------------------------------------------------------------------
 
-    private Globals globals() {
-        if (globals != null) {
-            return globals;
-        }
-        Globals g = JsePlatform.standardGlobals();
+    /** defines the host functions in the shared base (BrainScripts, once per session). */
+    private void hostApi(Globals g) {
         def(g, "getSkillIdx", a -> {
             Ctx c = ctx(a.arg(1));
             long id = (long) a.arg(2).todouble();
@@ -245,8 +206,8 @@ final class MonsterBrains {
         });
         def(g, "getIParam", a -> param(ctx(a.arg(1)), true, a.arg(2)));
         def(g, "getUParam", a -> param(ctx(a.arg(1)), false, a.arg(2)));
-        def(g, "setIParam", a -> setParam(ctx(a.arg(1)) == null ? null : cur.m, true, a.arg(2), a.arg(3)));
-        def(g, "setUParam", a -> setParam(ctx(a.arg(1)) == null ? null : cur.m, false, a.arg(2), a.arg(3)));
+        def(g, "setIParam", a -> setParam(monster(ctx(a.arg(1))), true, a.arg(2), a.arg(3)));
+        def(g, "setUParam", a -> setParam(monster(ctx(a.arg(1))), false, a.arg(2), a.arg(3)));
         def(g, "setIParamToUnit", a -> {
             Unit u = unit(a.arg(1));
             return setParam(u == null ? null : u.mon(), true, a.arg(2), a.arg(3));
@@ -255,7 +216,7 @@ final class MonsterBrains {
         def(g, "getUnitDis", a -> {
             Unit u1 = unit(a.arg(1));
             Unit u2 = unit(a.arg(2));
-            return LuaValue.valueOf(u1 == null || u2 == null ? 1e9 : dist(cur, u1, u2) / 4);
+            return LuaValue.valueOf(u1 == null || u2 == null ? 1e9 : dist(current(), u1, u2) / 4);   // no context argument
         });
         def(g, "getUnitCurHp", a -> {
             Unit u = unit(a.arg(1));
@@ -354,17 +315,25 @@ final class MonsterBrains {
             }
             return LuaValue.NONE;
         });
-        globals = g;
-        return g;
     }
 
     private static void def(Globals g, String name, Function<Varargs, Varargs> f) {
-        g.set(name, new Fn(f));
+        g.set(name, new BrainScripts.Fn(f));
     }
 
+    /** the context of the running makeDecision (the innermost one); null outside a call. */
+    private Ctx current() {
+        return scripts.current() instanceof Ctx c ? c : null;
+    }
+
+    /** the context argument when it is the running call's; a context kept from another call is ignored. */
     private Ctx ctx(LuaValue v) {
         Object o = v.isuserdata() ? v.touserdata() : null;
-        return o instanceof Ctx c && c == cur ? c : null;
+        return o instanceof Ctx c && c == scripts.current() ? c : null;
+    }
+
+    private static LiveMonster monster(Ctx c) {
+        return c == null ? null : c.m;
     }
 
     private static Unit unit(LuaValue v) {
