@@ -101,6 +101,9 @@ public class CharacterSave {
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public Integer safePinFails;
+    /** Java only: tower reward items the full bags could not take, given at the next reward request (Towers). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public List<Long> towerRewards = new ArrayList<>();
     /** Java only: the 버디몬 (Buddymons). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public SavedBuddymons buddymons;

@@ -86,6 +86,7 @@ public final class CraftHandlers {
 
     /** gemSocket_* / gemSynth_* message codes of the K table (4.82) for the refusals that were not answered before. */
     static final int GEM_NOT_GEM = 553;
+    static final int GEM_CANNOT_ATTACH = 554;
     static final int GEM_SOCKET_FULL = 555;
     static final int GEM_ATTACH_FAILED = 561;
     static final int GEM_NEED_STAR_DUST = 558;
@@ -113,7 +114,7 @@ public final class CraftHandlers {
         Long item = inv.itemAt(slot);
         byte[] rec = inv.recordAt(slot);
         if (item == null || rec == null || !ItemRecord.editable(rec) || s.data().items().maxDurability(item) <= 0) {
-            s.log(what + " slot " + slot + ": no equipment record with a known layout (item " + item + ") - not answered");
+            s.log(what + " slot " + slot + ": no equipment record with a known layout (item " + item + ")");
             return null;
         }
         return new Equip(pc, inv, item, rec, s.data().items().grade(item));
@@ -147,6 +148,7 @@ public final class CraftHandlers {
         long dust = r.u32();
         Equip e = equip(s, slot, "PqEnhanceItem");
         if (e == null) {
+            s.send("PrEnhanceItem", enhanceAnswer(ENHANCE_REFUSED, slot, List.of()), "gen(enhance slot " + slot + " refused 481: no editable equipment)");
             return;
         }
         if (e.inv().locked(slot, java.time.LocalDateTime.now())) {
@@ -244,6 +246,7 @@ public final class CraftHandlers {
         long gem = r.u32();
         Equip e = equip(s, slot, "PqGemAttach");
         if (e == null) {
+            s.send("PrGemAttach", gemAnswer("PrGemAttach", GEM_CANNOT_ATTACH, List.of()), "gen(gem attach slot " + slot + " refused 554: no editable equipment)");
             return;
         }
         if (e.inv().locked(slot, java.time.LocalDateTime.now())) {
@@ -281,6 +284,7 @@ public final class CraftHandlers {
         int idx = r.u8();
         Equip e = equip(s, slot, "PqGemDetach");
         if (e == null) {
+            s.send("PrGemDetach", gemAnswer("PrGemDetach", GEM_NO_GEM_ON_SLOT, List.of()), "gen(gem detach slot " + slot + " refused 573: no editable equipment)");
             return;
         }
         if (e.inv().locked(slot, java.time.LocalDateTime.now())) {

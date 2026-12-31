@@ -192,4 +192,37 @@ class TowerTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("reward items the full bags could not take are saved and given at a later request, without a run too")
+    void owedRewards() throws IOException {
+        dev.everplanet.server.config.ServerConfig.Builder b = TestServers.config(saves);
+        b.game.save = true;
+        long sword = 201311001;
+        try (GameScenario sc = GameScenario.entered(b)) {
+            var pc = sc.server.context().character().get();
+            while (pc.inventory().add(sword, 1).added() > 0) {
+                assertTrue(pc.inventory().countOf(sword) < 1000);
+            }
+            int full = pc.inventory().countOf(sword);
+            pc.setTowerRewards(List.of(sword, TICKET));
+            List<byte[]> got = sc.send(PacketWriter.message("PqGetSpecialDungeonReward"));
+            assertTrue(hex(answer(got, "PrGetSpecialDungeonReward")).startsWith(hash("PrGetSpecialDungeonReward") + "00000000"));
+            assertEquals(1, pc.inventory().countOf(TICKET));
+            assertEquals(List.of(sword), pc.towerRewards(), "the sword is still owed");
+            assertTrue(sc.server.context().character().get() == pc);
+            var data = sc.server.context().services().data();
+            var again = dev.everplanet.server.character.PlayerCharacter.fromSave(pc.toSave(), true, data.chaSelect().templateJob(), data.items(),
+                    data.bagSize(), data.progression());
+            assertEquals(List.of(sword), again.towerRewards(), "owed after a relog");
+
+            int slot = pc.inventory().snapshot().entrySet().stream().filter(e -> e.getKey() >= 200 && e.getValue()[0] == sword).findFirst().orElseThrow().getKey();
+            pc.inventory().remove(slot, 1);
+            sc.send(PacketWriter.message("PqGetSpecialDungeonReward"));
+            assertEquals(full, pc.inventory().countOf(sword));
+            assertEquals(List.of(), pc.towerRewards());
+            assertEquals(hash("PrGetSpecialDungeonReward") + "01000000" + "00".repeat(16),
+                    hex(answer(sc.send(PacketWriter.message("PqGetSpecialDungeonReward")), "PrGetSpecialDungeonReward")), "nothing twice");
+        }
+    }
 }

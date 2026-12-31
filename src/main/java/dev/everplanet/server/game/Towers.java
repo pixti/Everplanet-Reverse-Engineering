@@ -244,16 +244,27 @@ public final class Towers {
         resultSent = true;
         fighting = false;
         long ms = Math.max(0, System.currentTimeMillis() - runStart);
-        PacketWriter w = PacketWriter.message("PdDunTowerResult").wstr(s.player().name()).u32(cleared).u32(ms).u32(faints).u32(pending.size());
-        for (long it : pending) {
+        List<Long> items = owed();
+        PacketWriter w = PacketWriter.message("PdDunTowerResult").wstr(s.player().name()).u32(cleared).u32(ms).u32(faints).u32(items.size());
+        for (long it : items) {
             w.bytes(dev.everplanet.server.item.ItemRecord.create(it, 1, s.data().items().maxDurability(it)));
         }
-        s.send("PdDunTowerResult", w.toBytes(), "gen(tower result: " + cleared + " floors, " + ms + " ms, " + faints + " faints, items " + pending + ")");
+        s.send("PdDunTowerResult", w.toBytes(), "gen(tower result: " + cleared + " floors, " + ms + " ms, " + faints + " faints, items " + items + ")");
     }
 
-    /** PqGetSpecialDungeonReward: the result items into the bags (once). */
+    /** what a reward request gives now: the items earlier full bags could not take, then those of the finished run. */
+    private List<Long> owed() {
+        List<Long> items = new ArrayList<>(s.player().towerRewards());
+        if (resultSent && !rewarded) {
+            items.addAll(pending);
+        }
+        return items;
+    }
+
+    /** PqGetSpecialDungeonReward: the result items into the bags (once), with what earlier requests could not give. */
     void reward() {
-        if (!resultSent || rewarded) {
+        List<Long> items = owed();
+        if (items.isEmpty() && (!resultSent || rewarded)) {
             s.send("PrGetSpecialDungeonReward", PacketWriter.message("PrGetSpecialDungeonReward").u32(1).zeros(16).toBytes(),
                     "gen(special dungeon reward refused: " + (resultSent ? "taken already" : "no result") + ")");
             return;
@@ -261,16 +272,18 @@ public final class Towers {
         List<byte[]> ents = new ArrayList<>();
         List<Long> given = new ArrayList<>();
         List<Long> kept = new ArrayList<>();
-        for (long it : pending) {
+        for (long it : items) {
             var added = s.player().inventory().add(it, 1);
             ents.addAll(added.entries());
             (added.added() > 0 ? given : kept).add(it);
         }
-        // an item the full bags could not take stays pending for a later request: the reward counts as taken only when
-        // every item was given (server invariant - before this, a full bag lost the items). The answer form is unchanged.
-        pending.clear();
-        pending.addAll(kept);
-        rewarded = kept.isEmpty();
+        // an item the full bags could not take is kept in the save for a later request, also after a relog or a new run
+        // (server invariant - a full bag must not lose items). The answer form is unchanged.
+        if (resultSent) {
+            rewarded = true;
+            pending.clear();
+        }
+        s.player().setTowerRewards(kept);
         s.send("PrGetSpecialDungeonReward", StatArchive.inventoryBlock(PacketWriter.message("PrGetSpecialDungeonReward").u32(0), ents, null).toBytes(),
                 "gen(tower reward " + given + (kept.isEmpty() ? "" : ", bags full - kept for a later request: " + kept) + ")");
         s.save("tower reward");

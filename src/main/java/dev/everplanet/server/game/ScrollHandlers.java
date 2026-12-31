@@ -33,8 +33,8 @@ import java.util.Map;
  * </pre>
  * Scroll data (K ItemTable): b37 = success probability x 2^20 (none = always), b63 = enchant part mask (1 << the equip part of
  * K 0x498820, as magic stones) / enhance scroll level gain, b50 = the enchant stats, b61 = 6 bytes, one per item grade:
- * the highest level (enhance scroll: current enhance level, safety scroll: safety count) it can be used up to, 0xff = not for
- * that grade. The scroll is used up whether the roll succeeds or not (the windows' 'warning' text).
+ * the highest current enhancement level of the equipment it can be used on (enhance and safety scrolls alike - K item texts,
+ * '강화 레벨 4 이하' = 04; WORK.md 4.117), 0xff = not for that grade. The scroll is used up whether the roll succeeds or not (the windows' 'warning' text).
  */
 public final class ScrollHandlers {
 
@@ -53,15 +53,12 @@ public final class ScrollHandlers {
     static final int SOCKET_ALREADY_EXTENDED = 560;
     static final int SOCKET_EXTEND_FAILED = 565;
     static final int SOCKET_NOT_IDENTIFIED = 571;
-    static final int UNIDENTIFY_INVALID = 622;
-    static final int UNIDENTIFY_NOT_BAG = 623;
     static final int EXCHANGE_NOT_AVAILABLE = 500;
 
     static final int CLASS_INCREASE_SAFETY = 99;
     static final int CLASS_GEM_SOCKET_EXTEND = 100;
     static final int CLASS_ENCHANT = 101;
     static final int CLASS_ENHANCE_SCROLL = 102;
-    static final int CLASS_UNIDENTIFY = 105;
     static final int CLASS_OVERLAY_ENCHANT = 117;
     /** enhancement levels per grade (EnhanceConst has 20 LevelEntity rows). */
     static final int MAX_ENHANCE_LEVEL = 20;
@@ -138,7 +135,7 @@ public final class ScrollHandlers {
         Inventory inv = s.player().inventory();
         Long item = inv.itemAt(slot);
         byte[] rec = inv.recordAt(slot);
-        if (item == null || rec == null || (rec[0] & 4) == 0 || !ItemRecord.editable(rec)) {
+        if (item == null || rec == null || !ItemRecord.editable(rec)) {
             return null;
         }
         return new Target(inv, item, rec);
@@ -181,7 +178,10 @@ public final class ScrollHandlers {
                     code = s.data().items().maxDurability(item) <= 0 ? ENCHANT_CANNOT
                             : (longField(s.data().items().kRow(scroll), "b63") & partBit(s, item)) == 0 ? ENCHANT_PART_FAIL : 0;
                 }
-                if (code == 0 && rec != null && (rec[0] & 4) == 0) {
+                if (code == 0 && rec == null && overlay && inv.countAt(slot) == 1) {
+                    rec = ItemRecord.create(item, 1, 0);         // overlays without a stone socket get no record until a save
+                }
+                if (code == 0 && rec != null && rec.length > 0 && (rec[0] & 4) == 0) {
                     rec = ItemRecord.withEmptyObject(rec);
                 }
                 if (code == 0 && (rec == null || !ItemRecord.editable(rec))) {
@@ -279,7 +279,8 @@ public final class ScrollHandlers {
     // ---- 강화 실패 보호 횟수 증가 (increase safety) ---------------------------------------------------------------------
 
     /**
-     * safety scroll: safety count +1 with probability b37, up to b61[grade] (474 SafetyFull at the limit, 0xff = 475).
+     * safety scroll: safety count +1 with probability b37 on equipment whose enhancement level is at most b61[grade] (over it
+     * or 0xff = 475; the code is a GUESS). 474 SafetyFull at the largest count K can show (GUESS: no other maximum is known).
      * Needs a revealed count (identified equipment: sub 0x10). Failure = 476 with the scroll used.
      */
     void increaseSafety(GameSession s, byte[] body) {
@@ -299,19 +300,21 @@ public final class ScrollHandlers {
             Target t = target(s, slot);
             JsonNode row = s.data().items().kRow(scroll);
             int safety = t == null ? -1 : ItemRecord.safetyCount(t.record());
+            int level = t == null ? 0 : ItemRecord.enhanceLevel(t.record());
             Integer limit = t == null ? null : gradeLimit(row, s.data().items().grade(t.item()));
-            if (scrollSlot == null || cls == null || cls != CLASS_INCREASE_SAFETY || t == null || safety < 0 || limit != null && limit == 0xff) {
+            if (scrollSlot == null || cls == null || cls != CLASS_INCREASE_SAFETY || t == null || safety < 0
+                    || limit != null && (limit == 0xff || level > limit)) {
                 code = SAFETY_NOT_AVAILABLE;
             } else if (inv.locked(slot, LocalDateTime.now())) {
                 code = ResultCodes.INVEN_LOCKED;
-            } else if (limit != null && safety >= limit) {
+            } else if (safety >= ItemRecord.MAX_SAFETY_COUNT) {
                 code = ENHANCE_SAFETY_FULL;
             } else {
                 code = 0;
             }
             if (code != 0) {
                 s.send("PrIncreaseSafety", slotAnswer("PrIncreaseSafety", code, slot, List.of()),
-                        "gen(increase safety " + scroll + " on slot " + slot + " refused " + code + " (safety " + safety + ", limit " + limit + "))");
+                        "gen(increase safety " + scroll + " on slot " + slot + " refused " + code + " (safety " + safety + ", level " + level + ", limit " + limit + "))");
                 return;
             }
             ents.addAll(inv.remove(scrollSlot, 1).entries());
@@ -387,39 +390,18 @@ public final class ScrollHandlers {
     // ---- 장비 판별 초기화 (unidentify) ----------------------------------------------------------------------------------
 
     /**
-     * the identification is undone (sockets and safety count removed, the 'safety known' flag cleared) so the item can be
-     * identified again. Refused for worn items (623) and for items without identification or with gems (622 - GUESS:
-     * the text names only fixed / unidentified items, gems would otherwise vanish).
+     * always refused, nothing changes and the scroll stays. The K text of the scroll (253902018) says it undoes the identified
+     * base stats and does NOT reset the gem sockets, the safety count, the unbind count, the enhancement level or the potential
+     * options. The server does not generate those base stats and their record field is not known (WORK.md 4.117) - removing the
+     * sockets and the safety count, as before, destroyed what the scroll promises to keep.
      */
     void unidentify(GameSession s, byte[] body) {
         if (body.length < 12) {
             return;
         }
-        PacketReader r = new PacketReader(body, 4);
-        int slot = (int) r.u32();
-        int scrollSlot = (int) r.u32();
-        List<byte[]> ents = new ArrayList<>();
-        synchronized (s.player()) {
-            Inventory inv = s.player().inventory();
-            Long scroll = inv.itemAt(scrollSlot);
-            Integer cls = scroll == null ? null : s.data().items().itemClass(scroll);
-            Target t = target(s, slot);
-            ItemRecord.Sockets so = t == null ? null : ItemRecord.sockets(t.record());
-            int code = slot < Equipment.WORN_SLOTS ? UNIDENTIFY_NOT_BAG
-                    : cls == null || cls != CLASS_UNIDENTIFY || so == null || !so.gems().isEmpty() ? UNIDENTIFY_INVALID
-                    : inv.locked(slot, LocalDateTime.now()) ? ResultCodes.INVEN_LOCKED : 0;
-            if (code != 0) {
-                s.send("PrItemUnidentify", unidentifyAnswer(false, slot, List.of()), "gen(unidentify slot " + slot + " refused " + code + ")");
-                return;
-            }
-            byte[] after = ItemRecord.withoutIdentification(t.record());
-            after = ItemRecord.withFlagsWord(after, ItemRecord.flagsWord(after) & ~ItemRecord.FLAG_SAFETY_KNOWN);
-            ents.addAll(inv.remove(scrollSlot, 1).entries());
-            inv.put(slot, t.item(), 1, after);
-            ents.add(InventoryEntry.update(slot, after));
-        }
-        s.send("PrItemUnidentify", unidentifyAnswer(true, slot, ents), "gen(unidentify slot " + slot + ": sockets / safety removed)");
-        s.save("unidentify");
+        int slot = (int) new PacketReader(body, 4).u32();
+        s.send("PrItemUnidentify", unidentifyAnswer(false, slot, List.of()),
+                "gen(unidentify slot " + slot + " refused: the identified base stats are not implemented)");
     }
 
     // ---- 특별한 교환증 신청 (exchange) ----------------------------------------------------------------------------------

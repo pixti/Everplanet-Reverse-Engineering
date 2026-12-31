@@ -95,6 +95,7 @@ public final class PlayerCharacter {
     private double[] savedPos;
     private String safePin;
     private int safePinFails;
+    private List<Long> towerRewards = List.of();
     private Integer hubOrigin;
     private Integer waypoint;
     private int waypointUses;
@@ -229,6 +230,7 @@ public final class PlayerCharacter {
         c.cardBook.setOpened(Boolean.TRUE.equals(s.cardBookOpened) || !c.cardBook.all().isEmpty());
         c.safePin = s.safePin;
         c.safePinFails = s.safePinFails == null ? 0 : s.safePinFails;
+        c.towerRewards = s.towerRewards == null ? List.of() : List.copyOf(s.towerRewards);
         c.buddymons.load(s.buddymons);
         c.wallet.load(s);
         c.consignments.load(s);
@@ -347,6 +349,7 @@ public final class PlayerCharacter {
         s.cardBookOpened = cardBook.opened() ? Boolean.TRUE : null;
         s.safePin = safePin;
         s.safePinFails = safePinFails > 0 ? safePinFails : null;
+        s.towerRewards = new ArrayList<>(towerRewards);
         s.buddymons = buddymons.saved();
         s.attendance = mailbox.savedDays();
         wallet.save(s);
@@ -791,6 +794,15 @@ public final class PlayerCharacter {
     public synchronized int safePinFailed(boolean wrong) {
         safePinFails = wrong ? safePinFails + 1 : 0;
         return safePinFails;
+    }
+
+    /** tower reward items still owed (the bags were full); saved, so they survive a relog and a new run. */
+    public synchronized List<Long> towerRewards() {
+        return towerRewards;
+    }
+
+    public synchronized void setTowerRewards(List<Long> items) {
+        towerRewards = List.copyOf(items);
     }
 
     /** the wrong safe PIN tries in a row (0 after a right one or a new PIN). */
