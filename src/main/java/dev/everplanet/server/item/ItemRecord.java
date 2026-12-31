@@ -1,5 +1,6 @@
 package dev.everplanet.server.item;
 
+import dev.everplanet.server.protocol.PacketFormatException;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 
@@ -7,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -684,6 +686,40 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         System.arraycopy(rec, rest, out, p + field.length, rec.length - rest);
         out[0] = (byte) (packed == null ? rec[0] & ~flag : rec[0] | flag);
         return out;
+    }
+
+    /**
+     * why the record of a save cannot be used, or null when it is whole. A record that is cut, malformed or longer than its
+     * fields would also shift everything after it in the login packet.
+     */
+    public static String problem(String hex) {
+        try {
+            byte[] rec = HexFormat.of().parseHex(hex);
+            Integer end = parse(rec).end();
+            return end == null ? "cut short or malformed" : end != rec.length ? (rec.length - end) + " B after its end" : null;
+        } catch (IllegalArgumentException | PacketFormatException e) {
+            return e.getMessage();
+        }
+    }
+
+    /** a copy with this stack count (1 = no count field); everything else is kept. */
+    public static byte[] withCount(byte[] rec, int count) {
+        int to = objectOffset(rec);
+        byte[] field = count == 1 ? new byte[0] : new PacketWriter(5).vint(count).toBytes();
+        byte[] out = new byte[5 + field.length + rec.length - to];
+        System.arraycopy(rec, 0, out, 0, 5);
+        System.arraycopy(field, 0, out, 5, field.length);
+        System.arraycopy(rec, to, out, 5 + field.length, rec.length - to);
+        out[0] = (byte) (count == 1 ? rec[0] & ~2 : rec[0] | 2);
+        return out;
+    }
+
+    /**
+     * true when the record says more about a stack than item, count and expiry date: a flags word (bound, locked, times
+     * unbound), a lock date, a serial, an equipment object or the 0x80 field. Such a stack keeps its record when the count changes.
+     */
+    public static boolean marked(byte[] rec) {
+        return rec != null && rec.length > 0 && (rec[0] & 1) != 0 && ((rec[0] & (4 | 8 | 0x20 | 0x80)) != 0 || flagsWord(rec) != 0);
     }
 
     /** a copy with the durability field (sub 4) added to an equipment object that has none; a present one stays as it is. */

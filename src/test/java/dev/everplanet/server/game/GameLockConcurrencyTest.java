@@ -463,7 +463,7 @@ class GameLockConcurrencyTest {
         assertTrue(saveFailures().isEmpty(), () -> saveFailures().toString());
         assertTrue(broken.isEmpty(), () -> broken.size() + " broken saves, first " + broken.get(0));
         assertTrue(saves.get() > 0);
-        assertTrue(ac.save("final"));
+        ac.save("final");             // false when the saver wrote the last change already: the file is checked below
         assertNull(invariantBroken(ac.store().read(pc.charId()), cash0, bag0));
         CharacterSave last = ac.store().read(pc.charId());
         assertEquals(tasks / 6, last.sales.size());

@@ -5,6 +5,7 @@ import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.profession.ProfessionData;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.util.ArrayList;
@@ -122,7 +123,8 @@ public final class ProfessionHandlers {
     /**
      * crafting: the recipe must be known, its profession learned at the recipe level (practice level), the materials in
      * the bags. Materials go, the product (great success by the b9 chance) comes, the profession gains practice XP. A
-     * refusal is logged and answered [0][0] without inventory change (GUESS).
+     * refusal answers its recipe_Produce* code. K 0x7afbf0: code 0 = success (archive applied, 'AcquireItem' sound), any
+     * other code only shows its message - before 4.119 the success carried 1, so the client never showed the product.
      */
     void produce(GameSession s, byte[] body) {
         if (body.length < 8) {
@@ -133,39 +135,53 @@ public final class ProfessionHandlers {
         ProfessionData.Recipe r = data.recipe(id);
         PlayerCharacter pc = s.player();
         String refusal = null;
+        int code = 0;
         if (r == null) {
+            code = ResultCodes.PRODUCE_INVALID_RECIPE;
             refusal = "not in RecipeTable";
         } else if (!pc.professions().knowsRecipe(id)) {
+            code = ResultCodes.PRODUCE_NOT_LEARNED_RECIPE;
             refusal = "recipe not learned";
         } else if (pc.professions().grade(r.profession()) == 0) {
+            code = ResultCodes.PRODUCE_NOT_LEARNED_PROFESSION;
             refusal = "profession " + r.profession() + " not learned";
         } else if (!data.withinGap(r.profession(), r.level(), pc.professions().practice(r.profession())[0])) {
+            code = ResultCodes.PRODUCE_NOT_LEARNED_PROFESSION;
             refusal = "recipe level " + r.level() + " more than levelGap above the practice level " + pc.professions().practice(r.profession())[0];
         } else {
             for (long[] m : r.materials()) {
                 if (pc.inventory().countOf(m[0]) < m[1]) {
+                    code = ResultCodes.PRODUCE_INGREDIENT_INSUFFICIENT;
                     refusal = "material " + m[0] + " x" + m[1] + " missing (have " + pc.inventory().countOf(m[0]) + ")";
                     break;
                 }
             }
         }
+        boolean great = refusal == null && r.greatItem() != 0 && s.rng().nextDouble() < r.greatChance();
+        long item = refusal != null ? 0 : great ? r.greatItem() : r.product();
+        int count = refusal != null ? 0 : great ? r.greatCount() : r.count();
+        if (refusal == null) {
+            dev.everplanet.server.item.Inventory t = pc.inventory().trial();
+            r.materials().forEach(m -> t.removeItem(m[0], (int) m[1]));
+            if (t.addAll(List.of(new long[] {item, count})) != null) {
+                code = ResultCodes.PRODUCE_BAG_FULL;
+                refusal = "no bag room for " + item + " x" + count;
+            }
+        }
         if (refusal != null) {
-            s.send("PrProduceFromRecipe", PacketWriter.message("PrProduceFromRecipe").u32(0).u8(0).zeros(16).toBytes(),
-                    "gen(produce " + id + " refused: " + refusal + ", GUESS form)");
+            s.send("PrProduceFromRecipe", PacketWriter.message("PrProduceFromRecipe").u32(code).u8(0).zeros(16).toBytes(),
+                    "gen(produce " + id + " refused " + code + ": " + refusal + ")");
             return;
         }
         List<byte[]> ents = new ArrayList<>();
         for (long[] m : r.materials()) {
             ents.addAll(pc.inventory().removeItem(m[0], (int) m[1]));
         }
-        boolean great = r.greatItem() != 0 && s.rng().nextDouble() < r.greatChance();
-        long item = great ? r.greatItem() : r.product();
-        int count = great ? r.greatCount() : r.count();
         var ar = pc.inventory().add(item, count);
         ents.addAll(ar.entries());
-        PacketWriter w = PacketWriter.message("PrProduceFromRecipe").u32(1).u8(great ? 1 : 0);
+        PacketWriter w = PacketWriter.message("PrProduceFromRecipe").u32(0).u8(great ? 1 : 0);
         s.send("PrProduceFromRecipe", StatArchive.inventoryBlock(w, ents, null).toBytes(),
-                "gen(produced " + item + " x" + ar.added() + (great ? " GREAT" : "") + " from recipe " + id + ", GUESS form)");
+                "gen(produced " + item + " x" + ar.added() + (great ? " GREAT" : "") + " from recipe " + id + ")");
         s.loot().acquired(item);
         s.reactors().practice(r.profession());
         AchievementHandlers.count(s, AchievementHandlers.PRODUCE_FROM_RECIPE, r.profession(), 1, false);

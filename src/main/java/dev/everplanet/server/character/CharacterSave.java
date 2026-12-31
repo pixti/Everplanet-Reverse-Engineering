@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import dev.everplanet.server.item.ItemRecord;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,6 +38,42 @@ public class CharacterSave {
     public Map<String, Integer> skills = new TreeMap<>();
     public long money;
     public Map<String, String> records = new LinkedHashMap<>();
+    /** Java only: item records that could not be read, kept as they were: slot (or slot#n) -> the text ({@link #isolateBroken}). */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public Map<String, String> brokenRecords = new LinkedHashMap<>();
+
+    /**
+     * moves every item record that cannot be read out of {@link #records}, so one damaged item neither stops the character
+     * from loading nor reaches the client; earlier ones that can be read now go back when their slot is free. Returns a line
+     * for the log per change.
+     */
+    public List<String> isolateBroken() {
+        List<String> log = new ArrayList<>();
+        for (String key : List.copyOf(brokenRecords.keySet())) {
+            String slot = key.replaceFirst("#.*", "");
+            if (!records.containsKey(slot) && slot.matches("\\d{1,6}") && ItemRecord.problem(brokenRecords.get(key)) == null) {
+                records.put(slot, brokenRecords.remove(key));
+                log.add("slot " + slot + ": item record readable again, restored");
+            }
+        }
+        for (String slot : List.copyOf(records.keySet())) {
+            String hex = records.get(slot);
+            String why = hex == null ? "no record" : slot.matches("\\d{1,6}") ? ItemRecord.problem(hex) : "not a slot number";
+            if (why == null) {
+                continue;
+            }
+            records.remove(slot);
+            if (hex != null) {
+                String key = slot;
+                for (int n = 2; brokenRecords.containsKey(key); n++) {
+                    key = slot + "#" + n;
+                }
+                brokenRecords.put(key, hex);
+            }
+            log.add("slot " + slot + ": item record not readable (" + why + "), set aside in broken_records: " + hex);
+        }
+        return log;
+    }
     /** bag tab (200 .. 1200) -> slots added by expansion tickets (absent = none). */
     public Map<String, Integer> bagSlots;
     public List<Integer> completedQuests = new ArrayList<>();
@@ -193,6 +230,9 @@ public class CharacterSave {
         /** packed expiry date of the attachment (ItemRecord.packDate), left out when none. */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public Integer itemExpire;
+        /** exact record (hex) of an attachment with options, left out when none. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public String record;
     }
 
     public static class SavedBuddymons {

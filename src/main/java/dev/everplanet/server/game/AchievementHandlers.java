@@ -5,6 +5,7 @@ import dev.everplanet.server.character.PlayerCharacter;
 import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 
 import java.util.ArrayList;
@@ -220,15 +221,23 @@ public final class AchievementHandlers {
         long achv = new PacketReader(body, 4).u32();
         AchievementData data = s.data().achievements();
         PlayerCharacter pc = s.player();
-        if (!data.known(achv) || !pc.takeAchievementReward(achv)) {
+        if (!data.known(achv) || pc.achievementRewarded(achv)) {
             s.log("PqAchvReceiveReward " + achv + ": unknown or already taken - not answered");
             return;
         }
+        List<AchievementData.Reward> give = data.rewards(achv).stream().filter(rw -> s.data().items().known(rw.item())).toList();
+        Long full = pc.inventory().noRoomFor(give.stream().map(rw -> new long[] {rw.item(), rw.count()}).toList());
+        if (full != null) {
+            // [achv][u32 code][empty archive]: K 0x6d4e30 shows the code's message and does not mark the reward taken
+            int code = ResultCodes.invenFull(pc.inventory().bagFor(full));
+            s.send("PrAchvReceiveReward", PacketWriter.message("PrAchvReceiveReward").u32(achv).u32(code).zeros(16).toBytes(),
+                    "gen(achievement " + achv + " reward refused " + code + ": no bag room for " + full + ")");
+            return;
+        }
+        pc.takeAchievementReward(achv);
         List<byte[]> ents = new ArrayList<>();
-        for (AchievementData.Reward rw : data.rewards(achv)) {
-            if (s.data().items().known(rw.item())) {
-                ents.addAll(pc.inventory().add(rw.item(), rw.count()).entries());
-            }
+        for (AchievementData.Reward rw : give) {
+            ents.addAll(pc.inventory().add(rw.item(), rw.count()).entries());
         }
         s.send("PrAchvReceiveReward", rewardAnswer(achv, ents), "gen(achievement " + achv + " reward, " + ents.size() + " entries)");
         for (long t : data.titles(achv)) {

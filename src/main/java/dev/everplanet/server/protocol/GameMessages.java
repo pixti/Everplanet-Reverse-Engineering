@@ -342,6 +342,11 @@ public final class GameMessages {
         return StatArchive.inventoryBlock(PacketWriter.message("PrShopRebuy").u32(0).u8(3).u32(item).vint(count), entries, null).zeros(5).toBytes();
     }
 
+    /** a refused rebuy: [u32 code][record flags 0][empty archive][u8 0][u32 0] - K 0x7aafb0 shows the code's message. */
+    public static byte[] shopRebuyRefused(int code) {
+        return PacketWriter.message("PrShopRebuy").u32(code).u8(0).zeros(16).zeros(5).toBytes();
+    }
+
     /** PrInvenUse [u8 1][u32 slot][u8 1][inventory]. */
     public static byte[] invenUse(long slot, List<byte[]> entries) {
         if (entries.isEmpty()) {
@@ -386,6 +391,19 @@ public final class GameMessages {
     public static byte[] questAccept(long quest, List<byte[]> entries) {
         PacketWriter w = PacketWriter.message("PrQuestAccept").u32(quest).u32(0).u32(0);
         return (entries.isEmpty() ? w.zeros(16) : StatArchive.inventoryBlock(w, entries, null)).toBytes();
+    }
+
+    /**
+     * a refused accept: [quest][u32 code][u32 item][empty archive]. K 0x6d2350 (code != 0) does not add the quest and shows
+     * the code's message; 246 names the bag tab of {@code item}. WORK.md 4.91 had this wrong (no result field).
+     */
+    public static byte[] questAcceptRefused(long quest, int code, long item) {
+        return PacketWriter.message("PrQuestAccept").u32(quest).u32(code).u32(item).zeros(16).toBytes();
+    }
+
+    /** a refused report: [npc][quest][u32 code][u32 item][empty archive] - K 0x6d2ac0, 267 names the bag tab of {@code item}. */
+    public static byte[] questReportRefused(long npc, long quest, int code, long item) {
+        return PacketWriter.message("PrQuestReport").u32(npc).u32(quest).u32(code).u32(item).zeros(16).toBytes();
     }
 
     /** PdQuestUpdateMission (24 B) [quest][mission][u32 1][previous][new]. */

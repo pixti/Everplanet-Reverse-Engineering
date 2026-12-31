@@ -197,6 +197,9 @@ class ScrollHandlersTest {
         put(SWORD, 0, 2);
         lock();
         refused(ans + u32(148) + u32(SLOT) + EMPTY_INVENTORY, "PqEnhanceScroll", scroll, SLOT, ENHANCE);
+        put(SWORD, 0, 2);
+        inv().lock(scroll, ItemRecord.packDate(LocalDateTime.now().plusDays(2)));       // the scroll itself is locked
+        refused(ans + u32(148) + u32(SLOT) + EMPTY_INVENTORY, "PqEnhanceScroll", scroll, SLOT, ENHANCE);
     }
 
     @Test

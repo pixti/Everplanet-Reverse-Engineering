@@ -12,6 +12,12 @@ public final class ResultCodes {
     public static final int NOT_ENOUGH_MONEY = 18;
     public static final int ZONE_ENTER_NOT_EXIST = 21;
     public static final int CANNOT_WHEN_DEAD = 23;
+    /** recipe_ProduceInvalidRecipe .. recipe_ProduceBagFull. */
+    public static final int PRODUCE_INVALID_RECIPE = 41;
+    public static final int PRODUCE_NOT_LEARNED_PROFESSION = 42;
+    public static final int PRODUCE_NOT_LEARNED_RECIPE = 43;
+    public static final int PRODUCE_INGREDIENT_INSUFFICIENT = 44;
+    public static final int PRODUCE_BAG_FULL = 45;
     public static final int INVEN_LOCKED = 148;
     public static final int INVEN_FULL = 149;
     public static final int INVEN_MAX_STACK = 157;
@@ -28,6 +34,8 @@ public final class ResultCodes {
             default -> INVEN_FULL;
         };
     }
+    public static final int QUEST_CANNOT_ACCEPT_INVEN_FULL = 246;
+    public static final int QUEST_CANNOT_REPORT_INVEN_FULL = 267;
     public static final int PLANET_CANNOT_MOVE_WHEN_DEAD = 273;
     public static final int PLANET_CHAR_NOT_FOUND = 283;
     public static final int PLANET_NOT_IN_PLANET = 285;

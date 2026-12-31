@@ -22,17 +22,23 @@ public final class Mailbox {
     public static final int EXPIRE_DAYS = 30;
     private static final LocalDate DAY_ZERO = LocalDate.of(1900, 1, 1);
 
-    /** one post; {@code item} 0 = no attachment; {@code itemExpire} = the attachment's packed expiry date (ItemRecord), or null. */
+    /** one post; {@code item} 0 = no attachment; {@code itemExpire} = the attachment's packed expiry date (ItemRecord), or null;
+     *  {@code record} = the exact record (hex) of an attachment with options, or null. */
     public record Post(int id, String sender, String title, String body, long sent, long expire, boolean read, long item, int count,
-                       Integer itemExpire) {
+                       Integer itemExpire, String record) {
+
+        public Post(int id, String sender, String title, String body, long sent, long expire, boolean read, long item, int count,
+                    Integer itemExpire) {
+            this(id, sender, title, body, sent, expire, read, item, count, itemExpire, null);
+        }
 
         Post withRead() {
-            return new Post(id, sender, title, body, sent, expire, true, item, count, itemExpire);
+            return new Post(id, sender, title, body, sent, expire, true, item, count, itemExpire, record);
         }
 
         Post withTaken(int n) {
             return n >= count ? new Post(id, sender, title, body, sent, expire, read, 0, 0, null)
-                    : new Post(id, sender, title, body, sent, expire, read, item, count - n, itemExpire);
+                    : new Post(id, sender, title, body, sent, expire, read, item, count - n, itemExpire, record);
         }
     }
 
@@ -52,6 +58,12 @@ public final class Mailbox {
 
     /** the same with an attachment expiry date (packed, null = none). */
     public synchronized Post add(String sender, String title, String body, long item, int count, Integer itemExpire, LocalDateTime now) {
+        return add(sender, title, body, item, count, itemExpire, null, now);
+    }
+
+    /** the same with the attachment's exact record (null = a plain item). */
+    public synchronized Post add(String sender, String title, String body, long item, int count, Integer itemExpire, byte[] record,
+                                 LocalDateTime now) {
         int id = 1;
         while (posts.containsKey(id)) {
             id++;
@@ -59,7 +71,8 @@ public final class Mailbox {
         if (id > 255) {
             return null;
         }
-        Post p = new Post(id, sender, title, body, wireTime(now), wireTime(now.plusDays(EXPIRE_DAYS)), false, item, count, itemExpire);
+        Post p = new Post(id, sender, title, body, wireTime(now), wireTime(now.plusDays(EXPIRE_DAYS)), false, item, count, itemExpire,
+                record == null ? null : java.util.HexFormat.of().formatHex(record));
         posts.put(id, p);
         return p;
     }
@@ -128,7 +141,7 @@ public final class Mailbox {
         attended.clear();
         if (saved != null) {
             for (CharacterSave.SavedPost s : saved) {
-                posts.put(s.id, new Post(s.id, s.sender, s.title, s.body, s.sent, s.expire, s.read, s.item, s.count, s.itemExpire));
+                posts.put(s.id, new Post(s.id, s.sender, s.title, s.body, s.sent, s.expire, s.read, s.item, s.count, s.itemExpire, s.record));
             }
         }
         if (days != null) {
@@ -150,6 +163,7 @@ public final class Mailbox {
             s.item = p.item();
             s.count = p.count();
             s.itemExpire = p.itemExpire();
+            s.record = p.record();
             out.add(s);
         }
         return out;

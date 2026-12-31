@@ -418,12 +418,11 @@ public final class PetHandlers {
                 refuse(s, "PrPetPresentGet", "reward " + idx + (p == null ? " no pet" : " 친밀도 " + p.intimacy + " day " + p.presentDay), 0);
                 return;
             }
-            Inventory.AddResult a = pc.inventory().add(w.item(), w.count());
-            if (a.added() <= 0) {
+            if (pc.inventory().noRoomFor(List.of(new long[] {w.item(), w.count()})) != null) {
                 refuse(s, "PrPetPresentGet", "bag full for " + w.item(), 0);
                 return;
             }
-            inv = new ArrayList<>(a.entries());
+            inv = new ArrayList<>(pc.inventory().add(w.item(), w.count()).entries());
             p.presentDay = today;
         }
         ok(s, "PrPetPresentGet", inv, false, false, List.of(StatArchive.petPut(4, slot, s.pets().record(slot, p))), "reward " + idx + " item " + w.item() + " x" + w.count() + " from slot " + slot);
@@ -552,6 +551,13 @@ public final class PetHandlers {
             if (pr == null || p.grade < pr.grade() || p.intimacy < Math.max(d.produceIntimacy(), pr.intimacy()) || !mats) {
                 refuse(s, "PrPetProduce", "slot " + slot + " line " + idx + (p == null ? " no pet" : " grade " + p.grade + " 친밀도 " + p.intimacy)
                         + (pr == null ? "" : " needs grade " + pr.grade() + " 친밀도 " + pr.intimacy() + (mats ? "" : " + materials")), 0);
+                return;
+            }
+            Inventory t = bag.trial();
+            pr.materials().forEach(m -> t.removeItem(m[0], (int) m[1]));
+            Long full = t.addAll(pr.items());
+            if (full != null) {
+                refuse(s, "PrPetProduce", "slot " + slot + " line " + idx + " no bag room for " + full, 0);
                 return;
             }
             for (long[] m : pr.materials()) {

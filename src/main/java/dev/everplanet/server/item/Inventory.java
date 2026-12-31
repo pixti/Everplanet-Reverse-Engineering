@@ -43,6 +43,17 @@ public final class Inventory {
             this(item, count, record);
             this.expire = expire;
         }
+
+        /** changes the count; a marked record (bound, locked ... - ItemRecord.marked) follows it, a plain one is dropped. */
+        void recount(int n) {
+            count = n;
+            record = n > 0 && ItemRecord.marked(record) ? ItemRecord.withCount(record, n) : null;
+        }
+
+        /** true when plain items with this expiry date may be added to the stack: the same date and no marks of its own. */
+        boolean plainLike(Integer date) {
+            return Objects.equals(expire, date) && !ItemRecord.marked(record);
+        }
     }
 
     /** result of {@link #add}: entries for the client and how many were actually stored (0 = bags full). */
@@ -255,7 +266,7 @@ public final class Inventory {
         long room = 0;
         for (int s = bag; s < bag + bagSize(bag) && room < n; s++) {
             Stack e = slots.get(s);
-            room += e == null ? cap : e.item == item && e.expire == null ? Math.max(0, cap - e.count) : 0;
+            room += e == null ? cap : e.item == item && e.plainLike(null) ? Math.max(0, cap - e.count) : 0;
         }
         return room >= n;
     }
@@ -276,11 +287,10 @@ public final class Inventory {
         int bag = bagFor(item);
         for (int s = bag; s < bag + bagSize(bag); s++) {
             Stack e = slots.get(s);
-            if (left > 0 && e != null && e.item == item && e.count < cap && Objects.equals(e.expire, expire)) {
+            if (left > 0 && e != null && e.item == item && e.count < cap && e.plainLike(expire)) {
                 int n = Math.min(cap - e.count, left);
-                e.count += n;
+                e.recount(e.count + n);
                 left -= n;
-                e.record = null;
                 out.add(expire == null ? InventoryEntry.set(s, item, e.count) : InventoryEntry.setRecord(s, recordOf(e)));
             }
         }
@@ -317,6 +327,31 @@ public final class Inventory {
         return new AddResult(out, count - left);
     }
 
+    /** a copy of the slots to try a change on: what fits here fits in the real bags (the same {@link #add} / {@link #remove} rules). */
+    public synchronized Inventory trial() {
+        Inventory t = new Inventory(data, bagSize);
+        t.extraSlots.putAll(extraSlots);
+        t.job = job;
+        t.money = money;
+        slots.forEach((s, e) -> t.slots.put(s, new Stack(e.item, e.count, e.record == null ? null : e.record.clone(), e.expire)));
+        return t;
+    }
+
+    /** adds every {item, count}; the first item that does not fit completely, or null when all fit (meant for a {@link #trial}). */
+    public synchronized Long addAll(List<long[]> give) {
+        for (long[] g : give) {
+            if (add(g[0], (int) g[1]).added() < g[1]) {
+                return g[0];
+            }
+        }
+        return null;
+    }
+
+    /** the first {item, count} of the list the bags cannot take together with the ones before it, or null; nothing changes. */
+    public Long noRoomFor(List<long[]> give) {
+        return trial().addAll(give);
+    }
+
     /** removes up to n from a slot. */
     public synchronized RemoveResult remove(int slot, int n) {
         Stack e = slots.get(slot);
@@ -324,8 +359,7 @@ public final class Inventory {
             return new RemoveResult(null, 0, List.of());
         }
         int k = Math.min(n, e.count);
-        e.count -= k;
-        e.record = null;                                  // count changed: the stored record no longer applies
+        e.recount(e.count - k);
         if (e.count <= 0) {
             slots.remove(slot);
         }
@@ -546,6 +580,9 @@ public final class Inventory {
             if (b != null && !Objects.equals(a.expire, b.expire)) {
                 return refuse("split onto a stack with another expiry date");
             }
+            if (b != null && (ItemRecord.marked(a.record) || ItemRecord.marked(b.record))) {
+                return refuse("split between stacks with their own bound / lock marks");
+            }
             if (b != null && b.count + n > data.maxStack(b.item)) {
                 return refuse("split over the stack limit " + data.maxStack(b.item));
             }
@@ -567,13 +604,11 @@ public final class Inventory {
             slots.put(to, a);
         } else {
             if (b != null) {
-                b.count += n;
-                b.record = null;
+                b.recount(b.count + n);
             } else {
-                slots.put(to, new Stack(a.item, n, null, a.expire));
+                slots.put(to, new Stack(a.item, n, ItemRecord.marked(a.record) ? ItemRecord.withCount(a.record, n) : null, a.expire));
             }
-            a.count -= n;
-            a.record = null;
+            a.recount(a.count - n);
         }
         return new MoveResult(InventoryEntry.move(from, to, n, ia, ib), ia, ib, null);
     }
@@ -712,6 +747,11 @@ public final class Inventory {
         while (rebuy.size() > REBUY_MAX) {
             rebuy.remove(0);
         }
+    }
+
+    /** {item, count} at the client's list index, which stays in the list; null = no such entry. */
+    public synchronized long[] rebuyAt(int index) {
+        return index >= 0 && index < rebuy.size() ? rebuy.get(index).clone() : null;
     }
 
     /** removes and returns {item, count} at the client's list index, or null. */

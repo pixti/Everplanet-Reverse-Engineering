@@ -61,8 +61,16 @@ public final class MagicStoneHandlers {
         return StatArchive.inventoryBlock(PacketWriter.message(cls).u32(code), entries, null);
     }
 
-    private static void refuse(GameSession s, String cls, int code, String why) {
-        s.send(cls, answer(cls, code, List.of()).toBytes(), "gen(" + cls + " refused " + code + ": " + why + ")");
+    private static void refuse(GameSession s, String cls, int code, int slot, String why) {
+        // PrMagicStoneUpgrade has [u32 result][u32 slot] and PrDecomposeMagicStone an item record before the archive (K readers
+        // 0x61b760 / 0x614080): both refusals were too short for the reader before 4.119
+        PacketWriter w = PacketWriter.message(cls).u32(code);
+        if ("PrMagicStoneUpgrade".equals(cls)) {
+            w.u32(0).u32(slot);
+        } else if ("PrDecomposeMagicStone".equals(cls)) {
+            w.u8(0);
+        }
+        s.send(cls, StatArchive.inventoryBlock(w, List.of(), null).toBytes(), "gen(" + cls + " refused " + code + ": " + why + ")");
     }
 
     static boolean isStone(GameSession s, Long item) {
@@ -119,7 +127,7 @@ public final class MagicStoneHandlers {
             int code = n != 1 || item == null || rec == null ? CANNOT_ATTACH : !isStone(s, st) ? NOT_MAGIC_STONE : part == 0 ? SOCKET_NOT_ENOUGH
                     : (stoneParts(s, st) & part) == 0 ? STONE_TYPE_NOT_MATCH : inv.locked(slot, java.time.LocalDateTime.now()) ? ResultCodes.INVEN_LOCKED : 0;
             if (code != 0) {
-                refuse(s, "PrMagicStoneAttach", code, "stone " + st + " @" + stoneSlot + " on " + item + " @" + slot);
+                refuse(s, "PrMagicStoneAttach", code, slot, "stone " + st + " @" + stoneSlot + " on " + item + " @" + slot);
                 return;
             }
             stone = st;
@@ -147,14 +155,13 @@ public final class MagicStoneHandlers {
             stone = inv.itemAt(slot);
             MagicStoneData.Upgrade u = stone == null ? null : d.upgrade(MagicStoneData.grade(stone));
             if (!isStone(s, stone) || u == null) {
-                refuse(s, "PrMagicStoneUpgrade", UPGRADE_INVALID, "slot " + slot + " item " + stone);
+                refuse(s, "PrMagicStoneUpgrade", UPGRADE_INVALID, slot, "slot " + slot + " item " + stone);
                 return;
             }
             if (inv.countOf(u.requireItem()) < u.requireCount()) {
-                refuse(s, "PrMagicStoneUpgrade", UPGRADE_NO_REQUIREMENT, "needs " + u.requireCount() + " x " + u.requireItem());
+                refuse(s, "PrMagicStoneUpgrade", UPGRADE_NO_REQUIREMENT, slot, "needs " + u.requireCount() + " x " + u.requireItem());
                 return;
             }
-            ents.addAll(inv.removeItem(u.requireItem(), u.requireCount()));
             double roll = s.rng().nextDouble();
             int grade = MagicStoneData.grade(stone);
             if (roll < u.up()) {
@@ -174,7 +181,23 @@ public final class MagicStoneHandlers {
                 after = stone;
                 result = UPGRADE_SAME;
             }
-            if (result == UPGRADE_BREAK) {
+            // one stone of a stack changes: the others stay in the slot, the changed one goes to another (before 4.119 it
+            // replaced the whole stack)
+            boolean split = result != UPGRADE_BREAK && after != stone && inv.countAt(slot) > 1;
+            if (split) {
+                Inventory t = inv.trial();
+                t.removeItem(u.requireItem(), u.requireCount());
+                t.remove(slot, 1);
+                if (t.addAll(List.of(new long[] {after, 1})) != null) {
+                    refuse(s, "PrMagicStoneUpgrade", ResultCodes.invenFull(inv.bagFor(after)), slot, "no bag slot for " + after + " out of a stack");
+                    return;
+                }
+            }
+            ents.addAll(inv.removeItem(u.requireItem(), u.requireCount()));
+            if (split) {
+                ents.addAll(inv.remove(slot, 1).entries());
+                ents.addAll(inv.add(after, 1).entries());
+            } else if (result == UPGRADE_BREAK) {
                 ents.addAll(inv.remove(slot, 1).entries());
             } else if (after != stone) {
                 // the same slot keeps the stone (a remove + add crashed the K client: its upgrade window holds the slot)
@@ -203,10 +226,16 @@ public final class MagicStoneHandlers {
         synchronized (s.player()) {
             stone = inv.itemAt(slot);
             if (!isStone(s, stone)) {
-                refuse(s, "PrDecomposeMagicStone", NOT_MAGIC_STONE, "slot " + slot + " item " + stone);
+                refuse(s, "PrDecomposeMagicStone", NOT_MAGIC_STONE, slot, "slot " + slot + " item " + stone);
                 return;
             }
             n = d.decomposeCount(s.rng());
+            Inventory t = inv.trial();
+            t.remove(slot, 1);
+            if (t.addAll(List.of(new long[] {d.decomposeReward(), n})) != null) {
+                refuse(s, "PrDecomposeMagicStone", ResultCodes.invenFull(inv.bagFor(d.decomposeReward())), slot, "no bag room for " + n + " x " + d.decomposeReward());
+                return;
+            }
             ents.addAll(inv.remove(slot, 1).entries());
             Inventory.AddResult a = inv.add(d.decomposeReward(), n);
             ents.addAll(a.entries());
@@ -244,7 +273,7 @@ public final class MagicStoneHandlers {
                     : od.expireCheck() && inv.expireAt(slot) != null ? OVERLAY_CANNOT_EXPIRE_SET
                     : inv.locked(slot, java.time.LocalDateTime.now()) ? ResultCodes.INVEN_LOCKED : 0;
             if (code != 0) {
-                refuse(s, "PrDecomposeOverlayItem", code, "item " + item + " @" + slot);
+                refuse(s, "PrDecomposeOverlayItem", code, slot, "item " + item + " @" + slot);
                 return;
             }
             int n = MagicStoneData.pick(od.stoneCounts(), s.rng());
@@ -256,6 +285,15 @@ public final class MagicStoneHandlers {
                 }
             }
             dust = MagicStoneData.pick(od.dustCounts(), s.rng());
+            List<long[]> give = new ArrayList<>();
+            stones.forEach(st -> give.add(new long[] {st, 1}));
+            give.add(new long[] {MagicStoneData.DUST, dust});
+            Inventory t = inv.trial();
+            t.remove(slot, 1);
+            if (t.addAll(give) != null) {
+                refuse(s, "PrDecomposeOverlayItem", OVERLAY_INVEN_NOT_ENOUGH, slot, "no bag room for stones " + stones + " + " + dust + " dust");
+                return;
+            }
             ents.addAll(inv.remove(slot, 1).entries());
             for (long st : stones) {
                 ents.addAll(inv.add(st, 1).entries());
@@ -292,7 +330,7 @@ public final class MagicStoneHandlers {
             int code = mc == null || mc != ITEM_CLASS_STONE_MOVER || src == null || dst == null || from == to ? CANNOT_ATTACH
                     : stone == null ? NOT_MAGIC_STONE : part == 0 || overlayPart(s, src) != part ? STONE_TYPE_NOT_MATCH : 0;
             if (code != 0) {
-                refuse(s, "PrMagicStoneMove", code, "mover " + mover + " from " + src + " @" + from + " to " + dst + " @" + to + " stone " + stone);
+                refuse(s, "PrMagicStoneMove", code, from, "mover " + mover + " from " + src + " @" + from + " to " + dst + " @" + to + " stone " + stone);
                 return;
             }
             ents.addAll(inv.remove(moverSlot, 1).entries());

@@ -245,7 +245,7 @@ public final class ScrollHandlers {
                 code = ENHANCE_NOT_SCROLL;
             } else if (t == null || s.data().items().maxDurability(t.item()) <= 0) {
                 code = CraftHandlers.ENHANCE_REFUSED;
-            } else if (inv.locked(slot, LocalDateTime.now())) {
+            } else if (inv.locked(slot, LocalDateTime.now()) || inv.locked(scrollSlot, LocalDateTime.now())) {
                 code = ResultCodes.INVEN_LOCKED;
             } else if (limit != null && (limit == 0xff || level > limit)) {
                 code = ENHANCE_SCROLL_LEVEL_EXCESS;

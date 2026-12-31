@@ -477,6 +477,7 @@ public final class Dungeons {
                     ents.addAll(r.entries());
                     got.add("item " + it.item() + (exp == null ? "" : " until " + ItemRecord.unpackDate(exp)));
                 }
+                MailHandlers.postRest(s, it.item(), 1 - r.added(), exp, null);
                 break;                                          // one equipment item at most (T1 1/1)
             }
         }
@@ -498,6 +499,8 @@ public final class Dungeons {
                 if (slot != null) {
                     ents.add(dev.everplanet.server.item.InventoryEntry.setRecord(slot, rec));
                     got.add("item " + d.item() + " preset " + d.preset() + " (" + w.type() + ")");
+                } else {
+                    MailHandlers.postRest(s, d.item(), 1, null, rec);
                 }
             } else {
                 Inventory.AddResult r = inv.add(d.item(), 1);
@@ -505,6 +508,7 @@ public final class Dungeons {
                     ents.addAll(r.entries());
                     got.add("item " + d.item() + " (" + w.type() + ")");
                 }
+                MailHandlers.postRest(s, d.item(), 1 - r.added(), null, null);
             }
         }
         if (t.seed() != null) {
@@ -513,6 +517,7 @@ public final class Dungeons {
                 ents.addAll(r.entries());
                 got.add("star seed " + t.seed());
             }
+            MailHandlers.postRest(s, t.seed(), 1 - r.added(), null, null);
         }
         if (!ents.isEmpty()) {
             s.send("PdStatArchive", StatArchive.inventory(s.playerId(), ents), "gen(dungeon reward " + String.join(", ", got) + ")");

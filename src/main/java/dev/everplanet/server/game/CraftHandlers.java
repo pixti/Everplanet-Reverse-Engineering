@@ -96,6 +96,11 @@ public final class CraftHandlers {
     static final int DECOMPOSE_NOT_AVAILABLE = 487;
     static final int DECOMPOSE_INVEN_FULL = 489;
 
+    /** a refused synthesis: the K window 0x8e56b0 shows the code's own message and applies no archive (K 0x7b5470). */
+    static byte[] synthRefused(int code) {
+        return PacketWriter.message("PdGemSynth").u32(code).u32(0).zeros(16).toBytes();
+    }
+
     static byte[] synthAnswer(long result, List<byte[]> entries) {
         return StatArchive.inventoryBlock(PacketWriter.message("PdGemSynth").u32(0).u32(result), entries, null).toBytes();
     }
@@ -388,18 +393,30 @@ public final class CraftHandlers {
                 break;
             }
         }
+        int grade = Math.min(13, top + change);
+        List<Long> candidates = craft.gemsOf(CraftData.gemFamily(a), grade);
+        boolean failed = change < 0 || candidates.isEmpty();
+        long result = failed ? a : candidates.get(s.rng().nextInt(candidates.size()));
+        if (!failed) {                             // tried first: a full bag took the gems, dust and money for nothing
+            Inventory t = inv.trial();
+            takeDust(t, cost.starDust());
+            t.remove(slotA, 1);
+            t.remove(slotB, 1);
+            if (t.addAll(List.of(new long[] {result, 1})) != null) {
+                int code = ResultCodes.invenFull(inv.bagFor(result));
+                s.send("PdGemSynth", synthRefused(code), "gen(gem synthesis " + a + " + " + b + " refused " + code + ": no bag slot for " + result + ")");
+                return;
+            }
+        }
         List<byte[]> ents = new ArrayList<>();
         ents.add(inv.moneyDelta(-cost.money()));
         ents.addAll(takeDust(inv, cost.starDust()));
-        int grade = Math.min(13, top + change);
-        List<Long> candidates = craft.gemsOf(CraftData.gemFamily(a), grade);
-        if (change < 0 || candidates.isEmpty()) {
+        if (failed) {
             ents.addAll(inv.remove(slotB, 1).entries());
             s.send("PdGemSynth", synthAnswer(a, ents), "gen(gem synthesis " + a + " + " + b + " failed (change " + change + "), material B lost - GUESS)");
             s.save("gem synthesis");
             return;
         }
-        long result = candidates.get(s.rng().nextInt(candidates.size()));
         ents.addAll(inv.remove(slotA, 1).entries());
         ents.addAll(inv.remove(slotB, 1).entries());
         ents.addAll(inv.add(result, 1).entries());

@@ -64,7 +64,9 @@ public final class CharacterStore {
             return null;
         }
         try {
-            return MAPPER.readValue(p.toFile(), CharacterSave.class);
+            CharacterSave save = MAPPER.readValue(p.toFile(), CharacterSave.class);
+            save.isolateBroken().forEach(l -> LOG.warning("SAVE " + p.getFileName() + " " + l));
+            return save;
         } catch (IOException e) {
             LOG.warning("SAVE " + p + " unreadable: " + e.getMessage());
             return null;

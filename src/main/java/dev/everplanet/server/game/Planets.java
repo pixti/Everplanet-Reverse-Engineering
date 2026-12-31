@@ -416,7 +416,7 @@ public final class Planets {
     /**
      * PqPlanetAreaCommand [u32 area][char16 'harvest'] on a grown field (planted + the crop's steps): the quality's
      * CropResultItem lines, PdPracticeProfession of 경작 (9), the field cleared (T3 order: achievement, practice, field,
-     * answer). Quality GUESS: watered at least once -> Superb (T3 1 water -> Superb 3 / 4 / 3), else Fair.
+     * answer); true when it was answered (also the full bag refusal). Quality GUESS: watered at least once -> Superb (T3 1 water -> Superb 3 / 4 / 3), else Fair.
      */
     private boolean harvest() {
         Map<String, Object> f = field();
@@ -426,11 +426,22 @@ public final class Planets {
             return false;
         }
         var lines = num(f, "waters") > 0 ? crop.superb() : crop.fair();
-        List<byte[]> ents = new java.util.ArrayList<>();
+        List<long[]> give = new java.util.ArrayList<>();
         for (var r : lines) {
             if (s.rng().nextDouble() < r.chance()) {
-                ents.addAll(pc().inventory().add(r.item(), r.min() + s.rng().nextInt(r.max() - r.min() + 1)).entries());
+                give.add(new long[] {r.item(), r.min() + s.rng().nextInt(r.max() - r.min() + 1)});
             }
+        }
+        Long full = pc().inventory().noRoomFor(give);
+        if (full != null) {                       // the crop stays; K 0x7a86f0 shows the code's message
+            int code = ResultCodes.invenFull(pc().inventory().bagFor(full));
+            s.send("PrPlanetAreaCommand", PacketWriter.message("PrPlanetAreaCommand").u32(code).zeros(16).toBytes(),
+                    "gen(harvest " + crop.name() + " refused " + code + ": no bag room for " + full + ")");
+            return true;
+        }
+        List<byte[]> ents = new java.util.ArrayList<>();
+        for (long[] g : give) {
+            ents.addAll(pc().inventory().add(g[0], (int) g[1]).entries());
         }
         AchievementHandlers.count(s, 36, 0, 1, false);
         s.reactors().practice(9);
@@ -861,6 +872,8 @@ public final class Planets {
         }
         if (g != null) {
             Inventory.AddResult ar = c.inventory().add(g[0], (int) g[1], ItemExpiry.packed(data().dailyGiftExpire(idx), LocalDateTime.now()));
+            Integer until = ItemExpiry.packed(data().dailyGiftExpire(idx), LocalDateTime.now());
+            MailHandlers.postRest(s, g[0], (int) g[1] - ar.added(), until, null);
             if (ar.added() > 0 && r != null) {
                 r.pendingInv.addAll(ar.entries());
                 r.pendingWhy = (r.pendingWhy + " daily gift " + g[0] + " x" + ar.added()).strip();

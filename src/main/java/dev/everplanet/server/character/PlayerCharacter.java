@@ -95,6 +95,7 @@ public final class PlayerCharacter {
     private double[] savedPos;
     private String safePin;
     private int safePinFails;
+    private Map<String, String> brokenRecords = Map.of();
     private List<Long> towerRewards = List.of();
     private Integer hubOrigin;
     private Integer waypoint;
@@ -229,6 +230,7 @@ public final class PlayerCharacter {
         c.cardBook.load(s.cardBook, s.cardSlots);
         c.cardBook.setOpened(Boolean.TRUE.equals(s.cardBookOpened) || !c.cardBook.all().isEmpty());
         c.safePin = s.safePin;
+        c.brokenRecords = new LinkedHashMap<>(s.brokenRecords);
         c.safePinFails = s.safePinFails == null ? 0 : s.safePinFails;
         c.towerRewards = s.towerRewards == null ? List.of() : List.copyOf(s.towerRewards);
         c.buddymons.load(s.buddymons);
@@ -348,6 +350,7 @@ public final class PlayerCharacter {
         s.cardSlots = cardBook.capacity() > CardBook.BASE_SLOTS ? cardBook.capacity() : null;
         s.cardBookOpened = cardBook.opened() ? Boolean.TRUE : null;
         s.safePin = safePin;
+        s.brokenRecords = new LinkedHashMap<>(brokenRecords);
         s.safePinFails = safePinFails > 0 ? safePinFails : null;
         s.towerRewards = new ArrayList<>(towerRewards);
         s.buddymons = buddymons.saved();

@@ -190,6 +190,7 @@ public final class Reactors {
                     s.send("PdStatArchive", StatArchive.inventory(pid, ar.entries()), "gen(item " + item + " -> bag)");
                     s.loot().acquired(item);
                 }
+                MailHandlers.postRest(s, item, 1 - ar.added(), null, null);
             }
         }
     }
@@ -638,6 +639,7 @@ public final class Reactors {
                     s.send("PdStatArchive", StatArchive.inventory(pid, pend), "gen(reactor " + (why.isEmpty() ? "" : why + ", ") + "gives " + ic[0] + " x" + ar.added() + ")");
                     s.loot().acquired(ic[0]);
                 }
+                MailHandlers.postRest(s, ic[0], (int) ic[1] - ar.added(), null, null);
             }
             case "PiGiveDungeonReward" -> s.dungeons().giveReward();
             case "PiRandomItemGive" -> {
@@ -647,6 +649,7 @@ public final class Reactors {
                         s.send("PdStatArchive", StatArchive.inventory(pid, ar.entries()), "gen(reactor random give " + g[0] + " x" + ar.added() + ")");
                         s.loot().acquired(g[0]);
                     }
+                    MailHandlers.postRest(s, g[0], (int) g[1] - ar.added(), null, null);
                 }
             }
             case "PiItemDrop" -> {
@@ -922,6 +925,7 @@ public final class Reactors {
                         got.add(it[0] + " x" + ar.added());
                         s.loot().acquired(it[0]);
                     }
+                    MailHandlers.postRest(s, it[0], (int) Math.max(1, it[1]) - ar.added(), null, null);
                     break;
                 }
             }

@@ -3,11 +3,13 @@ package dev.everplanet.server.game;
 import dev.everplanet.server.character.CharacterSave;
 import dev.everplanet.server.character.Mailbox;
 import dev.everplanet.server.character.PlayerCharacter;
+import dev.everplanet.server.item.Inventory;
 import dev.everplanet.server.item.InventoryEntry;
 import dev.everplanet.server.item.ItemExpiry;
 import dev.everplanet.server.item.ItemRecord;
 import dev.everplanet.server.mail.AttendanceData;
 import dev.everplanet.server.network.MessageDispatcher;
+import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
 import dev.everplanet.server.protocol.ResultCodes;
@@ -106,6 +108,33 @@ public final class MailHandlers {
         return w.toBytes();
     }
 
+    static final String REST_SENDER = "가방";
+    static final String REST_TITLE = "받지 못한 아이템";
+    static final String REST_BODY = "가방이 가득 차서 받지 못한 아이템입니다.";
+
+    /**
+     * what the full bags could not take of a grant nobody can refuse any more (reactor and monster scripts, dungeon chests, the
+     * planet spring) goes into the post box. GUESS: the original's rule is UNKNOWN; the server invariant is that nothing is
+     * lost. {@code record} = the exact item record of a single item with options, or null.
+     */
+    static void postRest(GameSession s, long item, int count, Integer itemExpire, byte[] record) {
+        if (count <= 0) {
+            return;
+        }
+        Mailbox box = s.player().mailbox();
+        if (box.add(REST_SENDER, REST_TITLE, REST_BODY, item, count, itemExpire, record, LocalDateTime.now()) == null) {
+            s.log("bags and post box full: item " + item + " x" + count + " LOST");
+            return;
+        }
+        s.send("PdZoneEffect", GameMessages.zoneEffect(0, REST_TEXT, ""), "gen(bags full: item " + item + " x" + count + " -> post box, GUESS)");
+        if (s.postBoxOpened()) {
+            s.send("PdPostUnreadList", unreadList(box.unread()), "gen(unread posts after a full bag)");
+        }
+        s.save("bag rest to post");
+    }
+
+    static final String REST_TEXT = "가방이 가득 차서 우편함으로 보냈습니다.";
+
     /** the post box of the mailbox NPC service (14). */
     static void openPostBox(GameSession s) {
         s.setPostBoxOpened();
@@ -178,14 +207,23 @@ public final class MailHandlers {
             s.log("post attachment request " + id + ": no attachment - not answered");
             return;
         }
-        var added = pc.inventory().add(p.item(), p.count(), p.itemExpire());
+        Inventory.AddResult added = p.record() == null ? pc.inventory().add(p.item(), p.count(), p.itemExpire()) : addRecord(pc.inventory(), p);
         if (added.added() == 0) {
             s.log("post attachment request " + id + ": bags full - not answered");
             return;
         }
         Mailbox.Post taken = pc.mailbox().takeAttachment(id, added.added());
         s.send("PrPostChanged", changedAnswer(taken, added.entries()), "gen(post " + id + " attachment " + p.item() + " x" + added.added() + ", T3 form)");
+        if (REST_TITLE.equals(p.title())) {
+            s.loot().acquired(p.item());            // the grant itself did not count it
+        }
         s.save("post attachment");
+    }
+
+    private static Inventory.AddResult addRecord(Inventory inv, Mailbox.Post p) {
+        byte[] rec = java.util.HexFormat.of().parseHex(p.record());
+        Integer slot = inv.putFirstFree(p.item(), 1, rec);
+        return slot == null ? new Inventory.AddResult(List.of(), 0) : new Inventory.AddResult(List.of(InventoryEntry.setRecord(slot, rec)), 1);
     }
 
     /** money entries of at most 2,000,000 each (T3 split 35,925,310 into 17 x 2,000,000 + 1,925,310). */

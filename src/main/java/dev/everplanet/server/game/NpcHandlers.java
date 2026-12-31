@@ -14,6 +14,7 @@ import dev.everplanet.server.npc.NpcScript;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.PacketWriter;
+import dev.everplanet.server.protocol.ResultCodes;
 import dev.everplanet.server.protocol.StatArchive;
 import dev.everplanet.server.quest.QuestData;
 
@@ -313,6 +314,12 @@ public final class NpcHandlers {
             return;
         }
         PlayerCharacter pc = s.player();
+        Long full = pc.inventory().noRoomFor(rule.acceptItems().stream().map(ic -> new long[] {ic.item(), ic.count()}).toList());
+        if (full != null) {
+            s.send("PrQuestAccept", GameMessages.questAcceptRefused(q, ResultCodes.QUEST_CANNOT_ACCEPT_INVEN_FULL, full),
+                    "gen(quest " + q + " accept refused 246: no bag room for " + full + ")");
+            return;
+        }
         List<byte[]> ents = new ArrayList<>();
         for (QuestData.ItemCount ic : rule.acceptItems()) {
             ents.addAll(pc.inventory().add(ic.item(), ic.count()).entries());
@@ -434,6 +441,12 @@ public final class NpcHandlers {
             reward.removeAll(unknown);
         }
         Inventory inv = pc.inventory();
+        Long full = inv.noRoomFor(reward.stream().map(ic -> new long[] {ic.item(), ic.count()}).toList());
+        if (full != null) {
+            s.send("PrQuestReport", GameMessages.questReportRefused(npc, q, ResultCodes.QUEST_CANNOT_REPORT_INVEN_FULL, full),
+                    "gen(quest " + q + " report refused 267: no bag room for " + full + ")");
+            return;
+        }
         List<byte[]> ents = new ArrayList<>();
         if (rule.money() != 0) {
             ents.add(inv.moneyDelta(rule.money()));

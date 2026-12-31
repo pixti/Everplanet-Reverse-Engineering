@@ -370,6 +370,8 @@ public final class ItemHandlers {
         s.save("title expiry");
     }
 
+    static final String BAG_FULL_TEXT = "가방이 가득 찼습니다.";
+
     /**
      * PqInvenUse [slot] -> PrInvenUse (slot -1, given items) + PdQuestUpdateMission for PiQuestAchieve (T1-1 quest 20
      * rebuilt byte-identical). Use script = K ItemTable b32 first, T1 for items K lacks.
@@ -405,6 +407,32 @@ public final class ItemHandlers {
                     "gen(item use slot " + slot + " item " + item + " refused: " + refusal + ", T3 form)");
             return;
         }
+        // the gifts are rolled and tried on a copy of the bags first: a full bag lost the box and its content
+        java.util.Map<JsonNode, List<long[]>> gifts = new java.util.IdentityHashMap<>();
+        Inventory trial = inv.trial();
+        Long full = null;
+        for (JsonNode a : acts) {
+            String name = Json.action(a);
+            JsonNode v = Json.values(a);
+            int b = Reactors.argBase(v);
+            List<long[]> g = List.of();
+            if ("PiRandomItemGive".equals(name)) {
+                g = RandomItems.gives(v, s.rng());
+            } else if ("PiItemGive".equals(name) && v.size() > b + 1 && Json.truthy(v.get(b))) {
+                long n = Json.intOr(v.get(b + 1), 0);
+                g = List.of(new long[] {Json.asLong(v.get(b)), n == 0 ? 1 : n});
+            } else if ("PiItemTake".equals(name) && v.size() > b + 1) {
+                trial.removeItem(Json.asLong(v.get(b)), (int) Math.max(1, Json.asLong(v.get(b + 1))));
+            }
+            gifts.put(a, g);
+            full = full != null ? full : trial.addAll(g);
+        }
+        if (full != null) {
+            s.send("PrInvenUse", PacketWriter.message("PrInvenUse").u8(0).u32(slot).u8(1).zeros(16).toBytes(),
+                    "gen(item use slot " + slot + " item " + item + " refused: no bag room for " + full + ")");
+            s.send("PdZoneEffect", GameMessages.zoneEffect(0, BAG_FULL_TEXT, ""), "gen(item use refusal text, localhost)");
+            return;
+        }
         List<byte[]> ents = new ArrayList<>();
         List<long[]> missions = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
@@ -422,13 +450,10 @@ public final class ItemHandlers {
                 } else {
                     skipped.add(name + "(quest " + q + " not active)");
                 }
-            } else if ("PiRandomItemGive".equals(name)) {
-                for (long[] g : RandomItems.gives(v, s.rng())) {
+            } else if ("PiRandomItemGive".equals(name) || "PiItemGive".equals(name) && v.size() > b + 1 && Json.truthy(v.get(b))) {
+                for (long[] g : gifts.get(a)) {
                     ents.addAll(inv.add(g[0], (int) g[1]).entries());
                 }
-            } else if ("PiItemGive".equals(name) && v.size() > b + 1 && Json.truthy(v.get(b))) {
-                long n = Json.intOr(v.get(b + 1), 0);
-                ents.addAll(inv.add(Json.asLong(v.get(b)), (int) (n == 0 ? 1 : n)).entries());
             } else if ("PiItemTake".equals(name) && v.size() > b + 1) {
                 ents.addAll(inv.removeItem(Json.asLong(v.get(b)), (int) Math.max(1, Json.asLong(v.get(b + 1)))));
             } else if ("PiRandomMoneyGive".equals(name)) {
@@ -594,11 +619,17 @@ public final class ItemHandlers {
     void rebuy(GameSession s, byte[] body) {
         int idx = body.length >= 8 ? (int) new PacketReader(body, 4).u32() : 0;
         Inventory inv = pc(s).inventory();
-        long[] it = inv.takeRebuy(idx);
+        long[] it = inv.rebuyAt(idx);
         if (it == null) {
             s.log("PqShopRebuy index " + idx + ": nothing sold - not answered");
             return;
         }
+        if (inv.noRoomFor(List.of(it)) != null) {          // checked before the entry leaves the list
+            int code = ResultCodes.invenFull(inv.bagFor(it[0]));
+            s.send("PrShopRebuy", GameMessages.shopRebuyRefused(code), "gen(shop rebuy " + it[0] + " x" + it[1] + " refused " + code + ": no bag room)");
+            return;
+        }
+        inv.takeRebuy(idx);
         Inventory.AddResult ar = inv.add(it[0], (int) it[1]);
         long money = (long) (s.data().items().priceUnit(it[0]) / 4) * ar.added();
         List<byte[]> ents = new ArrayList<>(ar.entries());
