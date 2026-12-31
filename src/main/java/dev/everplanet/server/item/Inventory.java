@@ -100,6 +100,9 @@ public final class Inventory {
             if (r.item() != null && r.item() != 0) {
                 if ((rec[0] & 4) == 0 && r.end() != null && data.maxDurability(r.item()) <= 0 && data.takesMagicStone(r.item())) {
                     rec = ItemRecord.withEmptyObject(rec);        // saves from before 4.101: the stone socket needs the object
+                } else if ((rec[0] & 4) == 0 && r.end() != null && r.count() == 1 && data.maxDurability(r.item()) > 0) {
+                    // saves from before 4.118: K-only equipment was given out without its equipment object
+                    rec = ItemRecord.withNewDurability(ItemRecord.withEmptyObject(rec), data.maxDurability(r.item()));
                 }
                 inv.slots.put(Integer.parseInt(k), new Stack(r.item(), r.count(), rec));
             }
@@ -243,6 +246,18 @@ public final class Inventory {
             return 1000;
         }
         return 400;
+    }
+
+    /** true when {@link #add} can take all {@code n} of this item (no expiry date): stacks with room and free slots of its bag. */
+    public synchronized boolean hasRoom(long item, long n) {
+        int cap = data.maxStack(item);
+        int bag = bagFor(item);
+        long room = 0;
+        for (int s = bag; s < bag + bagSize(bag) && room < n; s++) {
+            Stack e = slots.get(s);
+            room += e == null ? cap : e.item == item && e.expire == null ? Math.max(0, cap - e.count) : 0;
+        }
+        return room >= n;
     }
 
     /** puts count x item into its bag: stack first, then free slots. Equipment gets a full record (kind 3 + record). */

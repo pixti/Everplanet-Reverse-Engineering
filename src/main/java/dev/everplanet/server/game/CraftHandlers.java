@@ -90,9 +90,11 @@ public final class CraftHandlers {
     static final int GEM_SOCKET_FULL = 555;
     static final int GEM_ATTACH_FAILED = 561;
     static final int GEM_NEED_STAR_DUST = 558;
+    static final int GEM_NO_BAG_SLOT = 564;
     static final int GEM_NOT_IDENTIFIED = 571;
     static final int GEM_NO_GEM_ON_SLOT = 573;
     static final int DECOMPOSE_NOT_AVAILABLE = 487;
+    static final int DECOMPOSE_INVEN_FULL = 489;
 
     static byte[] synthAnswer(long result, List<byte[]> entries) {
         return StatArchive.inventoryBlock(PacketWriter.message("PdGemSynth").u32(0).u32(result), entries, null).toBytes();
@@ -301,9 +303,13 @@ public final class CraftHandlers {
             s.send("PrGemDetach", gemAnswer("PrGemDetach", GEM_NEED_STAR_DUST, List.of()), "gen(gem detach slot " + slot + " refused 558: star dust " + dust + " missing)");
             return;
         }
-        List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
         List<Long> gems = new ArrayList<>(so.gems());
         long gem = gems.remove(idx);
+        if (!e.inv().hasRoom(gem, 1)) {            // checked before the dust is taken: the gem would be lost
+            s.send("PrGemDetach", gemAnswer("PrGemDetach", GEM_NO_BAG_SLOT, List.of()), "gen(gem detach slot " + slot + " refused 564: no bag slot for gem " + gem + ")");
+            return;
+        }
+        List<byte[]> ents = new ArrayList<>(takeDust(e.inv(), dust));
         byte[] rec = ItemRecord.withSockets(e.record(), new ItemRecord.Sockets(so.header(), gems));
         e.inv().put(slot, e.item(), 1, rec);
         ents.add(InventoryEntry.update(slot, rec));
@@ -332,6 +338,10 @@ public final class CraftHandlers {
         boolean luck = s.rng().nextDouble() < s.data().craft().decomposeCritical();
         if (luck) {
             dust *= 2;
+        }
+        if (!inv.hasRoom(CraftData.STAR_DUST, dust)) {
+            s.send("PrDecomposeItem", decomposeAnswer(DECOMPOSE_INVEN_FULL, List.of()), "gen(decompose slot " + slot + " refused 489: no bag room for " + dust + " star dust)");
+            return;
         }
         List<byte[]> ents = new ArrayList<>(inv.remove(slot, 1).entries());
         ents.addAll(inv.add(CraftData.STAR_DUST, (int) dust).entries());

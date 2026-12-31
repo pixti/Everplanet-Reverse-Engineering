@@ -686,6 +686,13 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return out;
     }
 
+    /** a copy with the durability field (sub 4) added to an equipment object that has none; a present one stays as it is. */
+    public static byte[] withNewDurability(byte[] rec, int durability) {
+        int[] at = editLayout(rec);
+        int sub = sub(rec, at);
+        return (sub & 4) != 0 ? rec : splice(rec, at[3], at[3], new PacketWriter(2).u16(durability).toBytes(), sub | 4, at[0]);
+    }
+
     /** a copy of {@code rec} with a new durability. */
     public static byte[] withDurability(byte[] rec, int durability) {
         ItemRecord r = parse(rec);

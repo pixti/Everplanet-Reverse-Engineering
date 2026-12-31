@@ -106,12 +106,13 @@ public final class ItemData {
 
     /** b18 isReusable (field name CONFIRMED by the client XML loader): using it does not consume it (T1 231005600). */
     public boolean reusable(long item) {
-        Long v = t1Field(item, "b18");
+        Long v = itemField(item, "b18");
         return v != null && v != 0;
     }
 
+    /** an item of the catalog (made from the T1 table) or of the K table. */
     public boolean known(long item) {
-        return catalog.get().containsKey(item);
+        return catalog.get().containsKey(item) || kItems.get().row(item) != null;
     }
 
     public int maxStack(long item) {
@@ -124,11 +125,21 @@ public final class ItemData {
         return c == null ? 0 : c.priceUnit();
     }
 
-    // ---- T1 ItemTable fields ----------------------------------------------------------------------------------------
+    // ---- T1 ItemTable fields (K for the K-only items) ----------------------------------------------------------------------------------------
 
-    private Long t1Field(long item, String field) {
-        JsonNode v = t1Items.get().field(item, field);
-        return Json.isInt(v) ? Json.asLong(v) : null;
+    /**
+     * the T1 row of an item, else its K row: 335 K items (146 of them equipment) are not in the T1 table. The columns are the
+     * same - the 22,943 items of both tables agree in every field read here except b23 of 3 items (WORK.md 4.118).
+     */
+    private JsonNode itemRow(long item) {
+        JsonNode r = t1Items.get().row(item);
+        return r != null ? r : kItems.get().row(item);
+    }
+
+    private Long itemField(long item, String field) {
+        JsonNode r = itemRow(item);
+        JsonNode v = r == null ? null : r.get(field);
+        return v != null && Json.isInt(v) ? Json.asLong(v) : null;
     }
 
     /**
@@ -136,8 +147,8 @@ public final class ItemData {
      * isWithdrawableQuestItem not 0 (4 items carry 0) - field names CONFIRMED by the client XML loader, rule T3 #302.
      */
     public boolean questWithdrawable(long item) {
-        Long shown = t1Field(item, "b15");
-        Long wd = t1Field(item, "b16");
+        Long shown = itemField(item, "b15");
+        Long wd = itemField(item, "b16");
         return shown != null && shown == 1 && (wd == null || wd != 0);
     }
 
@@ -184,12 +195,8 @@ public final class ItemData {
 
     /** b45 ItemClass (T1 table, else the K table - the K-only items like the 버디몬 eggs), or null. */
     public Integer itemClass(long item) {
-        Long v = t1Field(item, "b45");
-        if (v == null) {
-            JsonNode r = kItems.get().row(item);
-            return r != null && Json.isInt(r.get("b45")) ? (int) Json.asLong(r.get("b45")) : null;
-        }
-        return v.intValue();
+        Long v = itemField(item, "b45");
+        return v == null ? kItemClass(item) : Integer.valueOf(v.intValue());
     }
 
     /** isCashItem from the K table (b23; the T1 table lacks the K-only cash items), else the T1 table. */
@@ -203,29 +210,29 @@ public final class ItemData {
 
     /** b23 isCashItem. */
     public boolean isCash(long item) {
-        Long v = t1Field(item, "b23");
+        Long v = itemField(item, "b23");
         return v != null && v != 0;
     }
 
     /** b52 max durability (0 = none). Captured: 201526001 = 30, 201047003 = 40. */
     public int maxDurability(long item) {
-        Long v = t1Field(item, "b52");
+        Long v = itemField(item, "b52");
         return v == null ? 0 : v.intValue();
     }
 
     /** b44 item level, b46 grade (1 = common default). */
     public int itemLevel(long item) {
-        Long v = t1Field(item, "b44");
+        Long v = itemField(item, "b44");
         return v == null ? 0 : v.intValue();
     }
 
     public int grade(long item) {
-        Long v = t1Field(item, "b46");
+        Long v = itemField(item, "b46");
         return v == null || v == 0 ? 1 : v.intValue();
     }
 
     public EquipInfo equipInfo(long item) {
-        JsonNode r = t1Items.get().row(item);
+        JsonNode r = itemRow(item);
         if (r == null) {
             return null;
         }
