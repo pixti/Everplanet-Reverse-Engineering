@@ -9,7 +9,7 @@
 |---|---|
 | 기능 하나의 근거와 추측 | [java-server/WORK.md](java-server/WORK.md) — `4.N` 번호나 메시지 이름으로 grep |
 | 서버 구조 · 빌드 · 테스트 | [java-server/README.md](java-server/README.md) |
-| 실기 절차와 미확인 목록 | [live-test.md](live-test.md) |
+| 실기 절차와 미확인 목록 | [live-test.md](live-test.md) · 한 줄 요약 [live-test-checklist.md](live-test-checklist.md) |
 | 분석 보고서 찾기 | [../analysis/reports/README.md](../analysis/reports/README.md) |
 | 맵 · 기능별 관찰 기록 | [../analysis/world/README.md](../analysis/world/README.md) |
 | 분석 도구 쓰는 법 | [debug-tools.md](debug-tools.md) · 패키지 포맷 [chi-format.md](chi-format.md) |

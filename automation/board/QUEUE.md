@@ -15,7 +15,7 @@
 -->
 
 아래는 docs/archive/REVIEW-2026-11-07.md 의 [지시서 5] 를 쪼갠 초안이다 - 실행 전에 검토할 것.
-4.110 은 4.103~4.108 만 끝나 (WORK.md 4.110) 남은 4.102 를 4.117 로 옮겼다. 4.113~4.116 은 WORK.md 에서 이미 쓴 번호다.
+4.110 은 끝났다 (WORK.md 4.110 · 4.117). 4.113~4.117 은 WORK.md 에서 이미 쓴 번호다.
 
 ## 4.111 | 몬스터 추격·귀환 목적지에 이동 격자(MoveGrids) 검사 적용
 - deps: -
@@ -33,12 +33,3 @@
 - accept:
   - 장착 무기·방어구, 강화 수치, 마석, 주문서 인챈트, 칭호, 버프의 공격력·주스탯을 합산하는 계산기 클래스가 있고, 각 요소별 JUnit 테스트의 기대값은 devdata/csv 의 실제 아이템 값에서 계산된다
   - 범위 스킬 · 주기 피해 · 미니언 · 가디언 · 반사 · 치유 계산이 baseAttr 대신 이 계산기를 사용한다
-
-## 4.117 | 4.102 장비 주문서 5종의 JUnit 보강 (패킷 바이트 레이아웃 · 경계 조건)
-- deps: -
-- verify: LIVE
-- evidence: docs/java-server/WORK.md, src/main/java/dev/everplanet/server/game/ScrollHandlers.java, src/main/java/dev/everplanet/server/game/CraftHandlers.java
-- accept:
-  - PqEnchantItem · PqEnhanceScroll · PqIncreaseSafety · PqGemSocketExtend · PqItemUnidentify 의 응답을 WORK.md 4.102 에 적힌 K 리더의 필드 순서·크기로 검증하는 JUnit 5 테스트가 있다
-  - 잘못된 칸 · 다른 종류의 아이템 · 등급 상한 · 확률 실패에서 거절 또는 실패 응답이 나가고 주문서 소모가 4.102 와 같은지 테스트한다
-  - 강화 실패 때 보호 횟수가 1 줄고 단계가 유지되는지 테스트한다
