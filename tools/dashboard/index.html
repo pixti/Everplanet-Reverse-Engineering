@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EverPlanet 자율 파이프라인 관제 대시보드</title>
+  <style>
+    :root {
+      --bg-base: #090d16;
+      --bg-surface: #0f1624;
+      --bg-card: #141d2f;
+      --bg-elevated: #1b2740;
+      --bg-code: #0b101b;
+      --border: #24324d;
+      --border-subtle: #1b263b;
+      --text-primary: #e6edf7;
+      --text-secondary: #9fb0cb;
+      --text-muted: #697b99;
+
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.36);
+
+      --cyan: #38bdf8;
+      --cyan-bg: rgba(56, 189, 248, 0.14);
+      --cyan-border: rgba(56, 189, 248, 0.36);
+
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.38);
+
+      --rose: #f43f5e;
+      --rose-bg: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(244, 63, 94, 0.38);
+
+      --violet: #a78bfa;
+      --violet-bg: rgba(167, 139, 250, 0.14);
+      --violet-border: rgba(167, 139, 250, 0.36);
+
+      --slate: #94a3b8;
+      --slate-bg: rgba(148, 163, 184, 0.12);
+      --slate-border: rgba(148, 163, 184, 0.28);
+
+      --font-sans: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Cascadia Code', 'JetBrains Mono', 'D2Coding', 'Consolas', monospace;
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* ── Top Command Bar ── */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(15, 22, 36, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+    }
+    .topbar-inner {
+      max-width: 1560px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #041019;
+      letter-spacing: -0.5px;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+    }
+    .brand-title {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.2px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Status Pill */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--slate-border);
+      background: var(--slate-bg);
+      color: var(--text-primary);
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--slate);
+    }
+    .status-LIVE { background: var(--emerald-bg); border-color: var(--emerald-border); color: #34d399; }
+    .status-LIVE .status-dot { background: var(--emerald); box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse-green 1.8s infinite; }
+    .status-WAITING, .status-PAUSED, .status-PAUSING, .status-STOPPING {
+      background: var(--amber-bg); border-color: var(--amber-border); color: #fbbf24;
+    }
+    .status-WAITING .status-dot, .status-PAUSED .status-dot, .status-PAUSING .status-dot, .status-STOPPING .status-dot {
+      background: var(--amber);
+    }
+    .status-HALTED { background: var(--rose-bg); border-color: var(--rose-border); color: #fb7185; }
+    .status-HALTED .status-dot { background: var(--rose); animation: pulse-red 1.5s infinite; }
+    .status-FIRST_RUN_IDLE { background: var(--cyan-bg); border-color: var(--cyan-border); color: #7dd3fc; }
+    .status-FIRST_RUN_IDLE .status-dot { background: var(--cyan); }
+    .status-IDLE { background: var(--slate-bg); border-color: var(--slate-border); color: #cbd5e1; }
+
+    @keyframes pulse-green {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    @keyframes pulse-red {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.65); }
+      70% { box-shadow: 0 0 0 7px rgba(244, 63, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+
+    .flag-pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+    .flag-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--amber-bg);
+      border: 1px solid var(--amber-border);
+      color: #fcd34d;
+    }
+    .flag-pill.STOP { background: var(--rose-bg); border-color: var(--rose-border); color: #fda4af; }
+    .flag-pill.RESUME { background: var(--emerald-bg); border-color: var(--emerald-border); color: #6ee7b7; }
+
+    /* Controls Group */
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.14s, border-color 0.14s, transform 0.06s;
+    }
+    .btn:hover { background: #243454; border-color: #384e78; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-pause { border-color: var(--amber-border); color: #fcd34d; background: rgba(245, 158, 11, 0.1); }
+    .btn-pause:hover { background: rgba(245, 158, 11, 0.2); border-color: var(--amber); }
+
+    .btn-resume { border-color: var(--emerald-border); color: #6ee7b7; background: rgba(16, 185, 129, 0.12); }
+    .btn-resume:hover { background: rgba(16, 185, 129, 0.22); border-color: var(--emerald); }
+
+    .btn-stop { border-color: var(--rose-border); color: #fda4af; background: rgba(244, 63, 94, 0.1); }
+    .btn-stop:hover { background: rgba(244, 63, 94, 0.22); border-color: var(--rose); }
+
+    .btn-skip { border-color: var(--violet-border); color: #c4b5fd; background: rgba(167, 139, 250, 0.1); }
+    .btn-skip:hover { background: rgba(167, 139, 250, 0.22); border-color: var(--violet); }
+
+    .refresh-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .switch-label input { accent-color: var(--emerald); cursor: pointer; }
+
+    /* ── Main Layout ── */
+    .container {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 16px 20px 44px;
+    }
+
+    /* Alert / Info Banners */
+    .banner {
+      border-radius: var(--radius-md);
+      padding: 11px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .banner-halt { background: var(--rose-bg); border: 1px solid var(--rose-border); color: #fecdd3; }
+    .banner-wait { background: var(--amber-bg); border: 1px solid var(--amber-border); color: #fde68a; }
+    .banner-first { background: var(--cyan-bg); border: 1px solid var(--cyan-border); color: #bae6fd; }
+    .hidden { display: none !important; }
+
+    /* ── Phase Pipeline Stepper ── */
+    .stepper-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      overflow-x: auto;
+    }
+    .stepper-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 720px;
+    }
+    .step-node {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      position: relative;
+      transition: all 0.18s;
+    }
+    .step-node .step-en {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .step-node .step-ko {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .step-node.done {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.07);
+    }
+    .step-node.done .step-en { color: #34d399; }
+    .step-node.done .step-ko { color: #a7f3d0; }
+
+    .step-node.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.16);
+    }
+    .step-node.active .step-en { color: #7dd3fc; }
+    .step-node.active .step-ko { color: var(--text-primary); font-weight: 600; }
+
+    .step-arrow { color: var(--text-muted); font-size: 12px; flex-shrink: 0; }
+    .side-phases {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .side-phase-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      background: var(--bg-card);
+    }
+    .side-phase-pill.active-warn {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+      color: #fcd34d;
+      font-weight: 700;
+    }
+    .side-phase-pill.active-danger {
+      background: var(--rose-bg);
+      border-color: var(--rose-border);
+      color: #fda4af;
+      font-weight: 700;
+    }
+    .side-phase-pill.active-plan {
+      background: var(--violet-bg);
+      border-color: var(--violet-border);
+      color: #ddd6fe;
+      font-weight: 700;
+    }
+
+    /* ── Main Tabs ── */
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .nav-tab {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-tab:hover { color: var(--text-primary); }
+    .nav-tab.active {
+      color: #38bdf8;
+      border-bottom-color: #38bdf8;
+    }
+    .tab-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+    }
+    .nav-tab.active .tab-count {
+      background: var(--cyan-bg);
+      color: #7dd3fc;
+    }
+
+    /* ── Cards & Grids ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .kpi-val { font-size: 22px; font-weight: 800; letter-spacing: -0.4px; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .providers-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 1200px) { .providers-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .providers-grid { grid-template-columns: 1fr; } }
+
+    .prov-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .prov-card.RUNNING { border-color: var(--cyan); box-shadow: 0 0 16px rgba(56,189,248,0.12); }
+    .prov-card.COOLDOWN { border-color: var(--amber-border); }
+    .prov-card.DISABLED { opacity: 0.62; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 1040px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* Pills / Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-emerald { background: var(--emerald-bg); border-color: var(--emerald-border); color: #34d399; }
+    .pill-cyan { background: var(--cyan-bg); border-color: var(--cyan-border); color: #7dd3fc; }
+    .pill-amber { background: var(--amber-bg); border-color: var(--amber-border); color: #fbbf24; }
+    .pill-rose { background: var(--rose-bg); border-color: var(--rose-border); color: #fb7185; }
+    .pill-violet { background: var(--violet-bg); border-color: var(--violet-border); color: #c4b5fd; }
+    .pill-slate { background: var(--slate-bg); border-color: var(--slate-border); color: #94a3b8; }
+
+    /* ── Tables ── */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--bg-card);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.clickable-row { cursor: pointer; transition: background 0.12s; }
+    tr.clickable-row:hover { background: rgba(56, 189, 248, 0.06); }
+    tr.selected-row { background: rgba(56, 189, 248, 0.12) !important; }
+
+    /* ── Timeline & Lists ── */
+    .scroll-list {
+      max-height: 380px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 4px;
+    }
+    .event-row, .commit-row {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+    }
+    .event-meta, .commit-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 3px;
+    }
+
+    /* ── Filter Bar ── */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .pill-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .filter-btn:hover { color: var(--text-primary); border-color: #3b527e; }
+    .filter-btn.active {
+      background: var(--cyan-bg);
+      border-color: var(--cyan-border);
+      color: #7dd3fc;
+    }
+    .input-search, select.select-ctrl {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      outline: none;
+    }
+    .input-search:focus, select.select-ctrl:focus { border-color: var(--cyan); }
+
+    /* ── Archive & Syntax-Colored Diff Viewer ── */
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      gap: 14px;
+      margin-top: 16px;
+    }
+    @media (max-width: 980px) { .inspector-grid { grid-template-columns: 1fr; } }
+
+    .archive-tree {
+      max-height: 620px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .arch-task-group {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      padding: 9px 10px;
+    }
+    .arch-attempt-btn {
+      width: 100%;
+      margin-top: 6px;
+      text-align: left;
+      padding: 6px 9px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .arch-attempt-btn:hover { border-color: #3a5280; color: var(--text-primary); }
+    .arch-attempt-btn.active {
+      background: var(--cyan-bg);
+      border-color: var(--cyan);
+      color: #bae6fd;
+      font-weight: 600;
+    }
+
+    .diff-container {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      max-height: 640px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .diff-file-header {
+      position: sticky;
+      top: 0;
+      background: #162238;
+      border-bottom: 1px solid var(--border);
+      border-top: 1px solid var(--border);
+      padding: 6px 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      display: flex;
+      justify-content: space-between;
+      z-index: 2;
+    }
+    .diff-line {
+      padding: 0 12px;
+      white-space: pre;
+      min-width: max-content;
+    }
+    .diff-add { background: rgba(16, 185, 129, 0.14); color: #86efac; }
+    .diff-del { background: rgba(244, 63, 94, 0.15); color: #fda4af; }
+    .diff-hunk { background: rgba(56, 189, 248, 0.10); color: #7dd3fc; }
+    .diff-meta { color: var(--text-muted); }
+
+    /* ── Markdown & Raw Viewers ── */
+    .md-view {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      max-height: 660px;
+      overflow-y: auto;
+      line-height: 1.65;
+    }
+    .md-view h1, .md-view h2, .md-view h3 {
+      margin-top: 18px;
+      margin-bottom: 8px;
+      color: #f1f5f9;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 5px;
+    }
+    .md-view h1:first-child, .md-view h2:first-child, .md-view h3:first-child { margin-top: 0; }
+    .md-view code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-elevated);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #93c5fd;
+    }
+    .md-view pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .md-view pre code { background: none; padding: 0; color: #e2e8f0; }
+    .md-view ul { padding-left: 20px; margin: 6px 0; }
+    .md-check {
+      list-style: none;
+      margin-left: -16px;
+      padding: 4px 8px;
+      border-radius: 5px;
+      margin-bottom: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+    }
+    .md-check.done { border-color: var(--emerald-border); color: #a7f3d0; }
+    .md-check.todo { border-color: var(--amber-border); color: #fde68a; }
+
+    .raw-pre {
+      margin: 0;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      max-height: 640px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #dbeafe;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ── Live Logs ── */
+    .log-box {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      height: 460px;
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-all; padding: 1px 4px; border-radius: 3px; }
+    .log-ERROR { background: rgba(244, 63, 94, 0.15); color: #fda4af; font-weight: 600; }
+    .log-WARN { background: rgba(245, 158, 11, 0.12); color: #fcd34d; }
+    .log-TURN { color: #7dd3fc; }
+    .log-INFO { color: #cbd5e1; }
+
+    /* ── Oracles Grid ── */
+    .oracles-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    /* ── Confirmation Modal & Toast ── */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.76);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .modal-card.wide { max-width: 860px; }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 400px;
+    }
+    .toast {
+      background: #172338;
+      border: 1px solid var(--cyan-border);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .toast.err { border-color: var(--rose-border); color: #fecdd3; }
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Status & Control Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo">EP</div>
+        <div>
+          <div class="brand-title">EverPlanet 자율 파이프라인 관제</div>
+          <div class="brand-sub mono" id="hdr-paths">127.0.0.1 · 로딩 중...</div>
+        </div>
+        <div class="status-badge" id="watchdog-badge">
+          <span class="status-dot"></span>
+          <span id="watchdog-label">연결 중...</span>
+        </div>
+        <div class="flag-pills" id="active-flags"></div>
+      </div>
+
+      <div class="controls-bar">
+        <button class="btn btn-pause" onclick="triggerControl('pause')" title="현재 진행 중인 에이전트 턴이 끝나면 안전하게 멈춥니다">
+          ⏸ 일시정지 <span class="mono" style="opacity:0.75">Pause</span>
+        </button>
+        <button class="btn btn-resume" onclick="triggerControl('resume')" title="일시정지(PAUSE) 또는 HALT를 해제하고 재개합니다">
+          ▶ 재개 <span class="mono" style="opacity:0.75">Resume</span>
+        </button>
+        <button class="btn btn-stop" onclick="confirmControl('stop')" title="실행 중인 에이전트를 5초 내 즉시 종료하고 일시정지합니다">
+          ⏹ 즉시중단 <span class="mono" style="opacity:0.75">Stop</span>
+        </button>
+        <button class="btn btn-skip" onclick="confirmControl('skip')" title="현재 태스크를 BLOCKED로 넘기고 다음 태스크를 진행합니다">
+          ⏭ 태스크 건너뛰기 <span class="mono" style="opacity:0.75">Skip</span>
+        </button>
+
+        <div class="refresh-box">
+          <label class="switch-label">
+            <input type="checkbox" id="auto-refresh-chk" checked onchange="toggleAutoRefresh(this.checked)" />
+            <span>자동 갱신 (3초)</span>
+          </label>
+          <button class="btn" style="padding:4px 9px;font-size:11.5px;" onclick="manualRefresh()">새로고침</button>
+          <span class="mono" id="last-sync-txt">--:--:--</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Conditional Banners -->
+    <div id="banner-halt" class="banner banner-halt hidden">
+      <div>
+        <strong>🚨 HALT (수동 확인 필요):</strong>
+        <span id="halt-reason-txt"></span>
+        <span class="mono" id="halt-from-txt" style="opacity:0.8;margin-left:6px;"></span>
+      </div>
+      <button class="btn btn-resume" onclick="triggerControl('resume')">원인 해결 후 재개 (Resume)</button>
+    </div>
+
+    <div id="banner-wait" class="banner banner-wait hidden">
+      <div>
+        <strong>⏳ 대기/쿨다운 진행 중:</strong>
+        <span id="wait-why-txt"></span>
+      </div>
+      <div class="mono" style="font-weight:700;" id="wait-countdown-txt">--:--</div>
+    </div>
+
+    <div id="banner-first" class="banner banner-first hidden">
+      <div>
+        <strong>ℹ️ 대기 중 (아직 첫 가동 전):</strong>
+        <span><code>state\state.json</code>이 아직 생성되지 않았습니다. 워치독 첫 가동 전에도 아래 대기열(<code>QUEUE.md</code>)과 서버 Git 커밋을 실시간 확인할 수 있습니다.</span>
+      </div>
+    </div>
+
+    <!-- Phase Pipeline Stepper -->
+    <section class="stepper-wrap" aria-label="파이프라인 단계">
+      <div class="stepper-track" id="phase-stepper"></div>
+      <div class="side-phases" id="side-phases"></div>
+    </section>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="overview" onclick="switchMainTab('overview')">
+        현황 &amp; 공급자 할당량
+      </button>
+      <button class="nav-tab" data-tab="queue" onclick="switchMainTab('queue')">
+        태스크 큐 &amp; 아카이브 <span class="tab-count" id="cnt-queue">0</span>
+      </button>
+      <button class="nav-tab" data-tab="boards" onclick="switchMainTab('boards')">
+        보드 문서 &amp; 실기 체크리스트 <span class="tab-count" id="cnt-live">0</span>
+      </button>
+      <button class="nav-tab" data-tab="oracles" onclick="switchMainTab('oracles')">
+        QA 오라클 &amp; 실시간 로그 <span class="tab-count" id="cnt-oracles">0</span>
+      </button>
+    </nav>
+
+    <!-- TAB 1: Overview & Providers -->
+    <section id="tab-overview" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">현재 진행 / 다음 예정 태스크</div>
+          <div class="kpi-val tabular" id="kpi-task-main">-</div>
+          <div class="kpi-sub" id="kpi-task-sub">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">태스크 대기열 진행률</div>
+          <div class="kpi-val tabular" id="kpi-queue-main">0 / 0</div>
+          <div class="kpi-sub" id="kpi-queue-sub">대기 0 · 실기대기 0 · 차단 0</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">JUnit 기준 테스트 (Baseline)</div>
+          <div class="kpi-val tabular" id="kpi-junit-main">-</div>
+          <div class="kpi-sub" id="kpi-junit-sub">첫 GATE 통과 시 자동 기록</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">안전 차단기 카운터</div>
+          <div class="kpi-val tabular" id="kpi-counters-main">정상</div>
+          <div class="kpi-sub mono" id="kpi-counters-sub">연속BLOCK 0/3 · 인프라 0/6 · 턴 #0</div>
+        </div>
+      </div>
+
+      <!-- Active Task / Spotlight Card -->
+      <div class="card" style="margin-bottom:16px;" id="spotlight-card"></div>
+
+      <!-- Provider Quota Cards -->
+      <div style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
+        <h2 style="font-size:14px;margin:0;color:var(--text-secondary);">공급자 상태 &amp; 할당량 쿨다운 (Providers)</h2>
+        <span style="font-size:12px;color:var(--text-muted);">할당량 소진 시 FAIL 카운트 없이 자동 쿨다운 후 재시도</span>
+      </div>
+      <div class="providers-grid" id="providers-grid"></div>
+
+      <!-- Recent Events & Server Git -->
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">최근 이벤트 타임라인 <span class="mono" style="font-size:11px;color:var(--text-muted);">state\events.jsonl</span></h3>
+            <span class="pill pill-slate" id="events-cnt-pill">0건</span>
+          </div>
+          <div class="scroll-list" id="events-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">서버 Git 최근 커밋 &amp; 참조 <span class="mono" style="font-size:11px;color:var(--text-muted);" id="git-branch-pill">master</span></h3>
+            <div class="pill-group" id="git-ref-summary"></div>
+          </div>
+          <div class="scroll-list" id="git-commits-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Queue & Archive Diff Viewer -->
+    <section id="tab-queue" class="tab-panel hidden">
+      <div class="filter-bar">
+        <div class="pill-group" id="queue-filter-btns">
+          <button class="filter-btn active" data-qf="ALL" onclick="setQueueFilter('ALL')">전체</button>
+          <button class="filter-btn" data-qf="RUNNING" onclick="setQueueFilter('RUNNING')">진행 중 (RUNNING)</button>
+          <button class="filter-btn" data-qf="QUEUED" onclick="setQueueFilter('QUEUED')">대기 (QUEUED)</button>
+          <button class="filter-btn" data-qf="DONE" onclick="setQueueFilter('DONE')">완료 (DONE)</button>
+          <button class="filter-btn" data-qf="LIVE_PENDING" onclick="setQueueFilter('LIVE_PENDING')">실기 대기 (LIVE)</button>
+          <button class="filter-btn" data-qf="BLOCKED" onclick="setQueueFilter('BLOCKED')">차단 (BLOCKED)</button>
+        </div>
+        <input type="search" class="input-search" id="queue-search" placeholder="태스크 번호 · 제목 · 근거 파일 검색..." oninput="renderQueueTable()" style="min-width:260px;" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:90px;">번호</th>
+              <th style="width:130px;">상태</th>
+              <th>제목</th>
+              <th style="width:85px;">검증</th>
+              <th style="width:130px;">의존성 (deps)</th>
+              <th style="width:90px;">완료조건</th>
+              <th style="width:150px;">아카이브 / 명세</th>
+            </tr>
+          </thead>
+          <tbody id="queue-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Selected Task Spec Preview -->
+      <div id="task-spec-panel" class="card hidden" style="margin-top:14px;"></div>
+
+      <!-- Archive & Diff Viewer -->
+      <div class="inspector-grid" id="archive-section">
+        <div class="card" style="padding:12px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3 class="card-title">아카이브 시도 목록</h3>
+            <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="loadArchiveIndex(true)">갱신</button>
+          </div>
+          <div class="archive-tree" id="archive-tree"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div>
+              <h3 class="card-title" id="arch-viewer-title">시도를 선택하면 Diff · 게이트 · 보고서를 표시합니다</h3>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;" id="arch-viewer-meta"></div>
+            </div>
+            <div class="pill-group" id="arch-subtabs">
+              <button class="filter-btn active" data-atab="diff" onclick="setArchiveSubtab('diff')">attempt.diff</button>
+              <button class="filter-btn" data-atab="gate" onclick="setArchiveSubtab('gate')">gate.txt</button>
+              <button class="filter-btn" data-atab="work" onclick="setArchiveSubtab('work')">WORK.md</button>
+              <button class="filter-btn" data-atab="review" onclick="setArchiveSubtab('review')">REVIEW.md</button>
+              <button class="filter-btn" data-atab="brief" onclick="setArchiveSubtab('brief')">사전 브리프</button>
+            </div>
+          </div>
+          <div id="arch-viewer-body">
+            <div class="empty-state">좌측 아카이브 목록 또는 상단 태스크 표에서 항목을 클릭하세요.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Boards & LIVE_TEST -->
+    <section id="tab-boards" class="tab-panel hidden">
+      <div class="filter-bar">
+        <div class="pill-group" id="board-select-btns">
+          <button class="filter-btn active" data-board="LIVE_TEST.md" onclick="selectBoard('LIVE_TEST.md')">실기 체크리스트 (LIVE_TEST.md)</button>
+          <button class="filter-btn" data-board="WORK.md" onclick="selectBoard('WORK.md')">현재 구현 보고서 (WORK.md)</button>
+          <button class="filter-btn" data-board="REVIEW.md" onclick="selectBoard('REVIEW.md')">현재 QA 판정 (REVIEW.md)</button>
+          <button class="filter-btn" data-board="BLOCKED.md" onclick="selectBoard('BLOCKED.md')">차단 기록 (BLOCKED.md)</button>
+          <button class="filter-btn" data-board="DONE.md" onclick="selectBoard('DONE.md')">완료 원장 (DONE.md)</button>
+          <button class="filter-btn" data-board="QUEUE.md" onclick="selectBoard('QUEUE.md')">원본 큐 (QUEUE.md)</button>
+        </div>
+        <div class="pill-group">
+          <button class="filter-btn active" id="btn-board-rendered" onclick="setBoardRenderMode('rendered')">가독 뷰</button>
+          <button class="filter-btn" id="btn-board-raw" onclick="setBoardRenderMode('raw')">원본 마크다운</button>
+          <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="copyBoardText()">복사</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title mono" id="board-doc-title">board\LIVE_TEST.md</h3>
+            <div style="font-size:12px;color:var(--text-muted);" id="board-doc-meta">-</div>
+          </div>
+          <div id="board-doc-badges"></div>
+        </div>
+        <div id="board-doc-body"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: QA Oracles + Live Watchdog Logs -->
+    <section id="tab-oracles" class="tab-panel hidden">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <div>
+            <h3 class="card-title">QA 오라클 결과 요약 <span class="mono" style="font-size:11.5px;color:var(--text-muted);">tools/qa_oracles/results/*.json</span></h3>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;" id="oracles-meta-txt">-</div>
+          </div>
+          <div class="pill-group" id="oracles-summary-pills"></div>
+        </div>
+        <div id="oracles-container"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header" style="flex-wrap:wrap;">
+          <div>
+            <h3 class="card-title">실시간 워치독 로그 <span class="mono" style="font-size:11.5px;color:var(--text-muted);" id="log-file-label">logs\watchdog-*.log</span></h3>
+          </div>
+          <div class="controls-bar">
+            <select class="select-ctrl" id="log-file-select" onchange="fetchLogs()" title="로그 파일 선택">
+              <option value="">최신 로그 파일</option>
+            </select>
+            <select class="select-ctrl" id="log-lines-select" onchange="fetchLogs()">
+              <option value="80">최근 80줄</option>
+              <option value="120" selected>최근 120줄</option>
+              <option value="300">최근 300줄</option>
+              <option value="600">최근 600줄</option>
+            </select>
+            <select class="select-ctrl" id="log-level-filter" onchange="renderLogLines()">
+              <option value="ALL">모든 레벨</option>
+              <option value="WARN">WARN + ERROR</option>
+              <option value="ERROR">ERROR 만</option>
+            </select>
+            <input type="search" class="input-search" id="log-keyword" placeholder="로그 검색..." oninput="renderLogLines()" style="width:170px;" />
+            <label class="switch-label" style="font-size:12px;color:var(--text-secondary);">
+              <input type="checkbox" id="log-autoscroll" checked />
+              <span>하단 고정</span>
+            </label>
+          </div>
+        </div>
+        <div class="log-box" id="log-viewer"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Confirmation / Detail Modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="onBackdropClick(event)">
+    <div class="modal-card" id="modal-card">
+      <h3 style="margin:0 0 8px 0;font-size:16px;" id="modal-title">확인</h3>
+      <div id="modal-body" style="color:var(--text-secondary);font-size:13.5px;"></div>
+      <div class="modal-actions" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script>
+    const PIPELINE_STEPS = [
+      { id: 'SELECT', ko: '태스크 선택' },
+      { id: 'PREP', ko: '브랜치 준비' },
+      { id: 'BRIEF', ko: '사전 브리프' },
+      { id: 'IMPLEMENT', ko: '구현 (Claude)' },
+      { id: 'GATE', ko: '결정적 게이트' },
+      { id: 'QA', ko: '독립 QA 검증' },
+      { id: 'MERGE', ko: 'Squash 병합' }
+    ];
+
+    const stateStore = {
+      overview: null,
+      fetchedAtMs: 0,
+      activeTab: 'overview',
+      autoRefresh: true,
+      queueFilter: 'ALL',
+      selectedTaskId: null,
+      archiveTasks: [],
+      selectedArchive: null, // { task, attempt, data }
+      archiveSubtab: 'diff',
+      currentBoardName: 'LIVE_TEST.md',
+      currentBoardDoc: null,
+      boardRenderMode: 'rendered',
+      logsData: null
+    };
+
+    let pollTimer = null;
+    let tickTimer = null;
+
+    function esc(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtDuration(totalSec) {
+      const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    }
+
+    function fmtShortTs(iso) {
+      if (!iso) return '-';
+      return String(iso).replace('T', ' ').replace(/\+09:00$/, '');
+    }
+
+    function showToast(msg, isError = false) {
+      const stack = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = 'toast' + (isError ? ' err' : '');
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => { el.remove(); }, 4200);
+    }
+
+    async function apiGet(url) {
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function triggerControl(action) {
+      closeModal();
+      try {
+        const res = await fetch('/api/control', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-EP-Dashboard': '1'
+          },
+          body: JSON.stringify({ action })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        showToast(data.message || `${action} 요청 완료`);
+        await refreshAll();
+      } catch (err) {
+        showToast(`제어 요청 실패: ${err.message}`, true);
+      }
+    }
+
+    function confirmControl(action) {
+      const meta = action === 'stop'
+        ? {
+            title: '즉시 중단 (STOP) 확인',
+            body: '현재 실행 중인 에이전트 프로세스 트리를 <strong>5초 이내에 강제 종료</strong>하고 파이프라인을 일시정지(<code>PAUSE</code>) 상태로 전환합니다.<br/><br/>작업 트리의 미완성 변경은 보존되며 추후 <strong>재개(Resume)</strong> 시 이어서 진행합니다.',
+            btnClass: 'btn-stop',
+            btnLabel: '즉시 중단 실행'
+          }
+        : {
+            title: '현재 태스크 건너뛰기 (SKIP) 확인',
+            body: '현재 진행 중인 태스크를 <strong>BLOCKED</strong> 처리하여 <code>blocked/&lt;id&gt;</code> 브랜치에 보관하고 다음 대기 태스크로 넘어갑니다.<br/><br/>(일시정지 상태라면 건너뛰기 후 <strong>재개 Resume</strong>도 함께 눌러주세요.)',
+            btnClass: 'btn-skip',
+            btnLabel: '태스크 건너뛰기 실행'
+          };
+
+      const card = document.getElementById('modal-card');
+      card.classList.remove('wide');
+      document.getElementById('modal-title').textContent = meta.title;
+      document.getElementById('modal-body').innerHTML = meta.body;
+      document.getElementById('modal-actions').innerHTML = `
+        <button class="btn" onclick="closeModal()">취소 (Esc)</button>
+        <button class="btn ${meta.btnClass}" onclick="triggerControl('${action}')">${meta.btnLabel}</button>
+      `;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    function onBackdropClick(e) {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // ── Navigation ──
+    function switchMainTab(tab) {
+      stateStore.activeTab = tab;
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('.tab-panel').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `tab-${tab}`);
+      });
+      if (tab === 'queue') {
+        loadArchiveIndex(false);
+      } else if (tab === 'boards') {
+        fetchCurrentBoard();
+      } else if (tab === 'oracles') {
+        fetchLogs();
+      }
+    }
+
+    // ── Overview Rendering ──
+    function renderTopAndStepper(ov) {
+      document.getElementById('hdr-paths').textContent =
+        `${ov.config.automation_root} · git: ${ov.git.head_branch || 'master'}`;
+
+      const badge = document.getElementById('watchdog-badge');
+      badge.className = `status-badge status-${esc(ov.status.code)}`;
+      document.getElementById('watchdog-label').textContent = ov.status.label;
+
+      const flagsEl = document.getElementById('active-flags');
+      const flagEntries = Object.entries(ov.control_flags || {});
+      flagsEl.innerHTML = flagEntries
+        .map(([k, v]) => `<span class="flag-pill ${esc(k)}" title="생성 시각: ${esc(v)}">${esc(k)}</span>`)
+        .join('');
+
+      // Banners
+      const haltBanner = document.getElementById('banner-halt');
+      const isHalted = ov.state.phase === 'HALTED' || Boolean(ov.state.halt_reason);
+      haltBanner.classList.toggle('hidden', !isHalted);
+      if (isHalted) {
+        document.getElementById('halt-reason-txt').textContent = ov.state.halt_reason || '알 수 없는 사유';
+        document.getElementById('halt-from-txt').textContent = ov.state.halted_from ? `(멈춘 단계: ${ov.state.halted_from})` : '';
+      }
+
+      const waitBanner = document.getElementById('banner-wait');
+      const hasWait = ov.state.waiting && ov.state.waiting.active;
+      waitBanner.classList.toggle('hidden', !hasWait);
+      if (hasWait) {
+        document.getElementById('wait-why-txt').textContent = ov.state.waiting.why || '';
+      }
+
+      const firstBanner = document.getElementById('banner-first');
+      firstBanner.classList.toggle('hidden', Boolean(ov.status.state_exists));
+
+      // Stepper
+      const phase = ov.state.phase || 'SELECT';
+      const activeIdx = PIPELINE_STEPS.findIndex((s) => s.id === phase);
+      const stepperHtml = [];
+      PIPELINE_STEPS.forEach((step, idx) => {
+        let cls = 'step-node';
+        if (ov.status.state_exists) {
+          if (idx === activeIdx) cls += ' active';
+          else if (activeIdx > idx && ov.state.task) cls += ' done';
+        }
+        stepperHtml.push(`
+          <div class="${cls}">
+            <span class="step-en">${esc(step.id)}</span>
+            <span class="step-ko">${esc(step.ko)}</span>
+          </div>
+        `);
+        if (idx < PIPELINE_STEPS.length - 1) {
+          stepperHtml.push('<span class="step-arrow">→</span>');
+        }
+      });
+      document.getElementById('phase-stepper').innerHTML = stepperHtml.join('');
+
+      document.getElementById('side-phases').innerHTML = `
+        <span class="side-phase-pill ${phase === 'FAILED' ? 'active-warn' : ''}">FAILED · 재시도</span>
+        <span class="side-phase-pill ${phase === 'BLOCK' ? 'active-danger' : ''}">BLOCK · 차단보관</span>
+        <span class="side-phase-pill ${phase === 'PLAN' ? 'active-plan' : ''}">PLAN · 자동백로그</span>
+        <span class="side-phase-pill ${phase === 'HALTED' ? 'active-danger' : ''}">HALTED · 정지</span>
+      `;
+
+      // Tab badge counts
+      document.getElementById('cnt-queue').textContent = ov.queue.counts.total;
+      document.getElementById('cnt-live').textContent = ov.queue.counts.live_pending;
+      document.getElementById('cnt-oracles').textContent = ov.qa_oracles.total_files;
+    }
+
+    function renderOverviewTab(ov) {
+      const counts = ov.queue.counts;
+      const t = ov.state.task;
+
+      // KPI 1: Current or Next Task
+      if (t) {
+        document.getElementById('kpi-task-main').textContent = `#${t.id} (시도 ${t.attempt}/${t.max_attempts || 3})`;
+        document.getElementById('kpi-task-sub').textContent = t.title;
+      } else if (ov.queue.next_pick_id) {
+        const nextTask = ov.queue.tasks.find((x) => x.id === ov.queue.next_pick_id);
+        document.getElementById('kpi-task-main').textContent = `다음 #${ov.queue.next_pick_id}`;
+        document.getElementById('kpi-task-sub').textContent = nextTask ? nextTask.title : '대기 중';
+      } else {
+        document.getElementById('kpi-task-main').textContent = '대기 태스크 없음';
+        document.getElementById('kpi-task-sub').textContent = '큐 소진 시 PLAN 단계 진입';
+      }
+
+      // KPI 2: Queue counts
+      document.getElementById('kpi-queue-main').textContent = `${counts.done} / ${counts.total} 완료`;
+      document.getElementById('kpi-queue-sub').textContent =
+        `대기 ${counts.queued} · 진행 ${counts.running} · 실기대기 ${counts.live_pending} · 차단 ${counts.blocked}`;
+
+      // KPI 3: Baseline JUnit
+      const base = ov.state.baseline_tests;
+      if (base && base.total !== undefined) {
+        document.getElementById('kpi-junit-main').textContent = `${base.total}개 통과`;
+        document.getElementById('kpi-junit-sub').textContent = `Skipped 기준: ${base.skipped || 0}개 (감소 시 즉시 FAIL)`;
+      } else {
+        document.getElementById('kpi-junit-main').textContent = '미측정';
+        document.getElementById('kpi-junit-sub').textContent = '첫 결정적 게이트(GATE) 통과 시 기록';
+      }
+
+      // KPI 4: Safety counters
+      const c = ov.state.counters || {};
+      const cb = c.consecutive_blocked || 0;
+      const ci = c.consecutive_infra || 0;
+      const pf = c.plan_failures || 0;
+      const maxB = ov.config.max_consecutive_blocked || 3;
+      const maxI = ov.config.max_consecutive_infra_errors || 6;
+      document.getElementById('kpi-counters-main').textContent =
+        (cb > 0 || ci > 0 || pf > 0) ? `주의 (오류 누적)` : '정상 (0건)';
+      document.getElementById('kpi-counters-sub').textContent =
+        `연속BLOCK ${cb}/${maxB} · 인프라 ${ci}/${maxI} · 계획실패 ${pf}/2 · 턴 #${c.turn_seq || 0}`;
+
+      // Spotlight Card
+      const spot = document.getElementById('spotlight-card');
+      if (t) {
+        const run = ov.state.running;
+        spot.innerHTML = `
+          <div class="card-header" style="margin-bottom:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="pill pill-cyan">진행 중 TASK ${esc(t.id)}</span>
+              <strong style="font-size:15px;">${esc(t.title)}</strong>
+              <span class="pill ${t.verify === 'LIVE' ? 'pill-amber' : 'pill-emerald'}">verify=${esc(t.verify)}</span>
+              <span class="pill pill-slate mono">${esc(t.branch || '')}</span>
+            </div>
+            <div class="mono" style="font-size:12.5px;color:var(--text-secondary);">
+              시도 <strong>${esc(t.attempt)}/${esc(t.max_attempts || 3)}</strong> · FAIL 누적 ${esc(t.fails || 0)}회 · 경과 <span id="live-task-elapsed">${fmtDuration(t.elapsed_sec)}</span>
+            </div>
+          </div>
+          ${run ? `
+            <div style="padding:10px 12px;border-radius:8px;background:var(--cyan-bg);border:1px solid var(--cyan-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+              <div>
+                <strong>⚡ 에이전트 실행 중:</strong>
+                <span class="mono" style="margin-left:6px;">${esc(run.provider)} [${esc(run.role)}]</span>
+                <span style="color:var(--text-secondary);margin-left:8px;font-size:12px;">시작 ${esc(fmtShortTs(run.since))}</span>
+              </div>
+              <span class="mono" style="font-weight:700;font-size:14px;color:#7dd3fc;" id="live-agent-elapsed">${fmtDuration(run.elapsed_sec)}</span>
+            </div>
+          ` : `<div style="font-size:12.5px;color:var(--text-secondary);">현재 단계: <code class="mono">${esc(ov.state.phase)}</code> · 구현 턴 <code class="mono">${esc(t.turn_id || '-')}</code> · QA 턴 <code class="mono">${esc(t.qa_turn || '-')}</code></div>`}
+        `;
+      } else {
+        const nextTask = ov.queue.tasks.find((x) => x.id === ov.queue.next_pick_id);
+        if (nextTask) {
+          spot.innerHTML = `
+            <div class="card-header" style="margin-bottom:6px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <span class="pill pill-emerald">다음 실행 1순위 예정</span>
+                <strong class="mono">#${esc(nextTask.id)}</strong>
+                <strong style="font-size:14.5px;">${esc(nextTask.title)}</strong>
+                <span class="pill ${nextTask.verify === 'LIVE' ? 'pill-amber' : 'pill-slate'}">verify=${esc(nextTask.verify)}</span>
+              </div>
+              <button class="btn" style="padding:4px 10px;font-size:12px;" onclick="inspectTaskInQueue('${esc(nextTask.id)}')">명세 상세 보기 →</button>
+            </div>
+            <div style="font-size:12.5px;color:var(--text-secondary);">
+              완료 조건 ${nextTask.accept}개 · 근거 경로: <span class="mono">${esc((nextTask.evidence || []).join(', ') || '-')}</span>
+            </div>
+          `;
+        } else {
+          spot.innerHTML = `<div style="color:var(--text-secondary);font-size:13px;">현재 활성 태스크가 없습니다.</div>`;
+        }
+      }
+
+      // Providers Grid
+      const pGrid = document.getElementById('providers-grid');
+      pGrid.innerHTML = (ov.providers || []).map((p, idx) => {
+        let stPill = '<span class="pill pill-emerald">사용 가능 READY</span>';
+        if (p.status === 'RUNNING') stPill = '<span class="pill pill-cyan">실행 중 RUNNING</span>';
+        else if (p.status === 'COOLDOWN') stPill = '<span class="pill pill-amber">쿨다운 COOLDOWN</span>';
+        else if (p.status === 'DISABLED') stPill = '<span class="pill pill-slate">비활성 DISABLED</span>';
+
+        const roleTxt = p.role === 'implement'
+          ? '구현 전담 (Implementer)'
+          : `QA · 브리프 · 계획 체인 #${p.chain_order || idx}`;
+
+        return `
+          <div class="prov-card ${esc(p.status)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong class="mono" style="font-size:14.5px;">${esc(p.name)}</strong>
+              ${stPill}
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);">${esc(roleTxt)}</div>
+            <div style="display:flex;gap:12px;font-size:12.5px;" class="mono">
+              <span style="color:#34d399;">OK: ${p.ok}</span>
+              <span style="color:${p.fail > 0 ? '#fb7185' : 'var(--text-muted)'};">FAIL: ${p.fail}</span>
+              ${p.backoff_min > 0 ? `<span style="color:#fbbf24;">백오프 ${p.backoff_min}m</span>` : ''}
+            </div>
+            ${p.status === 'COOLDOWN' ? `
+              <div style="padding:6px 9px;border-radius:6px;background:var(--amber-bg);border:1px solid var(--amber-border);display:flex;justify-content:space-between;font-size:12px;" class="mono">
+                <span>해제 남은 시간</span>
+                <strong class="prov-cd-timer" data-base-rem="${p.cooldown_remaining_sec}">${fmtDuration(p.cooldown_remaining_sec)}</strong>
+              </div>
+            ` : ''}
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:auto;" class="mono">
+              최근: ${esc(p.last || '기록 없음')}${p.version ? `<br/>CLI: ${esc(p.version)}` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Events Timeline
+      const evs = ov.events || [];
+      document.getElementById('events-cnt-pill').textContent = `${evs.length}건`;
+      const evEl = document.getElementById('events-list');
+      if (!evs.length) {
+        evEl.innerHTML = `<div class="empty-state">아직 기록된 파이프라인 이벤트가 없습니다 (첫 가동 시 자동 기록).</div>`;
+      } else {
+        evEl.innerHTML = evs.map((ev) => {
+          const tp = ev.type || 'event';
+          let pillCls = 'pill-slate';
+          if (tp === 'task_done' || tp === 'verdict' && ev.verdict === 'PASS' || tp === 'resume') pillCls = 'pill-emerald';
+          else if (tp === 'turn_start' || tp === 'task_start' || tp === 'start') pillCls = 'pill-cyan';
+          else if (tp === 'cooldown' || tp === 'attempt_fail') pillCls = 'pill-amber';
+          else if (tp === 'halt' || tp === 'blocked' || (tp === 'verdict' && ev.verdict !== 'PASS')) pillCls = 'pill-rose';
+
+          const details = Object.entries(ev)
+            .filter(([k]) => k !== 'ts' && k !== 'type')
+            .map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`)
+            .join(' · ');
+
+          return `
+            <div class="event-row">
+              <div class="event-meta">
+                <span class="pill ${pillCls}">${esc(tp)}</span>
+                <span class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(fmtShortTs(ev.ts))}</span>
+              </div>
+              <div class="mono" style="font-size:12px;color:var(--text-secondary);">${esc(details || '-')}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Git Summary
+      const git = ov.git || {};
+      document.getElementById('git-branch-pill').textContent = `HEAD: ${git.head_branch || '-'}`;
+      document.getElementById('git-ref-summary').innerHTML = `
+        <span class="pill pill-emerald">task/* 태그 ${(git.task_tags || []).length}</span>
+        <span class="pill pill-rose">blocked/* ${(git.blocked_branches || []).length}</span>
+      `;
+      const cList = document.getElementById('git-commits-list');
+      if (!git.commits || !git.commits.length) {
+        cList.innerHTML = `<div class="empty-state">Git 커밋 이력을 불러올 수 없습니다.</div>`;
+      } else {
+        cList.innerHTML = git.commits.map((cm) => {
+          const refBadges = (cm.refs || []).map((r) => {
+            const cls = r.includes('task/') ? 'pill-emerald' : (r.includes('blocked/') ? 'pill-rose' : 'pill-cyan');
+            return `<span class="pill ${cls}" style="font-size:10.5px;">${esc(r)}</span>`;
+          }).join(' ');
+          return `
+            <div class="commit-row">
+              <div class="commit-meta">
+                <code class="mono" style="color:#7dd3fc;font-weight:700;">${esc(cm.short)}</code>
+                ${refBadges}
+                <span class="mono" style="font-size:11px;color:var(--text-muted);margin-left:auto;">${esc(fmtShortTs(cm.date).slice(0, 16))}</span>
+              </div>
+              <div style="color:var(--text-primary);font-size:12.5px;">${esc(cm.subject)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ── Live 1-Second Ticker for Cooldowns & Running Elapsed Time ──
+    function tickLiveTimers() {
+      if (!stateStore.overview || !stateStore.fetchedAtMs) return;
+      const deltaSec = Math.max(0, Math.floor((Date.now() - stateStore.fetchedAtMs) / 1000));
+      const ov = stateStore.overview;
+
+      if (ov.state.task) {
+        const el = document.getElementById('live-task-elapsed');
+        if (el) el.textContent = fmtDuration((ov.state.task.elapsed_sec || 0) + deltaSec);
+      }
+      if (ov.state.running) {
+        const el = document.getElementById('live-agent-elapsed');
+        if (el) el.textContent = fmtDuration((ov.state.running.elapsed_sec || 0) + deltaSec);
+      }
+      if (ov.state.waiting && ov.state.waiting.active) {
+        const el = document.getElementById('wait-countdown-txt');
+        if (el) el.textContent = fmtDuration(Math.max(0, (ov.state.waiting.remaining_sec || 0) - deltaSec));
+      }
+      document.querySelectorAll('.prov-cd-timer').forEach((node) => {
+        const base = Number(node.dataset.baseRem || 0);
+        node.textContent = fmtDuration(Math.max(0, base - deltaSec));
+      });
+    }
+
+    // ── TAB 2: Queue & Archive Diff Viewer ──
+    function setQueueFilter(qf) {
+      stateStore.queueFilter = qf;
+      document.querySelectorAll('#queue-filter-btns .filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.qf === qf);
+      });
+      renderQueueTable();
+    }
+
+    function statusBadgeHtml(st, nextUp) {
+      let badge = '';
+      if (st === 'RUNNING') badge = '<span class="pill pill-cyan">RUNNING</span>';
+      else if (st === 'DONE') badge = '<span class="pill pill-emerald">DONE</span>';
+      else if (st === 'LIVE_PENDING') badge = '<span class="pill pill-amber">LIVE 실기대기</span>';
+      else if (st === 'BLOCKED') badge = '<span class="pill pill-rose">BLOCKED</span>';
+      else badge = '<span class="pill pill-slate">QUEUED</span>';
+      if (nextUp) badge += ' <span class="pill pill-emerald" style="font-size:10px;">1순위</span>';
+      return badge;
+    }
+
+    function renderQueueTable() {
+      const ov = stateStore.overview;
+      const tbody = document.getElementById('queue-tbody');
+      if (!ov || !ov.queue) return;
+
+      const qf = stateStore.queueFilter;
+      const kw = (document.getElementById('queue-search').value || '').trim().toLowerCase();
+
+      const filtered = (ov.queue.tasks || []).filter((t) => {
+        if (qf !== 'ALL') {
+          if (qf === 'DONE' && t.status !== 'DONE' && t.status !== 'LIVE_PENDING') return false;
+          if (qf !== 'DONE' && t.status !== qf) return false;
+        }
+        if (kw) {
+          const hay = `${t.id} ${t.title} ${(t.evidence || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty-state">조건에 맞는 태스크가 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((t) => {
+        const isSel = stateStore.selectedTaskId === t.id;
+        let depsTxt = '-';
+        if (t.deps && t.deps.length) {
+          depsTxt = t.deps.map((d) => {
+            if ((t.blocked_deps || []).includes(d)) return `<span class="pill pill-rose" title="선행 차단됨">${esc(d)}!</span>`;
+            if ((t.open_deps || []).includes(d)) return `<span class="pill pill-amber" title="선행 미완료">${esc(d)}</span>`;
+            return `<span class="pill pill-emerald" title="선행 완료">${esc(d)}✓</span>`;
+          }).join(' ');
+        }
+
+        const attCount = (t.attempts || []).length;
+        const archBtn = attCount > 0
+          ? `<button class="btn" style="padding:3px 8px;font-size:11.5px;" onclick="event.stopPropagation();openArchiveAttempt('${esc(t.id)}', '${esc(t.attempts[attCount - 1].attempt)}')">Diff 보기 (${attCount})</button>`
+          : (t.has_brief
+              ? `<button class="btn" style="padding:3px 8px;font-size:11.5px;" onclick="event.stopPropagation();openArchiveAttempt('${esc(t.id)}', 'attempt-1', 'brief')">브리프 보기</button>`
+              : `<span style="font-size:11.5px;color:var(--text-muted);">시도 전</span>`);
+
+        return `
+          <tr class="clickable-row ${isSel ? 'selected-row' : ''}" onclick="selectQueueTask('${esc(t.id)}')">
+            <td class="mono" style="font-weight:700;color:#93c5fd;">${esc(t.id)}</td>
+            <td>${statusBadgeHtml(t.status, t.next_up)}</td>
+            <td style="font-weight:600;">${esc(t.title)}</td>
+            <td><span class="pill ${t.verify === 'LIVE' ? 'pill-amber' : 'pill-slate'}">${esc(t.verify)}</span></td>
+            <td class="mono">${depsTxt}</td>
+            <td class="mono">${t.accept}개 항목</td>
+            <td>${archBtn}</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderSelectedTaskSpec();
+    }
+
+    function inspectTaskInQueue(taskId) {
+      stateStore.selectedTaskId = taskId;
+      switchMainTab('queue');
+      renderQueueTable();
+    }
+
+    function selectQueueTask(taskId) {
+      stateStore.selectedTaskId = stateStore.selectedTaskId === taskId ? null : taskId;
+      renderQueueTable();
+      if (stateStore.selectedTaskId) {
+        const t = (stateStore.overview?.queue?.tasks || []).find((x) => x.id === taskId);
+        if (t && t.attempts && t.attempts.length) {
+          openArchiveAttempt(taskId, t.attempts[t.attempts.length - 1].attempt);
+        }
+      }
+    }
+
+    function renderSelectedTaskSpec() {
+      const panel = document.getElementById('task-spec-panel');
+      const tid = stateStore.selectedTaskId;
+      const t = (stateStore.overview?.queue?.tasks || []).find((x) => x.id === tid);
+      if (!t) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      panel.innerHTML = `
+        <div class="card-header" style="margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="mono" style="font-weight:800;color:#7dd3fc;font-size:15px;">#${esc(t.id)}</span>
+            <strong>${esc(t.title)}</strong>
+            ${statusBadgeHtml(t.status, t.next_up)}
+          </div>
+          <button class="btn" style="padding:3px 8px;font-size:11.5px;" onclick="selectQueueTask('${esc(t.id)}')">닫기</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;">
+          <strong>근거 파일 (evidence):</strong>
+          <span class="mono">${(t.evidence || []).map((e) => `<code>${esc(e)}</code>`).join(', ') || '-'}</span>
+        </div>
+        <div style="font-size:12.5px;">
+          <strong>자동 검증 완료 조건 (accept):</strong>
+          <ul style="margin:6px 0 0 0;padding-left:20px;color:var(--text-primary);">
+            ${(t.accept_items || []).map((a) => `<li>${esc(a)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    async function loadArchiveIndex(showFeedback) {
+      try {
+        const res = await apiGet('/api/archive');
+        stateStore.archiveTasks = res.tasks || [];
+        renderArchiveTree();
+        if (showFeedback) showToast('아카이브 목록을 갱신했습니다.');
+      } catch (err) {
+        showToast(`아카이브 조회 실패: ${err.message}`, true);
+      }
+    }
+
+    function renderArchiveTree() {
+      const tree = document.getElementById('archive-tree');
+      const tasks = stateStore.archiveTasks || [];
+      if (!tasks.length) {
+        tree.innerHTML = `<div class="empty-state">아직 생성된 아카이브 기록이 없습니다.<br/><span style="font-size:11.5px;">(워치독이 태스크를 실행하면 자동 보관됩니다)</span></div>`;
+        return;
+      }
+
+      tree.innerHTML = tasks.map((tk) => {
+        const sel = stateStore.selectedArchive;
+        const attemptsHtml = (tk.attempts || []).map((at) => {
+          const isAct = sel && sel.task === tk.task && sel.attempt === at.attempt;
+          let vBadge = '';
+          if (at.verdict === 'PASS') vBadge = '<span class="pill pill-emerald">PASS</span>';
+          else if (at.verdict === 'FAIL') vBadge = '<span class="pill pill-rose">FAIL</span>';
+          else if (at.verdict === 'BLOCKED') vBadge = '<span class="pill pill-amber">BLOCKED</span>';
+          else vBadge = '<span class="pill pill-slate">진행/게이트</span>';
+
+          return `
+            <button class="arch-attempt-btn ${isAct ? 'active' : ''}" onclick="openArchiveAttempt('${esc(tk.task)}', '${esc(at.attempt)}')">
+              <span class="mono">${esc(at.attempt)}</span>
+              ${vBadge}
+            </button>
+          `;
+        }).join('');
+
+        const briefOnlyBtn = (!tk.attempts || !tk.attempts.length) && tk.has_brief
+          ? `<button class="arch-attempt-btn" onclick="openArchiveAttempt('${esc(tk.task)}', 'attempt-1', 'brief')"><span>사전 조사 브리프</span><span class="pill pill-cyan">BRIEF</span></button>`
+          : '';
+
+        return `
+          <div class="arch-task-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong class="mono" style="color:#93c5fd;">#${esc(tk.task)}</strong>
+              ${tk.has_brief ? '<span class="pill pill-cyan" style="font-size:10px;">Brief</span>' : ''}
+            </div>
+            <div style="font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(tk.title)}">
+              ${esc(tk.title || '')}
+            </div>
+            ${attemptsHtml}${briefOnlyBtn}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function openArchiveAttempt(taskId, attemptName, preferredTab = null) {
+      try {
+        const data = await apiGet(`/api/archive/${encodeURIComponent(taskId)}/${encodeURIComponent(attemptName)}`);
+        stateStore.selectedArchive = { task: taskId, attempt: attemptName, data };
+        if (preferredTab) stateStore.archiveSubtab = preferredTab;
+        renderArchiveTree();
+        renderArchiveViewer();
+      } catch (err) {
+        showToast(`아카이브 상세 조회 실패: ${err.message}`, true);
+      }
+    }
+
+    function setArchiveSubtab(sub) {
+      stateStore.archiveSubtab = sub;
+      document.querySelectorAll('#arch-subtabs .filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.atab === sub);
+      });
+      renderArchiveViewer();
+    }
+
+    function renderUnifiedDiffHtml(diffText) {
+      if (!diffText || !diffText.trim()) {
+        return `<div class="empty-state">기록된 코드 변경(attempt.diff)이 없습니다.</div>`;
+      }
+      const lines = diffText.split(/\r?\n/);
+      let added = 0;
+      let removed = 0;
+      const files = [];
+      const bodyParts = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        if (ln.startsWith('diff --git ')) {
+          const m = ln.match(/^diff --git a\/(.+?) b\/(.+)$/);
+          const fname = m ? m[2] : ln;
+          const fid = `diff-file-${files.length}`;
+          files.push({ name: fname, id: fid });
+          bodyParts.push(`<div class="diff-file-header" id="${fid}"><span>📄 ${esc(fname)}</span><span style="font-size:11px;opacity:0.75;">unified diff</span></div>`);
+        } else if (ln.startsWith('@@')) {
+          bodyParts.push(`<div class="diff-line diff-hunk">${esc(ln)}</div>`);
+        } else if (ln.startsWith('+') && !ln.startsWith('+++')) {
+          added++;
+          bodyParts.push(`<div class="diff-line diff-add">${esc(ln)}</div>`);
+        } else if (ln.startsWith('-') && !ln.startsWith('---')) {
+          removed++;
+          bodyParts.push(`<div class="diff-line diff-del">${esc(ln)}</div>`);
+        } else if (ln.startsWith('index ') || ln.startsWith('--- ') || ln.startsWith('+++ ')) {
+          bodyParts.push(`<div class="diff-line diff-meta">${esc(ln)}</div>`);
+        } else {
+          bodyParts.push(`<div class="diff-line">${esc(ln)}</div>`);
+        }
+      }
+
+      const summaryBar = `
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;font-size:12px;">
+          <div class="mono">
+            변경 파일 <strong>${files.length}</strong>개 ·
+            <span style="color:#34d399;font-weight:700;">+${added}</span> /
+            <span style="color:#fb7185;font-weight:700;">-${removed}</span> 줄
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${files.slice(0, 10).map((f) => `<a href="#${f.id}" style="color:#7dd3fc;text-decoration:none;font-size:11.5px;" class="mono">${esc(f.name.split('/').pop())}</a>`).join(' · ')}
+          </div>
+        </div>
+      `;
+
+      return summaryBar + `<div class="diff-container">${bodyParts.join('')}</div>`;
+    }
+
+    function renderMarkdownSafe(mdText) {
+      if (!mdText || !mdText.trim()) {
+        return `<div class="empty-state">문서 내용이 비어 있습니다.</div>`;
+      }
+      const lines = mdText.split(/\r?\n/);
+      const out = [];
+      let inCode = false;
+      let inList = false;
+
+      const inlineFmt = (s) => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+      for (const raw of lines) {
+        if (raw.trim().startsWith('```')) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          if (!inCode) { out.push('<pre><code>'); inCode = true; }
+          else { out.push('</code></pre>'); inCode = false; }
+          continue;
+        }
+        if (inCode) {
+          out.push(esc(raw) + '\n');
+          continue;
+        }
+
+        const h1 = raw.match(/^#\s+(.+)$/);
+        const h2 = raw.match(/^##\s+(.+)$/);
+        const h3 = raw.match(/^###\s+(.+)$/);
+        const chk = raw.match(/^\s*-\s*\[([ xX])\]\s*(.+)$/);
+        const bullet = raw.match(/^\s*[-*]\s+(.+)$/);
+
+        if (h1 || h2 || h3) {
+          if (inList) { out.push('</ul>'); inList = false; }
+          const tag = h1 ? 'h1' : (h2 ? 'h2' : 'h3');
+          const txt = (h1 || h2 || h3)[1];
+          out.push(`<${tag}>${inlineFmt(txt)}</${tag}>`);
+        } else if (chk) {
+          if (!inList) { out.push('<ul>'); inList = true; }
+          const done = chk[1].toLowerCase() === 'x';
+          out.push(`<li class="md-check ${done ? 'done' : 'todo'}">${done ? '✅' : '⬜'} ${inlineFmt(chk[2])}</li>`);
+        } else if (bullet) {
+          if (!inList) { out.push('<ul>'); inList = true; }
+          out.push(`<li>${inlineFmt(bullet[1])}</li>`);
+        } else if (!raw.trim()) {
+          if (inList) { out.push('</ul>'); inList = false; }
+        } else {
+          if (inList) { out.push('</ul>'); inList = false; }
+          out.push(`<p style="margin:6px 0;">${inlineFmt(raw)}</p>`);
+        }
+      }
+      if (inList) out.push('</ul>');
+      if (inCode) out.push('</code></pre>');
+      return `<div class="md-view">${out.join('')}</div>`;
+    }
+
+    function renderArchiveViewer() {
+      const sel = stateStore.selectedArchive;
+      const body = document.getElementById('arch-viewer-body');
+      document.querySelectorAll('#arch-subtabs .filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.atab === stateStore.archiveSubtab);
+      });
+
+      if (!sel || !sel.data) {
+        return;
+      }
+      const d = sel.data;
+      document.getElementById('arch-viewer-title').textContent = `태스크 #${sel.task} · ${sel.attempt}`;
+      document.getElementById('arch-viewer-meta').innerHTML =
+        `판정: <strong>${esc(d.verdict || '미정')}</strong> · 구현보고서: <code class="mono">${esc(d.work_file || '-')}</code> · 판정문: <code class="mono">${esc(d.review_file || '-')}</code>`;
+
+      const sub = stateStore.archiveSubtab;
+      if (sub === 'diff') {
+        body.innerHTML = renderUnifiedDiffHtml(d['attempt.diff'] || d.final_patch || '');
+      } else if (sub === 'gate') {
+        body.innerHTML = d['gate.txt']
+          ? `<pre class="raw-pre">${esc(d['gate.txt'])}</pre>`
+          : `<div class="empty-state">이 시도의 gate.txt 파일이 아직 없습니다.</div>`;
+      } else if (sub === 'work') {
+        body.innerHTML = renderMarkdownSafe(d.work);
+      } else if (sub === 'review') {
+        body.innerHTML = renderMarkdownSafe(d.review);
+      } else if (sub === 'brief') {
+        body.innerHTML = renderMarkdownSafe(d.brief);
+      }
+    }
+
+    // ── TAB 3: Boards & LIVE_TEST ──
+    function selectBoard(name) {
+      stateStore.currentBoardName = name;
+      document.querySelectorAll('#board-select-btns .filter-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.board === name);
+      });
+      fetchCurrentBoard();
+    }
+
+    function setBoardRenderMode(mode) {
+      stateStore.boardRenderMode = mode;
+      document.getElementById('btn-board-rendered').classList.toggle('active', mode === 'rendered');
+      document.getElementById('btn-board-raw').classList.toggle('active', mode === 'raw');
+      renderBoardDocument();
+    }
+
+    async function fetchCurrentBoard() {
+      try {
+        const doc = await apiGet(`/api/board/${encodeURIComponent(stateStore.currentBoardName)}`);
+        stateStore.currentBoardDoc = doc;
+        renderBoardDocument();
+      } catch (err) {
+        showToast(`보드 문서 로드 실패: ${err.message}`, true);
+      }
+    }
+
+    function renderBoardDocument() {
+      const doc = stateStore.currentBoardDoc;
+      if (!doc) return;
+      document.getElementById('board-doc-title').textContent = `automation\\board\\${doc.name}`;
+      document.getElementById('board-doc-meta').textContent = doc.exists
+        ? `마지막 수정: ${fmtShortTs(doc.updated)} · 크기: ${doc.size.toLocaleString()} bytes`
+        : '아직 파일이 생성되지 않았습니다 (워치독 해당 이벤트 발생 시 자동 생성)';
+
+      const badges = [];
+      if (doc.checklist) {
+        badges.push(`<span class="pill pill-amber">체크리스트 완료 ${doc.checklist.done_checks} / ${doc.checklist.total_checks}</span>`);
+      }
+      if (doc.verdict) {
+        const cls = doc.verdict === 'PASS' ? 'pill-emerald' : (doc.verdict === 'FAIL' ? 'pill-rose' : 'pill-amber');
+        badges.push(`<span class="pill ${cls}">STATUS: ${esc(doc.verdict)}</span>`);
+      }
+      if (doc.work_header && doc.work_header.result) {
+        badges.push(`<span class="pill pill-cyan">RESULT: ${esc(doc.work_header.result)} (turn ${esc(doc.work_header.turn || '-')})</span>`);
+      }
+      document.getElementById('board-doc-badges').innerHTML = badges.join(' ');
+
+      const bodyEl = document.getElementById('board-doc-body');
+      if (!doc.exists || !doc.content.trim()) {
+        bodyEl.innerHTML = `<div class="empty-state">현재 <code>${esc(doc.name)}</code> 문서가 비어 있거나 아직 생성되지 않았습니다.</div>`;
+        return;
+      }
+
+      if (stateStore.boardRenderMode === 'raw') {
+        bodyEl.innerHTML = `<pre class="raw-pre">${esc(doc.content)}</pre>`;
+      } else {
+        bodyEl.innerHTML = renderMarkdownSafe(doc.content);
+      }
+    }
+
+    async function copyBoardText() {
+      const txt = stateStore.currentBoardDoc?.content || '';
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('문서 내용을 클립보드에 복사했습니다.');
+      } catch {
+        showToast('복사에 실패했습니다.', true);
+      }
+    }
+
+    // ── TAB 4: QA Oracles & Live Watchdog Logs ──
+    function renderOraclesSection(ov) {
+      const o = ov.qa_oracles || { items: [], total_files: 0, pass_count: 0, fail_count: 0, warn_count: 0 };
+      document.getElementById('oracles-meta-txt').textContent =
+        `경로: ${o.dir || '-'} · 최근 갱신: ${fmtShortTs(o.latest_updated)}`;
+      document.getElementById('oracles-summary-pills').innerHTML = `
+        <span class="pill pill-slate">파일 ${o.total_files}개</span>
+        <span class="pill pill-emerald">PASS ${o.pass_count}</span>
+        <span class="pill pill-rose">FAIL ${o.fail_count}</span>
+        <span class="pill pill-amber">WARN/INFO ${o.warn_count}</span>
+      `;
+
+      const container = document.getElementById('oracles-container');
+      if (!o.items || !o.items.length) {
+        container.innerHTML = `<div class="empty-state">현재 생성된 QA 오라클 결과 JSON이 없습니다 (<code>tools/qa_oracles/results/*.json</code> 대기 중).</div>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="oracles-grid">${o.items.map((it) => {
+        const cls = it.status === 'PASS' ? 'pill-emerald' : (it.status === 'FAIL' ? 'pill-rose' : 'pill-amber');
+        const metricsHtml = Object.entries(it.metrics || {})
+          .slice(0, 6)
+          .map(([k, v]) => `<span class="pill pill-slate">${esc(k)}: ${esc(v)}</span>`)
+          .join(' ');
+        const hlHtml = (it.highlights || []).length
+          ? `<ul style="margin:8px 0 0 0;padding-left:18px;font-size:12px;color:var(--text-secondary);">
+               ${it.highlights.slice(0, 5).map((h) => `<li>${esc(h)}</li>`).join('')}
+             </ul>`
+          : `<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">특이 불일치 항목 없음</div>`;
+
+        return `
+          <div class="prov-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong>${esc(it.name)}</strong>
+              <span class="pill ${cls}">${esc(it.status)}</span>
+            </div>
+            <div class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(it.file)} · ${esc(fmtShortTs(it.updated))}</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">${metricsHtml}</div>
+            ${hlHtml}
+            <div style="margin-top:auto;padding-top:8px;">
+              <button class="btn" style="padding:4px 9px;font-size:11.5px;" onclick="openOracleModal('${esc(it.file)}')">전체 JSON 보기</button>
+            </div>
+          </div>
+        `;
+      }).join('')}</div>`;
+    }
+
+    async function openOracleModal(filename) {
+      try {
+        const res = await apiGet(`/api/oracles/${encodeURIComponent(filename)}`);
+        const card = document.getElementById('modal-card');
+        card.classList.add('wide');
+        document.getElementById('modal-title').textContent = `QA 오라클 상세: ${filename}`;
+        document.getElementById('modal-body').innerHTML =
+          `<pre class="raw-pre" style="max-height:520px;">${esc(JSON.stringify(res.data, null, 2))}</pre>`;
+        document.getElementById('modal-actions').innerHTML =
+          `<button class="btn" onclick="closeModal()">닫기 (Esc)</button>`;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+      } catch (err) {
+        showToast(`오라클 JSON 로드 실패: ${err.message}`, true);
+      }
+    }
+
+    async function fetchLogs() {
+      const lines = document.getElementById('log-lines-select').value || '120';
+      const fileSel = document.getElementById('log-file-select');
+      const reqFile = fileSel.value || '';
+      const qs = `/api/logs?lines=${encodeURIComponent(lines)}${reqFile ? `&file=${encodeURIComponent(reqFile)}` : ''}`;
+      try {
+        const data = await apiGet(qs);
+        stateStore.logsData = data;
+        document.getElementById('log-file-label').textContent = data.file ? `logs\\${data.file}` : '로그 파일 대기 중';
+
+        // Sync dropdown options
+        const prev = fileSel.value;
+        const files = data.available_files || [];
+        fileSel.innerHTML = `<option value="">최신 로그 자동</option>` +
+          files.map((f) => `<option value="${esc(f)}" ${f === prev ? 'selected' : ''}>${esc(f)}</option>`).join('');
+
+        renderLogLines();
+      } catch (err) {
+        showToast(`로그 조회 실패: ${err.message}`, true);
+      }
+    }
+
+    function renderLogLines() {
+      const viewer = document.getElementById('log-viewer');
+      const d = stateStore.logsData;
+      if (!d || !d.exists || !d.lines || !d.lines.length) {
+        viewer.innerHTML = `<div class="empty-state">아직 기록된 워치독 로그가 없습니다 (<code>logs\\watchdog-*.log</code> 대기 중).</div>`;
+        return;
+      }
+
+      const lvl = document.getElementById('log-level-filter').value;
+      const kw = (document.getElementById('log-keyword').value || '').trim().toLowerCase();
+
+      const filtered = d.lines.filter((ln) => {
+        if (lvl === 'ERROR' && !ln.includes('[ERROR]')) return false;
+        if (lvl === 'WARN' && !ln.includes('[WARN]') && !ln.includes('[ERROR]')) return false;
+        if (kw && !ln.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      viewer.innerHTML = filtered.map((ln) => {
+        let cls = 'log-INFO';
+        if (ln.includes('[ERROR]') || ln.includes('HALT:')) cls = 'log-ERROR';
+        else if (ln.includes('[WARN]')) cls = 'log-WARN';
+        else if (ln.includes('-> ') || ln.includes('<- ')) cls = 'log-TURN';
+        return `<div class="log-line ${cls}">${esc(ln)}</div>`;
+      }).join('');
+
+      if (document.getElementById('log-autoscroll').checked) {
+        viewer.scrollTop = viewer.scrollHeight;
+      }
+    }
+
+    // ── Polling Loop ──
+    async function refreshAll() {
+      try {
+        const ov = await apiGet('/api/overview');
+        stateStore.overview = ov;
+        stateStore.fetchedAtMs = Date.now();
+        document.getElementById('last-sync-txt').textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+
+        renderTopAndStepper(ov);
+        renderOverviewTab(ov);
+        renderQueueTable();
+        renderOraclesSection(ov);
+
+        if (stateStore.activeTab === 'boards') {
+          await fetchCurrentBoard();
+        } else if (stateStore.activeTab === 'oracles') {
+          await fetchLogs();
+        }
+      } catch (err) {
+        document.getElementById('watchdog-label').textContent = '대시보드 서버 연결 끊김';
+      }
+    }
+
+    function manualRefresh() {
+      refreshAll();
+      if (stateStore.activeTab === 'queue') loadArchiveIndex(false);
+    }
+
+    function toggleAutoRefresh(enabled) {
+      stateStore.autoRefresh = enabled;
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (enabled) {
+        pollTimer = setInterval(refreshAll, 3000);
+      }
+    }
+
+    // Boot
+    refreshAll();
+    pollTimer = setInterval(refreshAll, 3000);
+    tickTimer = setInterval(tickLiveTimers, 1000);
+  </script>
+</body>
+</html>

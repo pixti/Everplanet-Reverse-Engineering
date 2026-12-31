@@ -1,0 +1,10703 @@
+{
+ "Panel": {
+  "name": "Panel",
+  "hash": "11828b64",
+  "obj_size": 392,
+  "default": [],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PcFirstMessage": {
+  "name": "PcFirstMessage",
+  "hash": "007191ca",
+  "obj_size": 68,
+  "default": [
+   "+c:u32",
+   "+10:u16",
+   "+12:u8",
+   "+14:u16",
+   "+18:wstr",
+   "+1c:u32",
+   "+20:u32",
+   "+24:b32"
+  ],
+  "default_len": 57,
+  "observed": {}
+ },
+ "PcGuardianAppear": {
+  "name": "PcGuardianAppear",
+  "hash": "75397659",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:cnt",
+   "+18:u8",
+   "+19:u8",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:b15",
+   "+2f:u8"
+  ],
+  "default_len": 38,
+  "observed": {}
+ },
+ "PcIntelMoveApproach": {
+  "name": "PcIntelMoveApproach",
+  "hash": "7ab7b0fc",
+  "obj_size": 48,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u16",
+   "+22:u16",
+   "+24:u16",
+   "+26:u16",
+   "+28:u32",
+   "+2c:u32"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PcIntelMoveStop": {
+  "name": "PcIntelMoveStop",
+  "hash": "3adac5b6",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16",
+   "+18:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PcIntelMoveTo": {
+  "name": "PcIntelMoveTo",
+  "hash": "0bd994af",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16",
+   "+18:u16",
+   "+1a:u16",
+   "+1c:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PcKeyAuthRequest": {
+  "name": "PcKeyAuthRequest",
+  "hash": "3a9499db",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PcMinionAppear": {
+  "name": "PcMinionAppear",
+  "hash": "5061665e",
+  "obj_size": 800,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+20:b15",
+   "+2f:u8",
+   "+2f8:u32",
+   "+2fc:u16",
+   "+2fe:u16",
+   "+300:u32",
+   "+304:u32",
+   "+308:u32",
+   "+30c:u32",
+   "+310:u16",
+   "+312:u16",
+   "+314:u16",
+   "+316:u16",
+   "+318:u32",
+   "+31c:u8",
+   "+31d:u8"
+  ],
+  "default_len": 74,
+  "observed": {}
+ },
+ "PcMonsterAppear": {
+  "name": "PcMonsterAppear",
+  "hash": "3c04acfc",
+  "obj_size": 840,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u8",
+   "+18:b15",
+   "+27:u8",
+   "+2f0:u32",
+   "+2f4:u16",
+   "+2f6:u16",
+   "+2f8:u32",
+   "+2fc:u32",
+   "+300:u32",
+   "+304:u32",
+   "+308:u16",
+   "+30a:u16",
+   "+30c:u16",
+   "+30e:u16",
+   "+310:u32",
+   "+314:u8",
+   "+340:u8"
+  ],
+  "default_len": 67,
+  "observed": {}
+ },
+ "PcPartySetFlagPosition": {
+  "name": "PcPartySetFlagPosition",
+  "hash": "6b26fa04",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PcPetAppear": {
+  "name": "PcPetAppear",
+  "hash": "638eb501",
+  "obj_size": 784,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:b15",
+   "+2f:u8",
+   "+2f8:u32",
+   "+2fc:u32",
+   "+300:u32",
+   "+304:wstr",
+   "+308:u32"
+  ],
+  "default_len": 60,
+  "observed": {}
+ },
+ "PcZoRemove": {
+  "name": "PcZoRemove",
+  "hash": "2be56e6c",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdAcceptSharedQuest": {
+  "name": "PdAcceptSharedQuest",
+  "hash": "51f7c361",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdAchvNotifyComplete": {
+  "name": "PdAchvNotifyComplete",
+  "hash": "14388ac6",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdAchvNotifyFirstMissionComplete": {
+  "name": "PdAchvNotifyFirstMissionComplete",
+  "hash": "20808582",
+  "obj_size": 36,
+  "default": [
+   "+c:cnt",
+   "+10:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdAchvUpdateMission": {
+  "name": "PdAchvUpdateMission",
+  "hash": "18834bff",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdAreaEventAppear": {
+  "name": "PdAreaEventAppear",
+  "hash": "6fa6a26e",
+  "obj_size": 56,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u64",
+   "+1c:u32",
+   "+20:u16",
+   "+22:u16",
+   "+24:u32",
+   "+28:u8",
+   "+2c:u32",
+   "+30:u64"
+  ],
+  "default_len": 45,
+  "observed": {}
+ },
+ "PdAreaEventCreate": {
+  "name": "PdAreaEventCreate",
+  "hash": "2227f155",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u64",
+   "+1c:u32",
+   "+20:u16",
+   "+22:u16"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PdAreaEventMove": {
+  "name": "PdAreaEventMove",
+  "hash": "7c53c38a",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdAskForHitchVehicle": {
+  "name": "PdAskForHitchVehicle",
+  "hash": "4b141358",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdAskForInviteSubRider": {
+  "name": "PdAskForInviteSubRider",
+  "hash": "68710c07",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdAttrStatExtraGiven": {
+  "name": "PdAttrStatExtraGiven",
+  "hash": "7d9387e6",
+  "obj_size": 744,
+  "default": [
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdBeginTrade": {
+  "name": "PdBeginTrade",
+  "hash": "5a6066cf",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdBookOpen": {
+  "name": "PdBookOpen",
+  "hash": "5c8855a7",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdBreakableAppear": {
+  "name": "PdBreakableAppear",
+  "hash": "230a49da",
+  "obj_size": 792,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8",
+   "+2f0:u16",
+   "+2f2:u16",
+   "+2f4:b12",
+   "+300:b16",
+   "+310:u32"
+  ],
+  "default_len": 64,
+  "observed": {}
+ },
+ "PdCannotAcceptSharedQuest": {
+  "name": "PdCannotAcceptSharedQuest",
+  "hash": "52e34bfe",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdChaAppear": {
+  "name": "PdChaAppear",
+  "hash": "609c32dd",
+  "obj_size": 816,
+  "default": [
+   "+c:u32",
+   "+10:b12",
+   "+1c:u8",
+   "+1d:u8",
+   "+20:wstr",
+   "+24:u32",
+   "+28:u8",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u32",
+   "+38:b15",
+   "+47:u8",
+   "elem:u8",
+   "+31c:wstr",
+   "+320:wstr",
+   "+324:u8",
+   "+328:cnt",
+   "+32c:u32"
+  ],
+  "default_len": 77,
+  "observed": {}
+ },
+ "PdChaEmotion": {
+  "name": "PdChaEmotion",
+  "hash": "095b7293",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdChaEsNotify": {
+  "name": "PdChaEsNotify",
+  "hash": "128dfebf",
+  "obj_size": 48,
+  "default": [
+   "+c:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdChaMove": {
+  "name": "PdChaMove",
+  "hash": "2c745b79",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdChaMoveScene": {
+  "name": "PdChaMoveScene",
+  "hash": "5c071c53",
+  "obj_size": 44,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+1c:wstr",
+   "+20:wstr",
+   "+24:u8",
+   "+28:cnt"
+  ],
+  "default_len": 22,
+  "observed": {}
+ },
+ "PdChaMoveSceneEnd": {
+  "name": "PdChaMoveSceneEnd",
+  "hash": "502bdb28",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdChaMoveServer": {
+  "name": "PdChaMoveServer",
+  "hash": "2ab4cc9c",
+  "obj_size": 24,
+  "default": [
+   "+c:u64",
+   "elem:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdChaMoveZone": {
+  "name": "PdChaMoveZone",
+  "hash": "6b6e7a05",
+  "obj_size": 124,
+  "default": [
+   "+c:b16",
+   "+1c:u32",
+   "+20:u32",
+   "+24:u32",
+   "elem:cnt",
+   "+38:b12",
+   "+44:u32",
+   "elem:cnt",
+   "elem:u8",
+   "+64:wstr",
+   "+68:wstr",
+   "+6c:u8",
+   "+70:cnt",
+   "elem:u8",
+   "+78:u8",
+   "+79:u8"
+  ],
+  "default_len": 73,
+  "observed": {}
+ },
+ "PdChaPosNotify": {
+  "name": "PdChaPosNotify",
+  "hash": "5b954b15",
+  "obj_size": 80,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u8",
+   "+17:u8",
+   "+18:u8",
+   "+1a:u16",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u8",
+   "+21:u8",
+   "+22:u8",
+   "+28:u64",
+   "+4c:u8"
+  ],
+  "default_len": 35,
+  "observed": {}
+ },
+ "PdChaSay": {
+  "name": "PdChaSay",
+  "hash": "4e45f983",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr",
+   "+18:u32",
+   "+1c:wstr"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdChaSnapshots": {
+  "name": "PdChaSnapshots",
+  "hash": "79130c27",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PdChangeLevel": {
+  "name": "PdChangeLevel",
+  "hash": "278b95e0",
+  "obj_size": 744,
+  "default": [
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdCharActivity_Cancel": {
+  "name": "PdCharActivity_Cancel",
+  "hash": "25fd51a0",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCharActivity_Directing": {
+  "name": "PdCharActivity_Directing",
+  "hash": "353dee33",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdCharActivity_InteractWithReactor": {
+  "name": "PdCharActivity_InteractWithReactor",
+  "hash": "79972640",
+  "obj_size": 40,
+  "default": [
+   "+c:b28"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PdCharActivity_ProduceItem": {
+  "name": "PdCharActivity_ProduceItem",
+  "hash": "74cc1a4d",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdCharActivity_UseItem": {
+  "name": "PdCharActivity_UseItem",
+  "hash": "33760eb4",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdCharUseSkillError_Warp": {
+  "name": "PdCharUseSkillError_Warp",
+  "hash": "62401033",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdCharacterHide": {
+  "name": "PdCharacterHide",
+  "hash": "0ca3e457",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdChatChannelJoin": {
+  "name": "PdChatChannelJoin",
+  "hash": "39451321",
+  "obj_size": 20,
+  "default": [
+   "+c:u8",
+   "+10:cnt"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdChatChannelMsg": {
+  "name": "PdChatChannelMsg",
+  "hash": "6bca400a",
+  "obj_size": 32,
+  "default": [
+   "+c:u8",
+   "+10:cnt",
+   "+14:cnt",
+   "+18:wstr",
+   "+1c:wstr"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PdChatChannelMsgIdCheck": {
+  "name": "PdChatChannelMsgIdCheck",
+  "hash": "7c2b9263",
+  "obj_size": 24,
+  "default": [
+   "+c:u8",
+   "+10:cnt",
+   "+14:u32"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdChatChannelQuit": {
+  "name": "PdChatChannelQuit",
+  "hash": "01e92566",
+  "obj_size": 20,
+  "default": [
+   "+c:u8",
+   "+10:cnt"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdClearDailyQuest": {
+  "name": "PdClearDailyQuest",
+  "hash": "23d24f62",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdCombatCondition": {
+  "name": "PdCombatCondition",
+  "hash": "7e7c17b3",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdConfirmTrade_Partner": {
+  "name": "PdConfirmTrade_Partner",
+  "hash": "1c41f421",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdCoupleConnState": {
+  "name": "PdCoupleConnState",
+  "hash": "223aa091",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCoupleFarewellForcible": {
+  "name": "PdCoupleFarewellForcible",
+  "hash": "49141a3c",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdCoupleRecall": {
+  "name": "PdCoupleRecall",
+  "hash": "5ecb2e05",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdCoupleRecallError": {
+  "name": "PdCoupleRecallError",
+  "hash": "669ccbc3",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCoupleRecallMoveCancel": {
+  "name": "PdCoupleRecallMoveCancel",
+  "hash": "0ace44f0",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdCoupleResult": {
+  "name": "PdCoupleResult",
+  "hash": "51117011",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCsEpRefresh": {
+  "name": "PdCsEpRefresh",
+  "hash": "1e9c350c",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCsIncomingGift": {
+  "name": "PdCsIncomingGift",
+  "hash": "561c53da",
+  "obj_size": 28,
+  "default": [
+   "+c:wstr",
+   "+10:wstr",
+   "+14:u32",
+   "+18:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdCsSendProductsInfo": {
+  "name": "PdCsSendProductsInfo",
+  "hash": "143aaabe",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdCsUnreadGift": {
+  "name": "PdCsUnreadGift",
+  "hash": "7065c403",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdCutScene": {
+  "name": "PdCutScene",
+  "hash": "3277431e",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDecoyAppear": {
+  "name": "PdDecoyAppear",
+  "hash": "38d1ae6d",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u16",
+   "+2ea:u16"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PdDuel": {
+  "name": "PdDuel",
+  "hash": "0c05220c",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdDuelEnd": {
+  "name": "PdDuelEnd",
+  "hash": "402e702f",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32",
+   "+18:wstr"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdDuelInvite": {
+  "name": "PdDuelInvite",
+  "hash": "1aba8e55",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDuelPlayerSnapshots": {
+  "name": "PdDuelPlayerSnapshots",
+  "hash": "607db542",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdDuelResult": {
+  "name": "PdDuelResult",
+  "hash": "7946e869",
+  "obj_size": 40,
+  "default": [
+   "+c:wstr",
+   "+10:u8",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PdDuelStart": {
+  "name": "PdDuelStart",
+  "hash": "14294d36",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32",
+   "+18:wstr"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdDunFightResult": {
+  "name": "PdDunFightResult",
+  "hash": "62ea6a44",
+  "obj_size": 104,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PdDunGuildFightNotifyGetReady": {
+  "name": "PdDunGuildFightNotifyGetReady",
+  "hash": "0804577c",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdDunGuildFightStopWatchStart": {
+  "name": "PdDunGuildFightStopWatchStart",
+  "hash": "12e497fb",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDunHordeMissionProgressOnUpdate": {
+  "name": "PdDunHordeMissionProgressOnUpdate",
+  "hash": "6ec9ad1e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDunHordeResult": {
+  "name": "PdDunHordeResult",
+  "hash": "5174fc40",
+  "obj_size": 32,
+  "default": [
+   "+c:wstr",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDunNormalMissionProgressOnEnter": {
+  "name": "PdDunNormalMissionProgressOnEnter",
+  "hash": "6e11ef70",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdDunNormalMissionProgressOnUpdate": {
+  "name": "PdDunNormalMissionProgressOnUpdate",
+  "hash": "06157571",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdDunNormalResult": {
+  "name": "PdDunNormalResult",
+  "hash": "41cd232d",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdDunTowerMissionProgressOnUpdate": {
+  "name": "PdDunTowerMissionProgressOnUpdate",
+  "hash": "32391201",
+  "obj_size": 20,
+  "default": [
+   "+c:cnt",
+   "+10:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdDunTowerNotifyGetReady": {
+  "name": "PdDunTowerNotifyGetReady",
+  "hash": "22228ef6",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdDunTowerResult": {
+  "name": "PdDunTowerResult",
+  "hash": "435f229d",
+  "obj_size": 44,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "elem:cnt"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdDunTowerStopWatchStart": {
+  "name": "PdDunTowerStopWatchStart",
+  "hash": "2d02cf75",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdDunTowerStopWatchStop": {
+  "name": "PdDunTowerStopWatchStop",
+  "hash": "68e2642f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdDungeonClear": {
+  "name": "PdDungeonClear",
+  "hash": "02869fa7",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdDungeonRankUpdate": {
+  "name": "PdDungeonRankUpdate",
+  "hash": "68de6d3b",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdEndTrade": {
+  "name": "PdEndTrade",
+  "hash": "367866dd",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdEnhanceResultNotify": {
+  "name": "PdEnhanceResultNotify",
+  "hash": "38888140",
+  "obj_size": 28,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32",
+   "+18:u8",
+   "+19:u8"
+  ],
+  "default_len": 18,
+  "observed": {}
+ },
+ "PdEnterDungeon": {
+  "name": "PdEnterDungeon",
+  "hash": "2d5029f6",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdEnterEield": {
+  "name": "PdEnterEield",
+  "hash": "06a18575",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdEnterHostile": {
+  "name": "PdEnterHostile",
+  "hash": "335d4e76",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdEnterPortalError": {
+  "name": "PdEnterPortalError",
+  "hash": "2da76a98",
+  "obj_size": 32,
+  "default": [
+   "elem:u8",
+   "+1c:wstr"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdEnterRoom": {
+  "name": "PdEnterRoom",
+  "hash": "75ae1fdf",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdErrorRelateVehicleRider": {
+  "name": "PdErrorRelateVehicleRider",
+  "hash": "6df157fb",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdEsaleStateChanged": {
+  "name": "PdEsaleStateChanged",
+  "hash": "12ffd2db",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PdExpandChaCount": {
+  "name": "PdExpandChaCount",
+  "hash": "16463b41",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PdExtraSkillPointGiven": {
+  "name": "PdExtraSkillPointGiven",
+  "hash": "730f55c2",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdFeJumpUpNotify": {
+  "name": "PdFeJumpUpNotify",
+  "hash": "32ff0aa5",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PdFeRecommendCheck": {
+  "name": "PdFeRecommendCheck",
+  "hash": "162924bf",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdFeReturnUserNotify": {
+  "name": "PdFeReturnUserNotify",
+  "hash": "33da2017",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PdFeRoseNpcSell": {
+  "name": "PdFeRoseNpcSell",
+  "hash": "7e6de311",
+  "obj_size": 792,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+38:u32",
+   "+40:b15",
+   "+4f:u8"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PdFeRoseNpcSetPriceDlg": {
+  "name": "PdFeRoseNpcSetPriceDlg",
+  "hash": "30ce1419",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdFeTimeSaleUpdate": {
+  "name": "PdFeTimeSaleUpdate",
+  "hash": "1c4aee90",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdFeTreasureHuntResult": {
+  "name": "PdFeTreasureHuntResult",
+  "hash": "4a3d1152",
+  "obj_size": 768,
+  "default": [
+   "+c:u8",
+   "+10:wstr",
+   "+14:wstr",
+   "+18:u32",
+   "+1c:u32",
+   "+20:u8",
+   "+24:u32",
+   "+28:b15",
+   "+37:u8"
+  ],
+  "default_len": 42,
+  "observed": {}
+ },
+ "PdFlagPlayerSnapshots": {
+  "name": "PdFlagPlayerSnapshots",
+  "hash": "76ebf34e",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdFlagResult": {
+  "name": "PdFlagResult",
+  "hash": "34ef4f5d",
+  "obj_size": 40,
+  "default": [
+   "+c:wstr",
+   "+10:u8",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PdFunEventDataChanged": {
+  "name": "PdFunEventDataChanged",
+  "hash": "6a6a931b",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdFunEventInit": {
+  "name": "PdFunEventInit",
+  "hash": "3218383f",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32",
+   "+18:u32",
+   "elem:u8",
+   "elem:u8"
+  ],
+  "default_len": 22,
+  "observed": {}
+ },
+ "PdFunEventParamChanged": {
+  "name": "PdFunEventParamChanged",
+  "hash": "3987eb56",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdFunEventRewardGive": {
+  "name": "PdFunEventRewardGive",
+  "hash": "0068dd8f",
+  "obj_size": 36,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdFunEventStop": {
+  "name": "PdFunEventStop",
+  "hash": "0656be31",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdFunEventTimeChanged": {
+  "name": "PdFunEventTimeChanged",
+  "hash": "25401218",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGameDbReload": {
+  "name": "PdGameDbReload",
+  "hash": "065f9b9d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdGemSynth": {
+  "name": "PdGemSynth",
+  "hash": "44e2f6c1",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PdGmCommandMsg": {
+  "name": "PdGmCommandMsg",
+  "hash": "7902fb90",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdGmWarpZoneError": {
+  "name": "PdGmWarpZoneError",
+  "hash": "6e37103a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdGuildApplyMsg": {
+  "name": "PdGuildApplyMsg",
+  "hash": "24a1c912",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdGuildArchive": {
+  "name": "PdGuildArchive",
+  "hash": "520f1b03",
+  "obj_size": 80,
+  "default": [
+   "+10:cnt",
+   "+c:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGuildClose": {
+  "name": "PdGuildClose",
+  "hash": "5aaf1dd9",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdGuildCreate": {
+  "name": "PdGuildCreate",
+  "hash": "2c6957fb",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdGuildCreateAgreement": {
+  "name": "PdGuildCreateAgreement",
+  "hash": "7e05c84f",
+  "obj_size": 24,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGuildEventDungeonStarted": {
+  "name": "PdGuildEventDungeonStarted",
+  "hash": "780651a2",
+  "obj_size": 744,
+  "default": [
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdGuildInfo": {
+  "name": "PdGuildInfo",
+  "hash": "1e8a46cd",
+  "obj_size": 80,
+  "default": [
+   "+10:cnt",
+   "+c:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGuildInvite": {
+  "name": "PdGuildInvite",
+  "hash": "3ca67c28",
+  "obj_size": 28,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:wstr",
+   "+18:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdGuildMemberAdd": {
+  "name": "PdGuildMemberAdd",
+  "hash": "227ae048",
+  "obj_size": 56,
+  "default": [
+   "+c:cnt",
+   "+10:u8",
+   "+14:wstr",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u8",
+   "+22:u16",
+   "+24:b16",
+   "+34:u16",
+   "+36:u16"
+  ],
+  "default_len": 44,
+  "observed": {}
+ },
+ "PdGuildMemberDelete": {
+  "name": "PdGuildMemberDelete",
+  "hash": "12701944",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdGuildMemberJoined": {
+  "name": "PdGuildMemberJoined",
+  "hash": "37812c62",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdGuildMemberOffline": {
+  "name": "PdGuildMemberOffline",
+  "hash": "15a2abca",
+  "obj_size": 68,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:cnt",
+   "+40:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdGuildMemberOnline": {
+  "name": "PdGuildMemberOnline",
+  "hash": "6b99da8c",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGuildMsg": {
+  "name": "PdGuildMsg",
+  "hash": "0fa58162",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdGuildNotifyToAround": {
+  "name": "PdGuildNotifyToAround",
+  "hash": "443c7cd0",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdGuildRegisterScore": {
+  "name": "PdGuildRegisterScore",
+  "hash": "1f168b50",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32",
+   "+18:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdHaveLearnedSkill": {
+  "name": "PdHaveLearnedSkill",
+  "hash": "28ce33aa",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdHordeDungeonStarted": {
+  "name": "PdHordeDungeonStarted",
+  "hash": "20e4d57f",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdHordeSkillPointChanged": {
+  "name": "PdHordeSkillPointChanged",
+  "hash": "34f974fd",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdHostilePlayerEnter": {
+  "name": "PdHostilePlayerEnter",
+  "hash": "4e89b0b1",
+  "obj_size": 32,
+  "default": [
+   "+c:cnt",
+   "+10:wstr",
+   "+14:cnt",
+   "+18:cnt",
+   "+1c:cnt"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdHostilePlayerLeave": {
+  "name": "PdHostilePlayerLeave",
+  "hash": "7df8d090",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdHubReturnMapId": {
+  "name": "PdHubReturnMapId",
+  "hash": "33eb3646",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdIncLimitedZoneEnterCount": {
+  "name": "PdIncLimitedZoneEnterCount",
+  "hash": "62359df3",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdIntelChangeState": {
+  "name": "PdIntelChangeState",
+  "hash": "24bdfcbf",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdIntelIdlePathMove": {
+  "name": "PdIntelIdlePathMove",
+  "hash": "7708e32c",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:u16",
+   "+12:u16",
+   "+14:u16",
+   "+16:u16",
+   "+18:u32",
+   "+1c:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdInvenUseFuncItemErr": {
+  "name": "PdInvenUseFuncItemErr",
+  "hash": "401ccc6d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdInviteTrade2": {
+  "name": "PdInviteTrade2",
+  "hash": "0ec70fcb",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdInviteTradeRejected": {
+  "name": "PdInviteTradeRejected",
+  "hash": "095a0d45",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdInvokeGameService": {
+  "name": "PdInvokeGameService",
+  "hash": "04267617",
+  "obj_size": 36,
+  "default": [
+   "+c:b24"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PdItemAppear": {
+  "name": "PdItemAppear",
+  "hash": "51bf16fc",
+  "obj_size": 44,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u8",
+   "+1c:u32",
+   "+20:cnt",
+   "+24:u8",
+   "+25:u8",
+   "+28:u16",
+   "+2a:u16"
+  ],
+  "default_len": 31,
+  "observed": {}
+ },
+ "PdItemGet": {
+  "name": "PdItemGet",
+  "hash": "0852a50f",
+  "obj_size": 80,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "elem:u8",
+   "+48:u32",
+   "+4c:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PdItemGetMsg": {
+  "name": "PdItemGetMsg",
+  "hash": "19fd1cb2",
+  "obj_size": 56,
+  "default": [
+   "+c:wstr",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdItemOwnershipChange": {
+  "name": "PdItemOwnershipChange",
+  "hash": "6bbc8b38",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:cnt",
+   "+14:u8",
+   "+15:u8"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PdItemSpawn": {
+  "name": "PdItemSpawn",
+  "hash": "6cae70f4",
+  "obj_size": 52,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u8",
+   "+1c:u32",
+   "+20:cnt",
+   "+24:u8",
+   "+25:u8",
+   "+28:u16",
+   "+2a:u16",
+   "+2c:u16",
+   "+2e:u16",
+   "+30:u32"
+  ],
+  "default_len": 39,
+  "observed": {}
+ },
+ "PdItemSwapWithEp": {
+  "name": "PdItemSwapWithEp",
+  "hash": "4aba1bab",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u32",
+   "+2ec:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PdLearnProfession": {
+  "name": "PdLearnProfession",
+  "hash": "7caa6b0c",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdLearnRecipe": {
+  "name": "PdLearnRecipe",
+  "hash": "2fba7c3e",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdLeaveRoom": {
+  "name": "PdLeaveRoom",
+  "hash": "208500be",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdLockTrade_Partner": {
+  "name": "PdLockTrade_Partner",
+  "hash": "5f54434e",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PdMinionModeChanged": {
+  "name": "PdMinionModeChanged",
+  "hash": "06079327",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdNewUserEvent": {
+  "name": "PdNewUserEvent",
+  "hash": "3f70d043",
+  "obj_size": 752,
+  "default": [
+   "+c:u8",
+   "+d:u8",
+   "+10:b15",
+   "+1f:u8",
+   "elem:u8",
+   "+2ec:u32"
+  ],
+  "default_len": 27,
+  "observed": {}
+ },
+ "PdNotifyBanProcessInDungeon": {
+  "name": "PdNotifyBanProcessInDungeon",
+  "hash": "7857b158",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdNotifyDungeonRank": {
+  "name": "PdNotifyDungeonRank",
+  "hash": "633d3689",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdNotifyRemoveChannelSchedule": {
+  "name": "PdNotifyRemoveChannelSchedule",
+  "hash": "12c10219",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdNotifyUserTerminate": {
+  "name": "PdNotifyUserTerminate",
+  "hash": "54844ed9",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdNpcAppear": {
+  "name": "PdNpcAppear",
+  "hash": "379ac7e2",
+  "obj_size": 100,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16",
+   "+18:b16",
+   "+28:u8",
+   "+29:u8",
+   "+2c:cnt",
+   "+30:u8",
+   "+31:u8",
+   "+34:u32",
+   "+38:u8"
+  ],
+  "default_len": 45,
+  "observed": {}
+ },
+ "PdNpcChangeState": {
+  "name": "PdNpcChangeState",
+  "hash": "6af680d4",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdNpcCreatedNotify": {
+  "name": "PdNpcCreatedNotify",
+  "hash": "3c080204",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdNpcIdlePathMove": {
+  "name": "PdNpcIdlePathMove",
+  "hash": "43066457",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:u16",
+   "+12:u16",
+   "+14:u16",
+   "+16:u16",
+   "+18:u32",
+   "+1c:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdNpcInteractAction": {
+  "name": "PdNpcInteractAction",
+  "hash": "1ea642d9",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdNpcInteractResponse": {
+  "name": "PdNpcInteractResponse",
+  "hash": "5cc06584",
+  "obj_size": 112,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u8",
+   "+1d:u8",
+   "+20:wstr",
+   "+24:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+48:u8",
+   "elem:u8"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PdNpcPosNotify": {
+  "name": "PdNpcPosNotify",
+  "hash": "033889d0",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdNpcRemovedNotify": {
+  "name": "PdNpcRemovedNotify",
+  "hash": "1b53c8dc",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdOnOpenPostBox": {
+  "name": "PdOnOpenPostBox",
+  "hash": "16097cce",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdOpenRebirthDlg": {
+  "name": "PdOpenRebirthDlg",
+  "hash": "6ee3bfb1",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdOverrideQuickSlot": {
+  "name": "PdOverrideQuickSlot",
+  "hash": "16e976ab",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdPartyDisband": {
+  "name": "PdPartyDisband",
+  "hash": "57fb7c71",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdPartyInviteMember2": {
+  "name": "PdPartyInviteMember2",
+  "hash": "2fb04b3d",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyJoin": {
+  "name": "PdPartyJoin",
+  "hash": "47612a7c",
+  "obj_size": 48,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PdPartyJoinRequest": {
+  "name": "PdPartyJoinRequest",
+  "hash": "007fc313",
+  "obj_size": 28,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32",
+   "+18:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PdPartyJoinRequestCancel": {
+  "name": "PdPartyJoinRequestCancel",
+  "hash": "241b33ad",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyMemberAdd": {
+  "name": "PdPartyMemberAdd",
+  "hash": "65365d55",
+  "obj_size": 136,
+  "default": [
+   "+c:cnt",
+   "+14:u8",
+   "+15:u8",
+   "+10:wstr"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PdPartyMemberArchive": {
+  "name": "PdPartyMemberArchive",
+  "hash": "68a521b6",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyMemberLeave": {
+  "name": "PdPartyMemberLeave",
+  "hash": "385dd78b",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyMemberOffline": {
+  "name": "PdPartyMemberOffline",
+  "hash": "1ac1fbd7",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyMemberOnline": {
+  "name": "PdPartyMemberOnline",
+  "hash": "55e4b73f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyMemberRecall": {
+  "name": "PdPartyMemberRecall",
+  "hash": "0e6ab0bd",
+  "obj_size": 44,
+  "default": [
+   "+c:wstr",
+   "+10:b16",
+   "+20:b12"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PdPartyMessage": {
+  "name": "PdPartyMessage",
+  "hash": "1db934f5",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdPartySetLeader": {
+  "name": "PdPartySetLeader",
+  "hash": "45763db9",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartySetLootMethod": {
+  "name": "PdPartySetLootMethod",
+  "hash": "4623fef9",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartySetType": {
+  "name": "PdPartySetType",
+  "hash": "502e5a2a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPartyWantedUnregisterByForce": {
+  "name": "PdPartyWantedUnregisterByForce",
+  "hash": "72041957",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPetSayOneself": {
+  "name": "PdPetSayOneself",
+  "hash": "1ea49a12",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdPlanetAddHazeCnames": {
+  "name": "PdPlanetAddHazeCnames",
+  "hash": "75a0237e",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPlanetAreaChangeResult": {
+  "name": "PdPlanetAreaChangeResult",
+  "hash": "24844b46",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPlanetChangeResult": {
+  "name": "PdPlanetChangeResult",
+  "hash": "1a4ffd19",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+11:u8",
+   "+12:u8"
+  ],
+  "default_len": 11,
+  "observed": {}
+ },
+ "PdPlanetEnter": {
+  "name": "PdPlanetEnter",
+  "hash": "093782cc",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdPlanetFurniAction": {
+  "name": "PdPlanetFurniAction",
+  "hash": "3ad38bc8",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdPlanetGradeUp": {
+  "name": "PdPlanetGradeUp",
+  "hash": "0beeacc6",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPlanetInvite2": {
+  "name": "PdPlanetInvite2",
+  "hash": "620bcfdd",
+  "obj_size": 24,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdPlanetOp": {
+  "name": "PdPlanetOp",
+  "hash": "5bcf372d",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdPlanetRemoveHazeCname": {
+  "name": "PdPlanetRemoveHazeCname",
+  "hash": "0856eeda",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPlanetRepositionReady": {
+  "name": "PdPlanetRepositionReady",
+  "hash": "4c44805b",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPortalAppear": {
+  "name": "PdPortalAppear",
+  "hash": "6bf9aa35",
+  "obj_size": 68,
+  "default": [
+   "+c:u32",
+   "+10:u16",
+   "+12:u16",
+   "+14:u8",
+   "+24:b16",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u8",
+   "+3d:u8",
+   "+40:wstr"
+  ],
+  "default_len": 43,
+  "observed": {}
+ },
+ "PdPortalEnabled": {
+  "name": "PdPortalEnabled",
+  "hash": "67e87f01",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdPostUnreadList": {
+  "name": "PdPostUnreadList",
+  "hash": "5015f961",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdPracticeProfession": {
+  "name": "PdPracticeProfession",
+  "hash": "23087b4b",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdProduceResultNotify": {
+  "name": "PdProduceResultNotify",
+  "hash": "64f50792",
+  "obj_size": 24,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdQuestShareNotifyAcceptance": {
+  "name": "PdQuestShareNotifyAcceptance",
+  "hash": "023d3371",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:u8",
+   "+11:u8"
+  ],
+  "default_len": 10,
+  "observed": {}
+ },
+ "PdQuestShowDialog": {
+  "name": "PdQuestShowDialog",
+  "hash": "264bc873",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdQuestUpdateMission": {
+  "name": "PdQuestUpdateMission",
+  "hash": "145517d5",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdReactorAppear": {
+  "name": "PdReactorAppear",
+  "hash": "3d9c03c3",
+  "obj_size": 80,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u16",
+   "+1a:u16",
+   "+1c:b12",
+   "+28:b16",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u32",
+   "+44:wstr",
+   "+48:cnt",
+   "+4c:u8",
+   "+4d:u8"
+  ],
+  "default_len": 70,
+  "observed": {}
+ },
+ "PdReactorChangeState": {
+  "name": "PdReactorChangeState",
+  "hash": "7da07e33",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdReactorCreatedNotify": {
+  "name": "PdReactorCreatedNotify",
+  "hash": "4e4b3fe3",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u16"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdReactorRemovedNotify": {
+  "name": "PdReactorRemovedNotify",
+  "hash": "2d9706bb",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdReactorSpawn": {
+  "name": "PdReactorSpawn",
+  "hash": "6066e26d",
+  "obj_size": 80,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u16",
+   "+1a:u16",
+   "+1c:b12",
+   "+28:b16",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u32",
+   "+44:wstr",
+   "+48:cnt",
+   "+4c:u8",
+   "+4d:u8",
+   "+50:b0"
+  ],
+  "default_len": 70,
+  "observed": {}
+ },
+ "PdRefilledResult": {
+  "name": "PdRefilledResult",
+  "hash": "631309c6",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PdRejectedHitchVehicle": {
+  "name": "PdRejectedHitchVehicle",
+  "hash": "60ec4926",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdRejectedInviteSubRider": {
+  "name": "PdRejectedInviteSubRider",
+  "hash": "10ef3ad5",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdRepeatUiMessage": {
+  "name": "PdRepeatUiMessage",
+  "hash": "42de1d84",
+  "obj_size": 20,
+  "default": [
+   "+c:u8",
+   "+10:wstr"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdRequestMonsterCard": {
+  "name": "PdRequestMonsterCard",
+  "hash": "11c3822f",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdRestrictedChatByGm": {
+  "name": "PdRestrictedChatByGm",
+  "hash": "347542c4",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdRoomChangeMap": {
+  "name": "PdRoomChangeMap",
+  "hash": "2b0cd67d",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PdRoomInvite": {
+  "name": "PdRoomInvite",
+  "hash": "0fba99b8",
+  "obj_size": 40,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:b16",
+   "+24:wstr"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PdRoomInviteResult": {
+  "name": "PdRoomInviteResult",
+  "hash": "77321e15",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdRoomMasterChanged": {
+  "name": "PdRoomMasterChanged",
+  "hash": "76a5b263",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdRoomMyPlayStateChanged": {
+  "name": "PdRoomMyPlayStateChanged",
+  "hash": "1f87ce52",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdRoomPlayerChanged": {
+  "name": "PdRoomPlayerChanged",
+  "hash": "2c60afc4",
+  "obj_size": 40,
+  "default": [
+   "+c:cnt",
+   "+10:wstr",
+   "+14:u8",
+   "+18:cnt",
+   "+1c:u8",
+   "+1d:u8",
+   "+20:cnt",
+   "+24:cnt"
+  ],
+  "default_len": 27,
+  "observed": {}
+ },
+ "PdRoomPlayerEnter": {
+  "name": "PdRoomPlayerEnter",
+  "hash": "342d8fe8",
+  "obj_size": 40,
+  "default": [
+   "+c:cnt",
+   "+10:wstr",
+   "+14:u8",
+   "+18:cnt",
+   "+1c:u8",
+   "+1d:u8",
+   "+20:cnt",
+   "+24:cnt"
+  ],
+  "default_len": 27,
+  "observed": {}
+ },
+ "PdRoomPlayerLeave": {
+  "name": "PdRoomPlayerLeave",
+  "hash": "639cafc7",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdRoomPlayerList": {
+  "name": "PdRoomPlayerList",
+  "hash": "0c619a8e",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdRoomRecordScore": {
+  "name": "PdRoomRecordScore",
+  "hash": "4dfc2052",
+  "obj_size": 48,
+  "default": [
+   "+c:b36"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PdRoomScore": {
+  "name": "PdRoomScore",
+  "hash": "30f23563",
+  "obj_size": 32,
+  "default": [
+   "elem:cnt",
+   "+1c:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdSetOxQuizDlg": {
+  "name": "PdSetOxQuizDlg",
+  "hash": "67f58c93",
+  "obj_size": 28,
+  "default": [
+   "+c:wstr",
+   "+10:wstr",
+   "+14:u32",
+   "+18:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdSetTradeMoney_Partner": {
+  "name": "PdSetTradeMoney_Partner",
+  "hash": "17715673",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdSetTradeSlot_Partner": {
+  "name": "PdSetTradeSlot_Partner",
+  "hash": "3b6d059d",
+  "obj_size": 56,
+  "default": [
+   "+c:u32",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdSkillCast": {
+  "name": "PdSkillCast",
+  "hash": "26ee8a9c",
+  "obj_size": 776,
+  "default": [
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u64",
+   "+2f0:u8",
+   "+2f4:b12",
+   "+300:u8"
+  ],
+  "default_len": 42,
+  "observed": {}
+ },
+ "PdSkillIssue": {
+  "name": "PdSkillIssue",
+  "hash": "7c56047c",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdSkillSimpleHandlerFail": {
+  "name": "PdSkillSimpleHandlerFail",
+  "hash": "559f2a79",
+  "obj_size": 36,
+  "default": [
+   "+c:u64",
+   "elem:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PdStarEmblemRegister": {
+  "name": "PdStarEmblemRegister",
+  "hash": "02beff63",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdStarEmblemTake": {
+  "name": "PdStarEmblemTake",
+  "hash": "5ae77347",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdStatArchive": {
+  "name": "PdStatArchive",
+  "hash": "28f0725a",
+  "obj_size": 744,
+  "default": [
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PdTitleAcquired": {
+  "name": "PdTitleAcquired",
+  "hash": "68f5bdb2",
+  "obj_size": 20,
+  "default": [
+   "elem:u8",
+   "+c:u32"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdTitleExpired": {
+  "name": "PdTitleExpired",
+  "hash": "72b323c1",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdTransferChannelError": {
+  "name": "PdTransferChannelError",
+  "hash": "3fea44c4",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdUiMessage": {
+  "name": "PdUiMessage",
+  "hash": "13c79e1f",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdUiMessage2": {
+  "name": "PdUiMessage2",
+  "hash": "7c3ee9d3",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdUiOpen": {
+  "name": "PdUiOpen",
+  "hash": "6a224412",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdUnitActivity_SkillPrecast": {
+  "name": "PdUnitActivity_SkillPrecast",
+  "hash": "6334b289",
+  "obj_size": 44,
+  "default": [
+   "+c:u32",
+   "+10:u64",
+   "+18:u8",
+   "elem:cnt"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PdVehicleAcquired": {
+  "name": "PdVehicleAcquired",
+  "hash": "00348166",
+  "obj_size": 20,
+  "default": [
+   "elem:u8",
+   "+c:u32"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PdVehicleExpired": {
+  "name": "PdVehicleExpired",
+  "hash": "7f04330d",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdVehicleRemoved": {
+  "name": "PdVehicleRemoved",
+  "hash": "07431d68",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdWhisperBlocked": {
+  "name": "PdWhisperBlocked",
+  "hash": "7eacee7e",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdWhisperFail": {
+  "name": "PdWhisperFail",
+  "hash": "6393fdac",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdWorldBuffList": {
+  "name": "PdWorldBuffList",
+  "hash": "7696b68f",
+  "obj_size": 44,
+  "default": [
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PdZoSay": {
+  "name": "PdZoSay",
+  "hash": "4d8e8d42",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PdZombiePlayerSnapshots": {
+  "name": "PdZombiePlayerSnapshots",
+  "hash": "698d0934",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PdZombieResult": {
+  "name": "PdZombieResult",
+  "hash": "7f3813f7",
+  "obj_size": 40,
+  "default": [
+   "+c:wstr",
+   "+10:u8",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PdZoneEffect": {
+  "name": "PdZoneEffect",
+  "hash": "637cbad1",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr",
+   "+18:u64"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PdZoneRegisterModified": {
+  "name": "PdZoneRegisterModified",
+  "hash": "31322cac",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PhysicsProperty": {
+  "name": "PhysicsProperty",
+  "hash": "0d0b799c",
+  "obj_size": 240,
+  "default": [],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PiAlarmCallRandom": {
+  "name": "PiAlarmCallRandom",
+  "hash": "41e12cf9",
+  "obj_size": 96,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+40:u64"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PiAlarmCallSchedule": {
+  "name": "PiAlarmCallSchedule",
+  "hash": "1983858d",
+  "obj_size": 96,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:u64"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiAttrCapsule": {
+  "name": "PiAttrCapsule",
+  "hash": "448f7e43",
+  "obj_size": 232,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8",
+   "+3c:u32",
+   "+50:u8",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+a4:wstr",
+   "+a8:u32",
+   "elem:cnt"
+  ],
+  "default_len": 66,
+  "observed": {}
+ },
+ "PiAttrStatExtraGive": {
+  "name": "PiAttrStatExtraGive",
+  "hash": "7105afc3",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PiBookOpen": {
+  "name": "PiBookOpen",
+  "hash": "7c090bac",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiBreakableSpawn": {
+  "name": "PiBreakableSpawn",
+  "hash": "3df9051b",
+  "obj_size": 76,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u32",
+   "+44:u64"
+  ],
+  "default_len": 48,
+  "observed": {}
+ },
+ "PiBuffAttach": {
+  "name": "PiBuffAttach",
+  "hash": "5c313671",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiBuffAttachToAll": {
+  "name": "PiBuffAttachToAll",
+  "hash": "7d9af0b5",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiBuffAttachToStar": {
+  "name": "PiBuffAttachToStar",
+  "hash": "233663be",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiBuffAttachToZone": {
+  "name": "PiBuffAttachToZone",
+  "hash": "667cce98",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiBuffCheck": {
+  "name": "PiBuffCheck",
+  "hash": "4a99c4bc",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiBuffDetach": {
+  "name": "PiBuffDetach",
+  "hash": "23dcc91f",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8",
+   "+35:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PiBuffDetachToZone": {
+  "name": "PiBuffDetachToZone",
+  "hash": "0adb7c46",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiChaLevelChange": {
+  "name": "PiChaLevelChange",
+  "hash": "136968b1",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8",
+   "+30:u32",
+   "+34:u8",
+   "+38:u32"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PiChangeToMonster": {
+  "name": "PiChangeToMonster",
+  "hash": "33271776",
+  "obj_size": 72,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u8",
+   "+3d:u8",
+   "+40:u32",
+   "+44:u8"
+  ],
+  "default_len": 39,
+  "observed": {}
+ },
+ "PiChangeToNone": {
+  "name": "PiChangeToNone",
+  "hash": "685f313c",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiChangeToNpc": {
+  "name": "PiChangeToNpc",
+  "hash": "4615299d",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiChangeToReactor": {
+  "name": "PiChangeToReactor",
+  "hash": "28de16fe",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiCheckParty": {
+  "name": "PiCheckParty",
+  "hash": "5a1ffb37",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PiCheckPartyLeader": {
+  "name": "PiCheckPartyLeader",
+  "hash": "0ad752e0",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PiComment": {
+  "name": "PiComment",
+  "hash": "71fd6be6",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiCustomProcess": {
+  "name": "PiCustomProcess",
+  "hash": "13d16845",
+  "obj_size": 44,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PiCutScene": {
+  "name": "PiCutScene",
+  "hash": "51f7f923",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:wstr"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiDungeonCheck": {
+  "name": "PiDungeonCheck",
+  "hash": "4715ee27",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u64",
+   "+34:u64"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiEquipCheck": {
+  "name": "PiEquipCheck",
+  "hash": "19e6db51",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiFunEventCall": {
+  "name": "PiFunEventCall",
+  "hash": "13341bf2",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:wstr",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiFunEventCheck": {
+  "name": "PiFunEventCheck",
+  "hash": "17f92774",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiGatherResource": {
+  "name": "PiGatherResource",
+  "hash": "5dd53b02",
+  "obj_size": 88,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PiGiveDungeonReward": {
+  "name": "PiGiveDungeonReward",
+  "hash": "6eda83bf",
+  "obj_size": 44,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PiHpMpChange": {
+  "name": "PiHpMpChange",
+  "hash": "65599e14",
+  "obj_size": 132,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u8",
+   "+34:u32",
+   "+38:u32",
+   "elem:u8",
+   "elem:u8"
+  ],
+  "default_len": 31,
+  "observed": {}
+ },
+ "PiInvokeGameService": {
+  "name": "PiInvokeGameService",
+  "hash": "69710b52",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiItemCheck": {
+  "name": "PiItemCheck",
+  "hash": "3247ff3c",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiItemDrop": {
+  "name": "PiItemDrop",
+  "hash": "4bb3ab3b",
+  "obj_size": 92,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u8",
+   "+40:cnt",
+   "+44:u16",
+   "+46:u16",
+   "+48:u8",
+   "+49:u8",
+   "+4a:u8",
+   "+4b:u8",
+   "+4c:u8",
+   "+4d:u8",
+   "+50:u32",
+   "+54:u32",
+   "+58:u32"
+  ],
+  "default_len": 59,
+  "observed": {}
+ },
+ "PiItemGive": {
+  "name": "PiItemGive",
+  "hash": "52e0939d",
+  "obj_size": 92,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u8",
+   "+40:cnt",
+   "+44:u16",
+   "+46:u16",
+   "+48:u8",
+   "+49:u8",
+   "+4a:u8",
+   "+4b:u8",
+   "+4c:u8",
+   "+4d:u8",
+   "+50:u8",
+   "+51:u8",
+   "+54:u32",
+   "+58:u8"
+  ],
+  "default_len": 54,
+  "observed": {}
+ },
+ "PiItemTake": {
+  "name": "PiItemTake",
+  "hash": "2bbdae93",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8",
+   "+35:u8",
+   "+36:u8"
+  ],
+  "default_len": 27,
+  "observed": {}
+ },
+ "PiItemWorldDrop": {
+  "name": "PiItemWorldDrop",
+  "hash": "3d765c35",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PiJobClassCheck": {
+  "name": "PiJobClassCheck",
+  "hash": "16ff18b4",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiLearnProfession": {
+  "name": "PiLearnProfession",
+  "hash": "40e0adc7",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiLearnRecipe": {
+  "name": "PiLearnRecipe",
+  "hash": "714459f9",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiLevelCheck": {
+  "name": "PiLevelCheck",
+  "hash": "7fc5b5bd",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiLimitedValueCheck": {
+  "name": "PiLimitedValueCheck",
+  "hash": "3a76d438",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PiLimitedValueSet": {
+  "name": "PiLimitedValueSet",
+  "hash": "04d46ad2",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32"
+  ],
+  "default_len": 33,
+  "observed": {}
+ },
+ "PiMinionSpawn": {
+  "name": "PiMinionSpawn",
+  "hash": "6f3d998c",
+  "obj_size": 72,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8",
+   "+39:u8",
+   "+3c:u32",
+   "+40:u32",
+   "+44:u32"
+  ],
+  "default_len": 42,
+  "observed": {}
+ },
+ "PiMoneyDrop": {
+  "name": "PiMoneyDrop",
+  "hash": "74cf52f6",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiMoneyTake": {
+  "name": "PiMoneyTake",
+  "hash": "54d9564e",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiMonsterAwake": {
+  "name": "PiMonsterAwake",
+  "hash": "73d90d24",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiMonsterBuffChange": {
+  "name": "PiMonsterBuffChange",
+  "hash": "24027fe4",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiMonsterCheck": {
+  "name": "PiMonsterCheck",
+  "hash": "43bbcc07",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiMonsterMaggro": {
+  "name": "PiMonsterMaggro",
+  "hash": "58904ad2",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PiMonsterRemove": {
+  "name": "PiMonsterRemove",
+  "hash": "723d0e85",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u8"
+  ],
+  "default_len": 33,
+  "observed": {}
+ },
+ "PiMonsterSpawn": {
+  "name": "PiMonsterSpawn",
+  "hash": "74d408fa",
+  "obj_size": 120,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8",
+   "+3c:u32",
+   "+40:u8",
+   "+44:u32",
+   "+48:u32",
+   "+4c:u64",
+   "+54:u32",
+   "+58:u8",
+   "+5c:u32",
+   "+60:wstr",
+   "+64:wstr",
+   "+68:wstr",
+   "+6c:u8",
+   "+70:u32",
+   "+74:u8"
+  ],
+  "default_len": 77,
+  "observed": {}
+ },
+ "PiNotice": {
+  "name": "PiNotice",
+  "hash": "4b543c71",
+  "obj_size": 68,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u32"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PiNpcRemove": {
+  "name": "PiNpcRemove",
+  "hash": "3584212c",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiNpcSpawn": {
+  "name": "PiNpcSpawn",
+  "hash": "06dadc93",
+  "obj_size": 100,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u64",
+   "+48:wstr",
+   "+4c:wstr",
+   "+50:u32",
+   "+54:u32",
+   "+58:u32",
+   "+5c:u32",
+   "+60:u8"
+  ],
+  "default_len": 69,
+  "observed": {}
+ },
+ "PiPlanetCheck": {
+  "name": "PiPlanetCheck",
+  "hash": "245ad4f7",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u8",
+   "+31:u8"
+  ],
+  "default_len": 22,
+  "observed": {}
+ },
+ "PiPlanetCommand": {
+  "name": "PiPlanetCommand",
+  "hash": "7d31121a",
+  "obj_size": 72,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+30:u64",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PiPlanetDailyGift": {
+  "name": "PiPlanetDailyGift",
+  "hash": "225b1178",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiPortalSpawn": {
+  "name": "PiPortalSpawn",
+  "hash": "36885d36",
+  "obj_size": 72,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u64"
+  ],
+  "default_len": 44,
+  "observed": {}
+ },
+ "PiProfessionXpGive": {
+  "name": "PiProfessionXpGive",
+  "hash": "61ea549e",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiQuestAchieve": {
+  "name": "PiQuestAchieve",
+  "hash": "38d26788",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8",
+   "+39:u8"
+  ],
+  "default_len": 30,
+  "observed": {}
+ },
+ "PiQuestCheckAchieve": {
+  "name": "PiQuestCheckAchieve",
+  "hash": "73a8ea12",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiQuestFilter": {
+  "name": "PiQuestFilter",
+  "hash": "29e0ade1",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PiQuestReportDialog": {
+  "name": "PiQuestReportDialog",
+  "hash": "4c3638a5",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiQuestStartDialog": {
+  "name": "PiQuestStartDialog",
+  "hash": "68477c41",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiRandomBuffAttach": {
+  "name": "PiRandomBuffAttach",
+  "hash": "71e64b34",
+  "obj_size": 64,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "elem:u8"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PiRandomEquipmentGive": {
+  "name": "PiRandomEquipmentGive",
+  "hash": "2cbd9583",
+  "obj_size": 92,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8",
+   "elem:cnt",
+   "+48:u8",
+   "+4c:cnt",
+   "+50:u16",
+   "+52:u16",
+   "+54:u8",
+   "+55:u8",
+   "+56:u8",
+   "+57:u8",
+   "+58:u8",
+   "+59:u8"
+  ],
+  "default_len": 44,
+  "observed": {}
+ },
+ "PiRandomItemGive": {
+  "name": "PiRandomItemGive",
+  "hash": "603a99e0",
+  "obj_size": 152,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u8",
+   "+3c:u32",
+   "+50:u8",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+84:u8",
+   "elem:cnt"
+  ],
+  "default_len": 51,
+  "observed": {}
+ },
+ "PiRandomMoneyGive": {
+  "name": "PiRandomMoneyGive",
+  "hash": "4b66c5d5",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiRandomXpGive": {
+  "name": "PiRandomXpGive",
+  "hash": "3f1c72c5",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiRank1GuildCheck": {
+  "name": "PiRank1GuildCheck",
+  "hash": "0bd811a1",
+  "obj_size": 44,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PiReactorCall": {
+  "name": "PiReactorCall",
+  "hash": "710a9a27",
+  "obj_size": 80,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u64",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u64",
+   "+48:u32",
+   "+4c:u32"
+  ],
+  "default_len": 52,
+  "observed": {}
+ },
+ "PiReactorRemove": {
+  "name": "PiReactorRemove",
+  "hash": "0154420d",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiReactorSpawn": {
+  "name": "PiReactorSpawn",
+  "hash": "5f0f7372",
+  "obj_size": 84,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u64",
+   "+44:wstr",
+   "+48:u32",
+   "+4c:u32",
+   "+50:u32"
+  ],
+  "default_len": 56,
+  "observed": {}
+ },
+ "PiRegionCheck": {
+  "name": "PiRegionCheck",
+  "hash": "3412251b",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u8"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PiSay": {
+  "name": "PiSay",
+  "hash": "78696dd2",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiSkillPointGive": {
+  "name": "PiSkillPointGive",
+  "hash": "6927c7a9",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiTriggerEvent": {
+  "name": "PiTriggerEvent",
+  "hash": "42bda8fb",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiUiOpen": {
+  "name": "PiUiOpen",
+  "hash": "18f8ec97",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:wstr"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PiWarpPos": {
+  "name": "PiWarpPos",
+  "hash": "4bc6c473",
+  "obj_size": 68,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:u32",
+   "+34:wstr",
+   "+38:wstr",
+   "+3c:u8",
+   "+40:u32"
+  ],
+  "default_len": 37,
+  "observed": {}
+ },
+ "PiWarpZone": {
+  "name": "PiWarpZone",
+  "hash": "3b9c7eed",
+  "obj_size": 100,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:wstr",
+   "+34:u32",
+   "+38:wstr",
+   "+3c:wstr",
+   "+40:wstr",
+   "+44:wstr",
+   "+48:u8",
+   "+49:u8",
+   "+4c:u32"
+  ],
+  "default_len": 50,
+  "observed": {}
+ },
+ "PiWorldBuffAttach": {
+  "name": "PiWorldBuffAttach",
+  "hash": "520b4c11",
+  "obj_size": 56,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PiWorldBuffDetach": {
+  "name": "PiWorldBuffDetach",
+  "hash": "19b6debf",
+  "obj_size": 48,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PiZoMoneyDrop": {
+  "name": "PiZoMoneyDrop",
+  "hash": "69a82821",
+  "obj_size": 60,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u32",
+   "+30:u32",
+   "+34:u32",
+   "+38:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PiZoneEffect": {
+  "name": "PiZoneEffect",
+  "hash": "6478be56",
+  "obj_size": 72,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:wstr",
+   "+30:wstr",
+   "+34:u32",
+   "+38:u32",
+   "+3c:u32",
+   "+40:wstr",
+   "+44:wstr"
+  ],
+  "default_len": 44,
+  "observed": {}
+ },
+ "PiZoneFilter": {
+  "name": "PiZoneFilter",
+  "hash": "64f80a1d",
+  "obj_size": 52,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt",
+   "+2c:u8",
+   "+30:u32"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PopupMenu": {
+  "name": "PopupMenu",
+  "hash": "69e8cfab",
+  "obj_size": 428,
+  "default": [],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqAchvInit": {
+  "name": "PqAchvInit",
+  "hash": "1f9285c1",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqAchvReceiveReward": {
+  "name": "PqAchvReceiveReward",
+  "hash": "13687221",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqActivateLatentAbility": {
+  "name": "PqActivateLatentAbility",
+  "hash": "1ca3d56a",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqAttendanceReward": {
+  "name": "PqAttendanceReward",
+  "hash": "53c01739",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqAuthLogin": {
+  "name": "PqAuthLogin",
+  "hash": "0ee91300",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqBingoReceiveReward": {
+  "name": "PqBingoReceiveReward",
+  "hash": "036f5804",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqBingoStamp": {
+  "name": "PqBingoStamp",
+  "hash": "55067395",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqCavenMove": {
+  "name": "PqCavenMove",
+  "hash": "3d05c951",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqCavenRemove": {
+  "name": "PqCavenRemove",
+  "hash": "56dbc2c4",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqChaCheckName": {
+  "name": "PqChaCheckName",
+  "hash": "30613e38",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqChaCreate": {
+  "name": "PqChaCreate",
+  "hash": "14855ef7",
+  "obj_size": 76,
+  "default": [
+   "+c:b32",
+   "+2c:wstr",
+   "+30:u32",
+   "+34:u8",
+   "+38:u32",
+   "+3c:u32",
+   "+40:u8",
+   "+44:u32",
+   "+48:u8"
+  ],
+  "default_len": 59,
+  "observed": {}
+ },
+ "PqChaDelete": {
+  "name": "PqChaDelete",
+  "hash": "7f58e066",
+  "obj_size": 48,
+  "default": [
+   "+c:b36"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PqChaList": {
+  "name": "PqChaList",
+  "hash": "42dc33b9",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqChaOut": {
+  "name": "PqChaOut",
+  "hash": "2c8fdcf3",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqChaRename": {
+  "name": "PqChaRename",
+  "hash": "10d49399",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqChaRestore": {
+  "name": "PqChaRestore",
+  "hash": "0091ce73",
+  "obj_size": 48,
+  "default": [
+   "+c:b36"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PqChaSelect": {
+  "name": "PqChaSelect",
+  "hash": "4be18ef7",
+  "obj_size": 56,
+  "default": [
+   "+c:b44"
+  ],
+  "default_len": 48,
+  "observed": {}
+ },
+ "PqChaTransport": {
+  "name": "PqChaTransport",
+  "hash": "0338cd2e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqChangeJobClass": {
+  "name": "PqChangeJobClass",
+  "hash": "3f3347cc",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqChangeLevelByGm": {
+  "name": "PqChangeLevelByGm",
+  "hash": "2aa1cdb0",
+  "obj_size": 24,
+  "default": [
+   "+c:wstr",
+   "+10:u32",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqChangeQuickSlot": {
+  "name": "PqChangeQuickSlot",
+  "hash": "3b7f7e9a",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+14:cnt"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PqChannelInfo": {
+  "name": "PqChannelInfo",
+  "hash": "0ffc1e90",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqChatChannelMissingMsg": {
+  "name": "PqChatChannelMissingMsg",
+  "hash": "0ee1db25",
+  "obj_size": 28,
+  "default": [
+   "+c:u8",
+   "+10:cnt",
+   "+14:u32",
+   "+18:u32"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PqCsCheckCoupon": {
+  "name": "PqCsCheckCoupon",
+  "hash": "3274001d",
+  "obj_size": 16,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqCsCheckGiftTarget": {
+  "name": "PqCsCheckGiftTarget",
+  "hash": "2f14de78",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqCsCheckProducts": {
+  "name": "PqCsCheckProducts",
+  "hash": "6f362f3b",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqCsGetBalance": {
+  "name": "PqCsGetBalance",
+  "hash": "0e752f97",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqCsGetInventory": {
+  "name": "PqCsGetInventory",
+  "hash": "73747717",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqCsItemSwapWithEp": {
+  "name": "PqCsItemSwapWithEp",
+  "hash": "213a66a8",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqCsPickUpOnce": {
+  "name": "PqCsPickUpOnce",
+  "hash": "4fbea06e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqCsPurchaseGift": {
+  "name": "PqCsPurchaseGift",
+  "hash": "1f646d42",
+  "obj_size": 40,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr",
+   "elem:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PqCsPurchaseItem": {
+  "name": "PqCsPurchaseItem",
+  "hash": "01dbb905",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqCsPurchaseItemByEp": {
+  "name": "PqCsPurchaseItemByEp",
+  "hash": "25bccaa7",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqCsRefund": {
+  "name": "PqCsRefund",
+  "hash": "269f3a29",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqCsUseCoupon": {
+  "name": "PqCsUseCoupon",
+  "hash": "4b68da1c",
+  "obj_size": 16,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqDecomposeItem": {
+  "name": "PqDecomposeItem",
+  "hash": "312ba7c3",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqDecomposeMagicStone": {
+  "name": "PqDecomposeMagicStone",
+  "hash": "51d83f48",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqDecomposeOverlayItem": {
+  "name": "PqDecomposeOverlayItem",
+  "hash": "7eb9d0b3",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqDtEvent": {
+  "name": "PqDtEvent",
+  "hash": "55624d29",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PqEcho": {
+  "name": "PqEcho",
+  "hash": "24b2af86",
+  "obj_size": 20,
+  "default": [
+   "+c:cnt",
+   "+10:u32"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqEnchantItem": {
+  "name": "PqEnchantItem",
+  "hash": "62b73c0b",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqEnhanceItem": {
+  "name": "PqEnhanceItem",
+  "hash": "7e2873a0",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqEnhanceMonsterCard": {
+  "name": "PqEnhanceMonsterCard",
+  "hash": "6f7a84bd",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqEnhanceScroll": {
+  "name": "PqEnhanceScroll",
+  "hash": "1332f4ba",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqEsaleItemOperation": {
+  "name": "PqEsaleItemOperation",
+  "hash": "4c0759a9",
+  "obj_size": 72,
+  "default": [
+   "+10:u64",
+   "+18:u8",
+   "+1c:u32",
+   "elem:u8"
+  ],
+  "default_len": 18,
+  "observed": {}
+ },
+ "PqEsaleLatestPrice": {
+  "name": "PqEsaleLatestPrice",
+  "hash": "274c60b7",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqEsaleQueryMySales": {
+  "name": "PqEsaleQueryMySales",
+  "hash": "3bc9ea03",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqEsaleRegister": {
+  "name": "PqEsaleRegister",
+  "hash": "692d006e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqEsaleSearch": {
+  "name": "PqEsaleSearch",
+  "hash": "2245abf3",
+  "obj_size": 52,
+  "default": [
+   "+c:u32",
+   "+10:cnt",
+   "+14:cnt",
+   "+18:u8",
+   "+19:u8",
+   "+1a:u8",
+   "+1c:u32",
+   "+20:wstr",
+   "+24:u32",
+   "+28:u8",
+   "+29:u8",
+   "+2c:cnt",
+   "+30:u8",
+   "+31:u8"
+  ],
+  "default_len": 39,
+  "observed": {}
+ },
+ "PqExchangeItem": {
+  "name": "PqExchangeItem",
+  "hash": "0d6a1897",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqFeJumpUpRewardAccept": {
+  "name": "PqFeJumpUpRewardAccept",
+  "hash": "0679a360",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqFeRecommendSet": {
+  "name": "PqFeRecommendSet",
+  "hash": "19ea1166",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqFeReturnUserReward": {
+  "name": "PqFeReturnUserReward",
+  "hash": "0d51fdaa",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqFeTimeSaleRemainAll": {
+  "name": "PqFeTimeSaleRemainAll",
+  "hash": "2b531ce1",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqFlagShopPurchase": {
+  "name": "PqFlagShopPurchase",
+  "hash": "08e04f64",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqGemAttach": {
+  "name": "PqGemAttach",
+  "hash": "170fa253",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqGemDetach": {
+  "name": "PqGemDetach",
+  "hash": "5ebb3501",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqGemSocketExtend": {
+  "name": "PqGemSocketExtend",
+  "hash": "76c4e97b",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqGetRoomReward": {
+  "name": "PqGetRoomReward",
+  "hash": "1e14663f",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqGetSpecialDungeonReward": {
+  "name": "PqGetSpecialDungeonReward",
+  "hash": "02c1cec5",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqGsxsData": {
+  "name": "PqGsxsData",
+  "hash": "7caeb492",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqGuildApplyConfirm": {
+  "name": "PqGuildApplyConfirm",
+  "hash": "5e5b95c4",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:u8",
+   "+18:u8"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PqGuildApplyList": {
+  "name": "PqGuildApplyList",
+  "hash": "339ed59a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqGuildApplyMember": {
+  "name": "PqGuildApplyMember",
+  "hash": "5a33ab96",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqGuildFightCurServerTime": {
+  "name": "PqGuildFightCurServerTime",
+  "hash": "4dbfb572",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqGuildFightList": {
+  "name": "PqGuildFightList",
+  "hash": "29d1ecdc",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqGuildFightReward": {
+  "name": "PqGuildFightReward",
+  "hash": "1a7c432d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqGuildLevelUp": {
+  "name": "PqGuildLevelUp",
+  "hash": "48dfa4ad",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqGuildSearch": {
+  "name": "PqGuildSearch",
+  "hash": "14c7ccfa",
+  "obj_size": 56,
+  "default": [
+   "+c:wstr",
+   "+10:wstr",
+   "+24:u8",
+   "+14:cnt",
+   "+18:cnt",
+   "+1c:cnt",
+   "+20:cnt",
+   "+30:u32",
+   "+34:u8",
+   "+25:u8",
+   "+28:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 40,
+  "observed": {}
+ },
+ "PqHatcheryEmpty": {
+  "name": "PqHatcheryEmpty",
+  "hash": "20ba55a0",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqHatcheryFood": {
+  "name": "PqHatcheryFood",
+  "hash": "469ce08b",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqHatcheryGetPet": {
+  "name": "PqHatcheryGetPet",
+  "hash": "18bded36",
+  "obj_size": 32,
+  "default": [
+   "+10:u64",
+   "+18:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqHitchVehicle": {
+  "name": "PqHitchVehicle",
+  "hash": "226ee315",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqHsSvr": {
+  "name": "PqHsSvr",
+  "hash": "61611783",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PqIncreaseSafety": {
+  "name": "PqIncreaseSafety",
+  "hash": "12fc9815",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqInvenDeposit": {
+  "name": "PqInvenDeposit",
+  "hash": "3b36b325",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqInvenItemLock": {
+  "name": "PqInvenItemLock",
+  "hash": "721028d7",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqInvenMove": {
+  "name": "PqInvenMove",
+  "hash": "7786440a",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqInvenRemove": {
+  "name": "PqInvenRemove",
+  "hash": "3fd870fd",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqInvenSort": {
+  "name": "PqInvenSort",
+  "hash": "0eab2797",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqInvenUnsealCashItem": {
+  "name": "PqInvenUnsealCashItem",
+  "hash": "61c823d5",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqInvenUse": {
+  "name": "PqInvenUse",
+  "hash": "4cea000e",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqInvenUseAttrCapsule": {
+  "name": "PqInvenUseAttrCapsule",
+  "hash": "07cf440e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqInvenWithdraw": {
+  "name": "PqInvenWithdraw",
+  "hash": "00473963",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqInviteSubRider": {
+  "name": "PqInviteSubRider",
+  "hash": "7e65cd44",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqInviteTrade": {
+  "name": "PqInviteTrade",
+  "hash": "5564edda",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqItemGet": {
+  "name": "PqItemGet",
+  "hash": "5038abc2",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqItemIdentify": {
+  "name": "PqItemIdentify",
+  "hash": "047f6780",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqItemUnidentify": {
+  "name": "PqItemUnidentify",
+  "hash": "74d858b9",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqKeyAuthRequest": {
+  "name": "PqKeyAuthRequest",
+  "hash": "258008e9",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqLearnProfession": {
+  "name": "PqLearnProfession",
+  "hash": "2e044bbf",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqLearnRecipe": {
+  "name": "PqLearnRecipe",
+  "hash": "5a20eff1",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqLogin": {
+  "name": "PqLogin",
+  "hash": "40c38368",
+  "obj_size": 40,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr",
+   "+18:u64",
+   "+20:u32",
+   "+24:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PqLoginBot": {
+  "name": "PqLoginBot",
+  "hash": "4602a59f",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqMagicStoneAttach": {
+  "name": "PqMagicStoneAttach",
+  "hash": "6e7dde7e",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqMagicStoneMove": {
+  "name": "PqMagicStoneMove",
+  "hash": "05efce2a",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqMagicStoneUpgrade": {
+  "name": "PqMagicStoneUpgrade",
+  "hash": "1513c823",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqMonsterCardBookOpen": {
+  "name": "PqMonsterCardBookOpen",
+  "hash": "6953d19c",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqMonsterCardBookOpenDeckSlot": {
+  "name": "PqMonsterCardBookOpenDeckSlot",
+  "hash": "3d0d8e23",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqOverlayExtender": {
+  "name": "PqOverlayExtender",
+  "hash": "24eb5256",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPartyWantedGetItems": {
+  "name": "PqPartyWantedGetItems",
+  "hash": "146f1cbe",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPartyWantedRegister": {
+  "name": "PqPartyWantedRegister",
+  "hash": "4c50c5b7",
+  "obj_size": 24,
+  "default": [
+   "+c:u8",
+   "+d:u8",
+   "+e:u8",
+   "+10:wstr",
+   "+14:u8"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPartyWantedUnregister": {
+  "name": "PqPartyWantedUnregister",
+  "hash": "40e236f0",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqPetAbilityReset": {
+  "name": "PqPetAbilityReset",
+  "hash": "041c58e3",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPetCompose": {
+  "name": "PqPetCompose",
+  "hash": "228ff8f4",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPetDelete": {
+  "name": "PqPetDelete",
+  "hash": "33a224c9",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetEggToHatchery": {
+  "name": "PqPetEggToHatchery",
+  "hash": "23fc1fee",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqPetExpandMyPets": {
+  "name": "PqPetExpandMyPets",
+  "hash": "4f16d098",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetFeed": {
+  "name": "PqPetFeed",
+  "hash": "51e1139c",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPetFeedItemSet": {
+  "name": "PqPetFeedItemSet",
+  "hash": "3a1f0d93",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetPlayWith": {
+  "name": "PqPetPlayWith",
+  "hash": "37811e78",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetPresentGet": {
+  "name": "PqPetPresentGet",
+  "hash": "7bf94c99",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetProduce": {
+  "name": "PqPetProduce",
+  "hash": "21ae8762",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPetRepresentativeSet": {
+  "name": "PqPetRepresentativeSet",
+  "hash": "4f57e3a7",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetSummon": {
+  "name": "PqPetSummon",
+  "hash": "7174131f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetUnsummon": {
+  "name": "PqPetUnsummon",
+  "hash": "1425fbd8",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPetWake": {
+  "name": "PqPetWake",
+  "hash": "66e2b3c2",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPlanetAreaCommand": {
+  "name": "PqPlanetAreaCommand",
+  "hash": "6f61e2a5",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqPlanetBoardDelete": {
+  "name": "PqPlanetBoardDelete",
+  "hash": "5fe51ed8",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPlanetBoardLoad": {
+  "name": "PqPlanetBoardLoad",
+  "hash": "012363b3",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetBoardPost": {
+  "name": "PqPlanetBoardPost",
+  "hash": "3b50ab2d",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr",
+   "+18:u8",
+   "+19:u8"
+  ],
+  "default_len": 18,
+  "observed": {}
+ },
+ "PqPlanetChangeFlag": {
+  "name": "PqPlanetChangeFlag",
+  "hash": "34ca05b5",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetCreate": {
+  "name": "PqPlanetCreate",
+  "hash": "51daea75",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:u8",
+   "+11:u8",
+   "+12:u8"
+  ],
+  "default_len": 11,
+  "observed": {}
+ },
+ "PqPlanetDeployingFurniRecall": {
+  "name": "PqPlanetDeployingFurniRecall",
+  "hash": "3c314e2d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetFurniAdd": {
+  "name": "PqPlanetFurniAdd",
+  "hash": "6679969c",
+  "obj_size": 36,
+  "default": [
+   "+c:b24"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PqPlanetFurniBatchRecall": {
+  "name": "PqPlanetFurniBatchRecall",
+  "hash": "17c1bd06",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetGetRanking": {
+  "name": "PqPlanetGetRanking",
+  "hash": "44c9ff99",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqPlanetGiveHeartSticker": {
+  "name": "PqPlanetGiveHeartSticker",
+  "hash": "6e879181",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqPlanetInvite1": {
+  "name": "PqPlanetInvite1",
+  "hash": "328d9a0f",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetLeave": {
+  "name": "PqPlanetLeave",
+  "hash": "630d165e",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqPlanetLevelUp": {
+  "name": "PqPlanetLevelUp",
+  "hash": "2f6337a6",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqPlanetMemberAdd": {
+  "name": "PqPlanetMemberAdd",
+  "hash": "7116494e",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetMemberRemove": {
+  "name": "PqPlanetMemberRemove",
+  "hash": "74bf1277",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPlanetReposition": {
+  "name": "PqPlanetReposition",
+  "hash": "7859e855",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostDiscard": {
+  "name": "PqPostDiscard",
+  "hash": "0dcacdfd",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostDiscardAll": {
+  "name": "PqPostDiscardAll",
+  "hash": "7a894a84",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqPostGetAllAttachments": {
+  "name": "PqPostGetAllAttachments",
+  "hash": "5c4887a4",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostGetAttachedItem": {
+  "name": "PqPostGetAttachedItem",
+  "hash": "4c63f8ec",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostGetAttachedMoney": {
+  "name": "PqPostGetAttachedMoney",
+  "hash": "70fc3467",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostRead": {
+  "name": "PqPostRead",
+  "hash": "41f556d7",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqPostSend": {
+  "name": "PqPostSend",
+  "hash": "70892ac9",
+  "obj_size": 44,
+  "default": [
+   "+c:wstr",
+   "+10:wstr",
+   "+14:wstr",
+   "+18:u32",
+   "elem:cnt"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqProduceFromRecipe": {
+  "name": "PqProduceFromRecipe",
+  "hash": "65fd14f7",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqQueryDungeonRanking": {
+  "name": "PqQueryDungeonRanking",
+  "hash": "114bf603",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PqQueryDungeonRankingFirstTime": {
+  "name": "PqQueryDungeonRankingFirstTime",
+  "hash": "39f4935a",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqQueryDungeonStatus": {
+  "name": "PqQueryDungeonStatus",
+  "hash": "2eaa4685",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqQueryRoomList": {
+  "name": "PqQueryRoomList",
+  "hash": "5d0f8060",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqQuestAccept": {
+  "name": "PqQuestAccept",
+  "hash": "623fe709",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqQuestCancel": {
+  "name": "PqQuestCancel",
+  "hash": "0583c1fb",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqQuestReport": {
+  "name": "PqQuestReport",
+  "hash": "44d24f75",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqQuestShare": {
+  "name": "PqQuestShare",
+  "hash": "2d45ca1e",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqReactorTrigger": {
+  "name": "PqReactorTrigger",
+  "hash": "5d528857",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqRepair": {
+  "name": "PqRepair",
+  "hash": "701bc1ee",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqRequestFunEventList": {
+  "name": "PqRequestFunEventList",
+  "hash": "20816787",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqResetIndun": {
+  "name": "PqResetIndun",
+  "hash": "5309b76a",
+  "obj_size": 16,
+  "default": [
+   "+c:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqSafePinChange": {
+  "name": "PqSafePinChange",
+  "hash": "06b0a797",
+  "obj_size": 76,
+  "default": [
+   "+c:b64"
+  ],
+  "default_len": 68,
+  "observed": {}
+ },
+ "PqSafePinCheck": {
+  "name": "PqSafePinCheck",
+  "hash": "55a5a7a1",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqSafePinInit": {
+  "name": "PqSafePinInit",
+  "hash": "4b906dd7",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqSafePinRegister": {
+  "name": "PqSafePinRegister",
+  "hash": "2837220a",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqSafePinUnregister": {
+  "name": "PqSafePinUnregister",
+  "hash": "003999c3",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqSchoolSkillLearn": {
+  "name": "PqSchoolSkillLearn",
+  "hash": "27bc0268",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqSetTradeMoney": {
+  "name": "PqSetTradeMoney",
+  "hash": "773bf5dd",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqSetTradeSlot": {
+  "name": "PqSetTradeSlot",
+  "hash": "6f2c27e1",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PqShopBuy": {
+  "name": "PqShopBuy",
+  "hash": "543b4c8f",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PqShopRebuy": {
+  "name": "PqShopRebuy",
+  "hash": "653a91dc",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqShopSell": {
+  "name": "PqShopSell",
+  "hash": "162cb909",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqShowChaInfo": {
+  "name": "PqShowChaInfo",
+  "hash": "1eb7996c",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqShowChaInfoToTarget": {
+  "name": "PqShowChaInfoToTarget",
+  "hash": "2ed3b158",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqStarEmblemRanking": {
+  "name": "PqStarEmblemRanking",
+  "hash": "1ecc0509",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqSwapQuickSlot": {
+  "name": "PqSwapQuickSlot",
+  "hash": "12e2c117",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+14:cnt",
+   "+18:u32",
+   "elem:u8",
+   "+20:cnt"
+  ],
+  "default_len": 22,
+  "observed": {}
+ },
+ "PqSyncDateTime": {
+  "name": "PqSyncDateTime",
+  "hash": "6c388fd7",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqSyncTick": {
+  "name": "PqSyncTick",
+  "hash": "764f67d9",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqUnbindItem": {
+  "name": "PqUnbindItem",
+  "hash": "4aad1eaa",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqUnlearnProfession": {
+  "name": "PqUnlearnProfession",
+  "hash": "77dfe4c6",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqUserPin2Change": {
+  "name": "PqUserPin2Change",
+  "hash": "5117f399",
+  "obj_size": 76,
+  "default": [
+   "+c:b64"
+  ],
+  "default_len": 68,
+  "observed": {}
+ },
+ "PqUserPin2Check": {
+  "name": "PqUserPin2Check",
+  "hash": "1da13b1f",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqUserPin2Init": {
+  "name": "PqUserPin2Init",
+  "hash": "0d021ad9",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqUserPin2Register": {
+  "name": "PqUserPin2Register",
+  "hash": "1cb48d0c",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqUserPin2Unregister": {
+  "name": "PqUserPin2Unregister",
+  "hash": "37ada3c5",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PqWarpPointGetByCname": {
+  "name": "PqWarpPointGetByCname",
+  "hash": "238adac8",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:u32"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PqWayPoint": {
+  "name": "PqWayPoint",
+  "hash": "402ffa42",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqWhoIs": {
+  "name": "PqWhoIs",
+  "hash": "6a0c5767",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PqWorldLeave": {
+  "name": "PqWorldLeave",
+  "hash": "05a04686",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqWorldList": {
+  "name": "PqWorldList",
+  "hash": "0fd1640f",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PqWorldMoveIn": {
+  "name": "PqWorldMoveIn",
+  "hash": "2ef383e7",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "elem:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PqWorldSelect": {
+  "name": "PqWorldSelect",
+  "hash": "3b97f44d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrAchvInit": {
+  "name": "PrAchvInit",
+  "hash": "72ac43c2",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PrAchvReceiveReward": {
+  "name": "PrAchvReceiveReward",
+  "hash": "0e10f660",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrActivateLatentAbility": {
+  "name": "PrActivateLatentAbility",
+  "hash": "0773baa9",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrAttendanceReward": {
+  "name": "PrAttendanceReward",
+  "hash": "22f7933a",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrAuthLogin": {
+  "name": "PrAuthLogin",
+  "hash": "403fd53f",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrBingoReceiveReward": {
+  "name": "PrBingoReceiveReward",
+  "hash": "3726e385",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8",
+   "+2f0:cnt",
+   "+2f4:cnt"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PrBingoStamp": {
+  "name": "PrBingoStamp",
+  "hash": "3b9f4116",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u8",
+   "+18:b15",
+   "+27:u8",
+   "+2f0:u32"
+  ],
+  "default_len": 33,
+  "observed": {}
+ },
+ "PrCavenMove": {
+  "name": "PrCavenMove",
+  "hash": "6e5c8b90",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrCavenRemove": {
+  "name": "PrCavenRemove",
+  "hash": "63f75583",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrChaCheckName": {
+  "name": "PrChaCheckName",
+  "hash": "7ce95b39",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrChaCreate": {
+  "name": "PrChaCreate",
+  "hash": "45dc2136",
+  "obj_size": 1264,
+  "default": [
+   "+c:u32",
+   "+10:cnt",
+   "+14:u16",
+   "+18:wstr",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u8",
+   "+22:u16",
+   "+24:u16",
+   "+26:u8",
+   "+27:u8",
+   "+28:cnt",
+   "+2c:b16",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8"
+  ],
+  "default_len": 79,
+  "observed": {}
+ },
+ "PrChaDelete": {
+  "name": "PrChaDelete",
+  "hash": "30afa2a5",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrChaList": {
+  "name": "PrChaList",
+  "hash": "65ede578",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrChaOut": {
+  "name": "PrChaOut",
+  "hash": "02bacb74",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrChaRename": {
+  "name": "PrChaRename",
+  "hash": "422b55d8",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrChaRestore": {
+  "name": "PrChaRestore",
+  "hash": "672a9bf4",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrChaSelect": {
+  "name": "PrChaSelect",
+  "hash": "7d385136",
+  "obj_size": 3576,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u16",
+   "+2ec:wstr",
+   "+2f0:u32",
+   "+2f4:u8",
+   "elem:cnt",
+   "elem:cnt",
+   "+318:u32",
+   "+31c:u32",
+   "+320:cnt",
+   "+324:cnt",
+   "+348:cnt",
+   "+360:cnt",
+   "+34c:cnt",
+   "+364:cnt",
+   "+350:cnt",
+   "+368:cnt",
+   "+354:cnt",
+   "+36c:cnt",
+   "+358:cnt",
+   "+370:cnt",
+   "+35c:cnt",
+   "+374:cnt",
+   "+328:cnt",
+   "+338:cnt",
+   "+32c:cnt",
+   "+33c:cnt",
+   "+330:cnt",
+   "+340:cnt",
+   "+334:cnt",
+   "+344:cnt",
+   "elem:u16",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "+388:b2048",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+bb8:u8",
+   "+bb9:u8",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+bec:b32",
+   "elem:cnt",
+   "elem:cnt",
+   "+c2c:u8",
+   "elem:cnt",
+   "elem:u8",
+   "+c44:u8",
+   "elem:cnt",
+   "+c50:cnt",
+   "elem:cnt",
+   "+c74:u32",
+   "elem:cnt",
+   "+c88:b128",
+   "+d08:cnt",
+   "+d0c:cnt",
+   "+d10:cnt",
+   "+d14:u16",
+   "+d16:u16",
+   "+d18:cnt",
+   "elem:cnt",
+   "+d2c:u8",
+   "+d30:u32",
+   "+d34:u8",
+   "+d38:u32",
+   "+d3c:u8",
+   "+d3e:u8",
+   "+d44:u8",
+   "+d45:u8",
+   "+d46:u8",
+   "+d47:u8",
+   "+d48:b128",
+   "+dc8:cnt",
+   "+dd4:cnt",
+   "+dcc:cnt",
+   "+dd8:cnt",
+   "+dd0:cnt",
+   "+ddc:cnt",
+   "elem:u16",
+   "+df0:u16",
+   "+df2:u16",
+   "+df4:u8",
+   "+df5:u8"
+  ],
+  "default_len": 2790,
+  "observed": {}
+ },
+ "PrChaTransport": {
+  "name": "PrChaTransport",
+  "hash": "4fc0ea2f",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrChangeJobClass": {
+  "name": "PrChangeJobClass",
+  "hash": "0ffaf44d",
+  "obj_size": 744,
+  "default": [
+   "+c:u8",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PrChangeLevelByGm": {
+  "name": "PrChangeLevelByGm",
+  "hash": "3846416f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrChangeQuickSlot": {
+  "name": "PrChangeQuickSlot",
+  "hash": "4923f259",
+  "obj_size": 28,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "elem:u8",
+   "+18:cnt"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PrChannelInfo": {
+  "name": "PrChannelInfo",
+  "hash": "1d17b14f",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrChatChannelMissingMsg": {
+  "name": "PrChatChannelMissingMsg",
+  "hash": "79b1c064",
+  "obj_size": 40,
+  "default": [
+   "+c:u8",
+   "+10:cnt",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PrCsCheckCoupon": {
+  "name": "PrCsCheckCoupon",
+  "hash": "24f4235c",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrCsCheckGiftTarget": {
+  "name": "PrCsCheckGiftTarget",
+  "hash": "29bd62b7",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u32",
+   "+18:u8",
+   "+19:u8",
+   "+1a:u16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PrCsCheckProducts": {
+  "name": "PrCsCheckProducts",
+  "hash": "7cdaa2fa",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrCsGetBalance": {
+  "name": "PrCsGetBalance",
+  "hash": "5afd4c98",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrCsGetInventory": {
+  "name": "PrCsGetInventory",
+  "hash": "443c2398",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrCsItemSwapWithEp": {
+  "name": "PrCsItemSwapWithEp",
+  "hash": "7071e2a9",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u32"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrCsPickUpOnce": {
+  "name": "PrCsPickUpOnce",
+  "hash": "1c46bd6f",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrCsPurchaseGift": {
+  "name": "PrCsPurchaseGift",
+  "hash": "702c19c3",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrCsPurchaseItem": {
+  "name": "PrCsPurchaseItem",
+  "hash": "52a36586",
+  "obj_size": 32,
+  "default": [
+   "elem:cnt",
+   "+1c:u32"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrCsPurchaseItemByEp": {
+  "name": "PrCsPurchaseItemByEp",
+  "hash": "59745628",
+  "obj_size": 768,
+  "default": [
+   "elem:cnt",
+   "+1c:u32",
+   "+20:b15",
+   "+2f:u8",
+   "+2f8:u32"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PrCsRefund": {
+  "name": "PrCsRefund",
+  "hash": "79b8f82a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrCsUseCoupon": {
+  "name": "PrCsUseCoupon",
+  "hash": "58846cdb",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrDecomposeItem": {
+  "name": "PrDecomposeItem",
+  "hash": "23abcb02",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrDecomposeMagicStone": {
+  "name": "PrDecomposeMagicStone",
+  "hash": "17849407",
+  "obj_size": 784,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+38:b15",
+   "+47:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrDecomposeOverlayItem": {
+  "name": "PrDecomposeOverlayItem",
+  "hash": "78e1abb4",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrDtEvent": {
+  "name": "PrDtEvent",
+  "hash": "7873fee8",
+  "obj_size": 768,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u32",
+   "+20:b15",
+   "+2f:u8",
+   "+2f8:wstr",
+   "+2fc:u32"
+  ],
+  "default_len": 48,
+  "observed": {}
+ },
+ "PrEcho": {
+  "name": "PrEcho",
+  "hash": "689f0e87",
+  "obj_size": 24,
+  "default": [
+   "+c:cnt",
+   "+10:u64"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrEnchantItem": {
+  "name": "PrEnchantItem",
+  "hash": "6fd2ceca",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrEnhanceItem": {
+  "name": "PrEnhanceItem",
+  "hash": "0b44065f",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrEnhanceMonsterCard": {
+  "name": "PrEnhanceMonsterCard",
+  "hash": "2332103e",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrEnhanceScroll": {
+  "name": "PrEnhanceScroll",
+  "hash": "05b317f9",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrEsaleItemOperation": {
+  "name": "PrEsaleItemOperation",
+  "hash": "7fbee52a",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u64",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PrEsaleLatestPrice": {
+  "name": "PrEsaleLatestPrice",
+  "hash": "7683dcb8",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PrEsaleQueryMySales": {
+  "name": "PrEsaleQueryMySales",
+  "hash": "36726e42",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrEsaleRegister": {
+  "name": "PrEsaleRegister",
+  "hash": "5bad23ad",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrEsaleSearch": {
+  "name": "PrEsaleSearch",
+  "hash": "2f613eb2",
+  "obj_size": 40,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PrExchangeItem": {
+  "name": "PrExchangeItem",
+  "hash": "59f23598",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrFeJumpUpRewardAccept": {
+  "name": "PrFeJumpUpRewardAccept",
+  "hash": "00a17e61",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrFeRecommendSet": {
+  "name": "PrFeRecommendSet",
+  "hash": "6ab1bde7",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrFeReturnUserReward": {
+  "name": "PrFeReturnUserReward",
+  "hash": "4109892b",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PrFeTimeSaleRemainAll": {
+  "name": "PrFeTimeSaleRemainAll",
+  "hash": "70ff71a0",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrFlagShopPurchase": {
+  "name": "PrFlagShopPurchase",
+  "hash": "5817cb65",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrGemAttach": {
+  "name": "PrGemAttach",
+  "hash": "48666492",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGemDetach": {
+  "name": "PrGemDetach",
+  "hash": "1011f740",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGemSocketExtend": {
+  "name": "PrGemSocketExtend",
+  "hash": "04695d3a",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGetRoomReward": {
+  "name": "PrGetRoomReward",
+  "hash": "1094897e",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGetSpecialDungeonReward": {
+  "name": "PrGetSpecialDungeonReward",
+  "hash": "58f50484",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGsxsData": {
+  "name": "PrGsxsData",
+  "hash": "4fc87293",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrGuildApplyConfirm": {
+  "name": "PrGuildApplyConfirm",
+  "hash": "59041a03",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrGuildApplyList": {
+  "name": "PrGuildApplyList",
+  "hash": "0466821b",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "elem:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrGuildApplyMember": {
+  "name": "PrGuildApplyMember",
+  "hash": "296b2797",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrGuildFightCurServerTime": {
+  "name": "PrGuildFightCurServerTime",
+  "hash": "23f2eb31",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrGuildFightList": {
+  "name": "PrGuildFightList",
+  "hash": "7a99995d",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrGuildLevelUp": {
+  "name": "PrGuildLevelUp",
+  "hash": "1567c1ae",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrGuildSearch": {
+  "name": "PrGuildSearch",
+  "hash": "21e35fb9",
+  "obj_size": 40,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PrHatcheryEmpty": {
+  "name": "PrHatcheryEmpty",
+  "hash": "133a78df",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrHatcheryFood": {
+  "name": "PrHatcheryFood",
+  "hash": "1324fd8c",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrHatcheryGetPet": {
+  "name": "PrHatcheryGetPet",
+  "hash": "698599b7",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrHitchVehicle": {
+  "name": "PrHitchVehicle",
+  "hash": "6ef70016",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrHsSvr": {
+  "name": "PrHsSvr",
+  "hash": "778d78c2",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PrIncreaseSafety": {
+  "name": "PrIncreaseSafety",
+  "hash": "63c44496",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PrInvenDeposit": {
+  "name": "PrInvenDeposit",
+  "hash": "07bed026",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrInvenItemLock": {
+  "name": "PrInvenItemLock",
+  "hash": "64904c16",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrInvenMove": {
+  "name": "PrInvenMove",
+  "hash": "28dd0649",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrInvenRemove": {
+  "name": "PrInvenRemove",
+  "hash": "4cf403bc",
+  "obj_size": 744,
+  "default": [
+   "+c:u8",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 21,
+  "observed": {}
+ },
+ "PrInvenSort": {
+  "name": "PrInvenSort",
+  "hash": "4001e9d6",
+  "obj_size": 768,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "elem:cnt",
+   "+2f8:u32",
+   "+2fc:u32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PrInvenUnsealCashItem": {
+  "name": "PrInvenUnsealCashItem",
+  "hash": "27747894",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:u64",
+   "+20:b15",
+   "+2f:u8"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PrInvenUse": {
+  "name": "PrInvenUse",
+  "hash": "2003be0f",
+  "obj_size": 768,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "elem:u8",
+   "+28:b15",
+   "+37:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PrInvenUseAttrCapsule": {
+  "name": "PrInvenUseAttrCapsule",
+  "hash": "4d7b98cd",
+  "obj_size": 792,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:u8",
+   "+40:b15",
+   "+4f:u8"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PrInvenWithdraw": {
+  "name": "PrInvenWithdraw",
+  "hash": "72c75ca2",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrInviteSubRider": {
+  "name": "PrInviteSubRider",
+  "hash": "4f2d79c5",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrInviteTrade": {
+  "name": "PrInviteTrade",
+  "hash": "62808099",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrItemGet": {
+  "name": "PrItemGet",
+  "hash": "734a5d81",
+  "obj_size": 80,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "elem:u8",
+   "+48:u32",
+   "+4c:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PrItemIdentify": {
+  "name": "PrItemIdentify",
+  "hash": "51078481",
+  "obj_size": 752,
+  "default": [
+   "+c:u8",
+   "+d:u8",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PrItemUnidentify": {
+  "name": "PrItemUnidentify",
+  "hash": "45a0053a",
+  "obj_size": 752,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrKeyAuthRequest": {
+  "name": "PrKeyAuthRequest",
+  "hash": "7647b56a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrLearnProfession": {
+  "name": "PrLearnProfession",
+  "hash": "3ba8bf7e",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrLearnRecipe": {
+  "name": "PrLearnRecipe",
+  "hash": "673c82b0",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrLogin": {
+  "name": "PrLogin",
+  "hash": "56efe4a7",
+  "obj_size": 308,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u16",
+   "+16:u32",
+   "+1c:u32",
+   "+20:wstr",
+   "+24:u8",
+   "+26:u16",
+   "+28:u8",
+   "+2c:u32",
+   "+30:u8",
+   "+32:u32",
+   "+36:u8",
+   "+37:u8",
+   "elem:cnt",
+   "+48:cnt",
+   "+4c:cnt",
+   "+50:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+c4:cnt",
+   "+c8:u8",
+   "+c9:u8",
+   "+ca:u8",
+   "+cb:u8",
+   "+cc:u8",
+   "+d0:u8",
+   "+d8:u8",
+   "+d9:u8",
+   "+da:u8",
+   "elem:cnt",
+   "elem:cnt",
+   "+fc:cnt",
+   "elem:cnt",
+   "elem:cnt",
+   "+120:u8",
+   "+121:u8",
+   "+122:u8",
+   "+123:u8",
+   "+126:u8",
+   "elem:u8",
+   "+129:u8",
+   "+12a:u8",
+   "+12b:u8",
+   "+12c:u8",
+   "+12d:u8",
+   "+130:u32"
+  ],
+  "default_len": 133,
+  "observed": {}
+ },
+ "PrLoginBot": {
+  "name": "PrLoginBot",
+  "hash": "191c63a0",
+  "obj_size": 872,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr",
+   "+18:wstr",
+   "+1c:u32",
+   "+20:u8",
+   "+24:cnt",
+   "+28:cnt",
+   "+4c:cnt",
+   "+64:cnt",
+   "+50:cnt",
+   "+68:cnt",
+   "+54:cnt",
+   "+6c:cnt",
+   "+58:cnt",
+   "+70:cnt",
+   "+5c:cnt",
+   "+74:cnt",
+   "+60:cnt",
+   "+78:cnt",
+   "+2c:cnt",
+   "+3c:cnt",
+   "+30:cnt",
+   "+40:cnt",
+   "+34:cnt",
+   "+44:cnt",
+   "+38:cnt",
+   "+48:cnt",
+   "elem:u16",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "elem:u8",
+   "+90:b15",
+   "+9f:u8"
+  ],
+  "default_len": 311,
+  "observed": {}
+ },
+ "PrMagicStoneAttach": {
+  "name": "PrMagicStoneAttach",
+  "hash": "3db55a7f",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrMagicStoneMove": {
+  "name": "PrMagicStoneMove",
+  "hash": "56b77aab",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrMagicStoneUpgrade": {
+  "name": "PrMagicStoneUpgrade",
+  "hash": "0fbc4c62",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PrMonsterCardBookOpen": {
+  "name": "PrMonsterCardBookOpen",
+  "hash": "2f00265b",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrMonsterCardBookOpenDeckSlot": {
+  "name": "PrMonsterCardBookOpenDeckSlot",
+  "hash": "1d46a4e2",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrOverlayExtender": {
+  "name": "PrOverlayExtender",
+  "hash": "328fc615",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPartyWantedGetItems": {
+  "name": "PrPartyWantedGetItems",
+  "hash": "5a1b717d",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "elem:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "PrPartyWantedRegister": {
+  "name": "PrPartyWantedRegister",
+  "hash": "11fd1a76",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPartyWantedUnregister": {
+  "name": "PrPartyWantedUnregister",
+  "hash": "2bb21c2f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPetAbilityReset": {
+  "name": "PrPetAbilityReset",
+  "hash": "11c0cca2",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetCompose": {
+  "name": "PrPetCompose",
+  "hash": "0928c675",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u8",
+   "+2ec:u32",
+   "+2f0:u32"
+  ],
+  "default_len": 33,
+  "observed": {}
+ },
+ "PrPetDelete": {
+  "name": "PrPetDelete",
+  "hash": "64f8e708",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetEggToHatchery": {
+  "name": "PrPetEggToHatchery",
+  "hash": "73339bef",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetExpandMyPets": {
+  "name": "PrPetExpandMyPets",
+  "hash": "5cbb4457",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetFeed": {
+  "name": "PrPetFeed",
+  "hash": "74f2c55b",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetFeedItemSet": {
+  "name": "PrPetFeedItemSet",
+  "hash": "0ae6ba14",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPetPlayWith": {
+  "name": "PrPetPlayWith",
+  "hash": "449cb137",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrPetPresentGet": {
+  "name": "PrPetPresentGet",
+  "hash": "6e796fd8",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetProduce": {
+  "name": "PrPetProduce",
+  "hash": "084754e3",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetRepresentativeSet": {
+  "name": "PrPetRepresentativeSet",
+  "hash": "497fbea8",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPetSummon": {
+  "name": "PrPetSummon",
+  "hash": "22cad55e",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetUnsummon": {
+  "name": "PrPetUnsummon",
+  "hash": "21418e97",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPetWake": {
+  "name": "PrPetWake",
+  "hash": "09f46581",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPlanetAreaCommand": {
+  "name": "PrPlanetAreaCommand",
+  "hash": "6a0a66e4",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPlanetBoardDelete": {
+  "name": "PrPlanetBoardDelete",
+  "hash": "5a8da317",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrPlanetBoardLoad": {
+  "name": "PrPlanetBoardLoad",
+  "hash": "0ec7d772",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrPlanetBoardPost": {
+  "name": "PrPlanetBoardPost",
+  "hash": "48f51eec",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrPlanetChangeFlag": {
+  "name": "PrPlanetChangeFlag",
+  "hash": "040181b6",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPlanetCreate": {
+  "name": "PrPlanetCreate",
+  "hash": "1e630776",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+11:u8",
+   "+12:u8"
+  ],
+  "default_len": 11,
+  "observed": {}
+ },
+ "PrPlanetDeployingFurniRecall": {
+  "name": "PrPlanetDeployingFurniRecall",
+  "hash": "1c0b97ae",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPlanetFurniAdd": {
+  "name": "PrPlanetFurniAdd",
+  "hash": "3741431d",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPlanetFurniBatchRecall": {
+  "name": "PrPlanetFurniBatchRecall",
+  "hash": "462a2787",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrPlanetGetRanking": {
+  "name": "PrPlanetGetRanking",
+  "hash": "14017b9a",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+14:u32",
+   "elem:u8"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PrPlanetGiveHeartSticker": {
+  "name": "PrPlanetGiveHeartSticker",
+  "hash": "1ceffc02",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPlanetInvite1": {
+  "name": "PrPlanetInvite1",
+  "hash": "250dbd4e",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPlanetLeave": {
+  "name": "PrPlanetLeave",
+  "hash": "7028a91d",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPlanetLevelUp": {
+  "name": "PrPlanetLevelUp",
+  "hash": "21e35ae5",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPlanetMemberAdd": {
+  "name": "PrPlanetMemberAdd",
+  "hash": "7ebabd0d",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrPlanetMemberRemove": {
+  "name": "PrPlanetMemberRemove",
+  "hash": "28769df8",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrPlanetReposition": {
+  "name": "PrPlanetReposition",
+  "hash": "47916456",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:u8"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PrPostChanged": {
+  "name": "PrPostChanged",
+  "hash": "6aa2b4f2",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrPostDiscard": {
+  "name": "PrPostDiscard",
+  "hash": "1ae660bc",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrPostDiscardAll": {
+  "name": "PrPostDiscardAll",
+  "hash": "4b50f705",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrPostRead": {
+  "name": "PrPostRead",
+  "hash": "150f14d8",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PrPostSend": {
+  "name": "PrPostSend",
+  "hash": "43a2e8ca",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrProduceFromRecipe": {
+  "name": "PrProduceFromRecipe",
+  "hash": "60a59936",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrQueryDungeonRanking": {
+  "name": "PrQueryDungeonRanking",
+  "hash": "56f84ac2",
+  "obj_size": 44,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "elem:cnt"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrQueryDungeonRankingFirstTime": {
+  "name": "PrQueryDungeonRankingFirstTime",
+  "hash": "7ec02c5b",
+  "obj_size": 52,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "elem:u8",
+   "elem:cnt",
+   "+30:u32"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PrQueryDungeonStatus": {
+  "name": "PrQueryDungeonStatus",
+  "hash": "6261d206",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:cnt",
+   "+14:u32"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrQueryRoomList": {
+  "name": "PrQueryRoomList",
+  "hash": "4f8fa39f",
+  "obj_size": 40,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "elem:cnt"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PrQuestAccept": {
+  "name": "PrQuestAccept",
+  "hash": "6f5b79c8",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PrQuestCancel": {
+  "name": "PrQuestCancel",
+  "hash": "129f54ba",
+  "obj_size": 752,
+  "default": [
+   "+c:u32",
+   "+10:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrQuestReport": {
+  "name": "PrQuestReport",
+  "hash": "51ede234",
+  "obj_size": 760,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+20:b15",
+   "+2f:u8"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PrQuestShare": {
+  "name": "PrQuestShare",
+  "hash": "13de979f",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrReactorTrigger": {
+  "name": "PrReactorTrigger",
+  "hash": "2e1a34d8",
+  "obj_size": 52,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u32",
+   "+20:u32",
+   "elem:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PrRepair": {
+  "name": "PrRepair",
+  "hash": "4646b06f",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrRequestFunEventList": {
+  "name": "PrRequestFunEventList",
+  "hash": "662dbc46",
+  "obj_size": 32,
+  "default": [
+   "+c:u8",
+   "elem:cnt"
+  ],
+  "default_len": 9,
+  "observed": {}
+ },
+ "PrResetIndun": {
+  "name": "PrResetIndun",
+  "hash": "39a284eb",
+  "obj_size": 20,
+  "default": [
+   "+c:cnt",
+   "+10:u32"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrSafePinChange": {
+  "name": "PrSafePinChange",
+  "hash": "7930cad6",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrSafePinCheck": {
+  "name": "PrSafePinCheck",
+  "hash": "222dc4a2",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrSafePinInit": {
+  "name": "PrSafePinInit",
+  "hash": "58ac0096",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrSafePinRegister": {
+  "name": "PrSafePinRegister",
+  "hash": "35db95c9",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrSafePinUnregister": {
+  "name": "PrSafePinUnregister",
+  "hash": "7ae21e02",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrSchoolSkillLearn": {
+  "name": "PrSchoolSkillLearn",
+  "hash": "76f37e69",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrSetTradeMoney": {
+  "name": "PrSetTradeMoney",
+  "hash": "69bc191c",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrSetTradeSlot": {
+  "name": "PrSetTradeSlot",
+  "hash": "3bb444e2",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PrShopBuy": {
+  "name": "PrShopBuy",
+  "hash": "774cfe4e",
+  "obj_size": 784,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+38:b15",
+   "+47:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PrShopRebuy": {
+  "name": "PrShopRebuy",
+  "hash": "1691541b",
+  "obj_size": 840,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "+38:b15",
+   "+47:u8",
+   "+310:u8",
+   "+314:cnt"
+  ],
+  "default_len": 30,
+  "observed": {}
+ },
+ "PrShopSell": {
+  "name": "PrShopSell",
+  "hash": "6946770a",
+  "obj_size": 800,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8",
+   "+2e8:u8",
+   "+2ec:cnt"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PrShowChaInfo": {
+  "name": "PrShowChaInfo",
+  "hash": "2bd32c2b",
+  "obj_size": 752,
+  "default": [
+   "+c:u8",
+   "+10:wstr",
+   "+14:u8",
+   "+18:b15",
+   "+27:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PrStarEmblemRanking": {
+  "name": "PrStarEmblemRanking",
+  "hash": "19748948",
+  "obj_size": 36,
+  "default": [
+   "+c:u32",
+   "elem:u8",
+   "elem:u8",
+   "+18:cnt"
+  ],
+  "default_len": 14,
+  "observed": {}
+ },
+ "PrSwapQuickSlot": {
+  "name": "PrSwapQuickSlot",
+  "hash": "0562e456",
+  "obj_size": 40,
+  "default": [
+   "+c:u8",
+   "+10:u32",
+   "elem:u8",
+   "+18:cnt",
+   "+1c:u32",
+   "elem:u8",
+   "+24:cnt"
+  ],
+  "default_len": 23,
+  "observed": {}
+ },
+ "PrSyncDateTime": {
+  "name": "PrSyncDateTime",
+  "hash": "38c0acd8",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrSyncTick": {
+  "name": "PrSyncTick",
+  "hash": "496925da",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrUnbindItem": {
+  "name": "PrUnbindItem",
+  "hash": "3145ec2b",
+  "obj_size": 744,
+  "default": [
+   "+c:u32",
+   "+10:b15",
+   "+1f:u8"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PrUnlearnProfession": {
+  "name": "PrUnlearnProfession",
+  "hash": "72886905",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrUserPin2Change": {
+  "name": "PrUserPin2Change",
+  "hash": "21dfa01a",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrUserPin2Check": {
+  "name": "PrUserPin2Check",
+  "hash": "10215e5e",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrUserPin2Init": {
+  "name": "PrUserPin2Init",
+  "hash": "598a37da",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrUserPin2Register": {
+  "name": "PrUserPin2Register",
+  "hash": "6bec090d",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrUserPin2Unregister": {
+  "name": "PrUserPin2Unregister",
+  "hash": "6b652f46",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PrWarpPointGetByCname": {
+  "name": "PrWarpPointGetByCname",
+  "hash": "69372f87",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrWayPoint": {
+  "name": "PrWayPoint",
+  "hash": "1349b843",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PrWhoIs": {
+  "name": "PrWhoIs",
+  "hash": "0038b8a6",
+  "obj_size": 48,
+  "default": [
+   "+c:u8",
+   "+10:wstr",
+   "+14:u8",
+   "+15:u8",
+   "+16:u16",
+   "+18:u8",
+   "+20:b16"
+  ],
+  "default_len": 30,
+  "observed": {}
+ },
+ "PrWorldLeave": {
+  "name": "PrWorldLeave",
+  "hash": "6c391407",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrWorldList": {
+  "name": "PrWorldList",
+  "hash": "4128264e",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrWorldMoveIn": {
+  "name": "PrWorldMoveIn",
+  "hash": "3c0f16a6",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PrWorldSelect": {
+  "name": "PrWorldSelect",
+  "hash": "48b3870c",
+  "obj_size": 28,
+  "default": [
+   "+c:u32",
+   "+10:u64",
+   "elem:u8"
+  ],
+  "default_len": 17,
+  "observed": {}
+ },
+ "ProcedureItem": {
+  "name": "ProcedureItem",
+  "hash": "59497846",
+  "obj_size": 44,
+  "default": [
+   "+8:wstr",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PtiImage": {
+  "name": "PtiImage",
+  "hash": "77287336",
+  "obj_size": 24,
+  "default": [],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PtiText": {
+  "name": "PtiText",
+  "hash": "4bea4ad2",
+  "obj_size": 92,
+  "default": [],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuAchvActivateDuplicate": {
+  "name": "PuAchvActivateDuplicate",
+  "hash": "2cc16ae3",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuAchvCompleteStMission": {
+  "name": "PuAchvCompleteStMission",
+  "hash": "56af25bd",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuChaBadReportChat": {
+  "name": "PuChaBadReportChat",
+  "hash": "6800d2ba",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuChaDeleteComplete": {
+  "name": "PuChaDeleteComplete",
+  "hash": "621ad7fb",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuChaDeleteCompleteError": {
+  "name": "PuChaDeleteCompleteError",
+  "hash": "40e5d54d",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuChaEmotion": {
+  "name": "PuChaEmotion",
+  "hash": "59811824",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuChaEnterServer": {
+  "name": "PuChaEnterServer",
+  "hash": "5b561ea4",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PuChaEsNotify": {
+  "name": "PuChaEsNotify",
+  "hash": "7162bd6e",
+  "obj_size": 64,
+  "default": [
+   "+c:b12",
+   "+18:u8",
+   "+1c:cnt",
+   "elem:cnt",
+   "elem:cnt"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PuChaMoveSceneProgress": {
+  "name": "PuChaMoveSceneProgress",
+  "hash": "1d0395f1",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PuChaMoveZoneAck": {
+  "name": "PuChaMoveZoneAck",
+  "hash": "2cd696d5",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PuChaPosNotify": {
+  "name": "PuChaPosNotify",
+  "hash": "709f3826",
+  "obj_size": 88,
+  "default": [
+   "+c:u32",
+   "+10:u16",
+   "+12:u8",
+   "+14:u32",
+   "+18:u8",
+   "+20:u8",
+   "+22:u16",
+   "+24:u16",
+   "+26:u16",
+   "+28:u8",
+   "+29:u8",
+   "+2a:u8",
+   "+30:u64",
+   "+54:u8"
+  ],
+  "default_len": 35,
+  "observed": {}
+ },
+ "PuChaSay": {
+  "name": "PuChaSay",
+  "hash": "071fd014",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuChangeAutoSortInBag": {
+  "name": "PuChangeAutoSortInBag",
+  "hash": "4bc40981",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuChangeAutoTargetFix": {
+  "name": "PuChangeAutoTargetFix",
+  "hash": "1aa8a780",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuChangeChaOption": {
+  "name": "PuChangeChaOption",
+  "hash": "03786afc",
+  "obj_size": 40,
+  "default": [
+   "elem:cnt",
+   "+14:cnt"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuChangeTitle": {
+  "name": "PuChangeTitle",
+  "hash": "5ee97243",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuCharActivity_Cancel": {
+  "name": "PuCharActivity_Cancel",
+  "hash": "466ef24f",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCharActivity_Directing": {
+  "name": "PuCharActivity_Directing",
+  "hash": "4a2d00c4",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuCharActivity_InteractWithReactor": {
+  "name": "PuCharActivity_InteractWithReactor",
+  "hash": "44059e51",
+  "obj_size": 36,
+  "default": [
+   "+c:b24"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PuCharActivity_ProduceItem": {
+  "name": "PuCharActivity_ProduceItem",
+  "hash": "26b8f45e",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuCharActivity_SkillPrecast": {
+  "name": "PuCharActivity_SkillPrecast",
+  "hash": "1a32e7a6",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuCharActivity_UseItem": {
+  "name": "PuCharActivity_UseItem",
+  "hash": "501b99c5",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuCharDetachBuff": {
+  "name": "PuCharDetachBuff",
+  "hash": "376acf61",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuCharRebirth": {
+  "name": "PuCharRebirth",
+  "hash": "0fa3bdb1",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuCharUseSkill_AreaEvent": {
+  "name": "PuCharUseSkill_AreaEvent",
+  "hash": "79b796d3",
+  "obj_size": 48,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:b12",
+   "+2c:u8"
+  ],
+  "default_len": 37,
+  "observed": {}
+ },
+ "PuCharUseSkill_Buff": {
+  "name": "PuCharUseSkill_Buff",
+  "hash": "1dc1662d",
+  "obj_size": 48,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "elem:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PuCharUseSkill_BuffDetach": {
+  "name": "PuCharUseSkill_BuffDetach",
+  "hash": "221d3200",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PuCharUseSkill_CreateItem": {
+  "name": "PuCharUseSkill_CreateItem",
+  "hash": "6948b2c9",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuCharUseSkill_Dd": {
+  "name": "PuCharUseSkill_Dd",
+  "hash": "720e139a",
+  "obj_size": 68,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u8",
+   "+1d:u8",
+   "+1e:u16",
+   "+20:u16",
+   "+24:b12",
+   "elem:cnt",
+   "+40:u8"
+  ],
+  "default_len": 43,
+  "observed": {}
+ },
+ "PuCharUseSkill_Decoy": {
+  "name": "PuCharUseSkill_Decoy",
+  "hash": "56bfab52",
+  "obj_size": 36,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PuCharUseSkill_Drain": {
+  "name": "PuCharUseSkill_Drain",
+  "hash": "3296247e",
+  "obj_size": 48,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "elem:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PuCharUseSkill_ForceMove": {
+  "name": "PuCharUseSkill_ForceMove",
+  "hash": "4b732522",
+  "obj_size": 52,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u8",
+   "+1a:u16",
+   "+1c:u16",
+   "elem:cnt",
+   "+30:u8"
+  ],
+  "default_len": 26,
+  "observed": {}
+ },
+ "PuCharUseSkill_Heal": {
+  "name": "PuCharUseSkill_Heal",
+  "hash": "2d045162",
+  "obj_size": 48,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "elem:cnt",
+   "+2c:u8"
+  ],
+  "default_len": 25,
+  "observed": {}
+ },
+ "PuCharUseSkill_MinionCommand": {
+  "name": "PuCharUseSkill_MinionCommand",
+  "hash": "76f8f89b",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuCharUseSkill_PlayWith": {
+  "name": "PuCharUseSkill_PlayWith",
+  "hash": "5e43ffb4",
+  "obj_size": 784,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u8",
+   "+19:u8",
+   "+1a:u16",
+   "+1c:u16",
+   "+20:b12",
+   "+2c:u32",
+   "+30:u8",
+   "+38:b15",
+   "+47:u8"
+  ],
+  "default_len": 55,
+  "observed": {}
+ },
+ "PuCharUseSkill_SimpleHandler": {
+  "name": "PuCharUseSkill_SimpleHandler",
+  "hash": "1efdb6de",
+  "obj_size": 40,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u32",
+   "+20:u16",
+   "+22:u16",
+   "+24:u8"
+  ],
+  "default_len": 29,
+  "observed": {}
+ },
+ "PuCharUseSkill_Teleport": {
+  "name": "PuCharUseSkill_Teleport",
+  "hash": "42ebc205",
+  "obj_size": 52,
+  "default": [
+   "+c:u64",
+   "+14:u32",
+   "+18:u32",
+   "+1c:u16",
+   "+1e:u16",
+   "+20:u8",
+   "+24:b12",
+   "+30:u8"
+  ],
+  "default_len": 38,
+  "observed": {}
+ },
+ "PuCharUseSkill_Warp": {
+  "name": "PuCharUseSkill_Warp",
+  "hash": "650352c2",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuConfirmTrade": {
+  "name": "PuConfirmTrade",
+  "hash": "60479269",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCoupleFarewell": {
+  "name": "PuCoupleFarewell",
+  "hash": "0b5cb681",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCoupleFarewellCancel": {
+  "name": "PuCoupleFarewellCancel",
+  "hash": "6bce221b",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCoupleFarewellOk": {
+  "name": "PuCoupleFarewellOk",
+  "hash": "7c3699dd",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCouplePropose": {
+  "name": "PuCouplePropose",
+  "hash": "7aee9d79",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuCoupleProposeCancel": {
+  "name": "PuCoupleProposeCancel",
+  "hash": "7dbe1513",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCoupleProposeOk": {
+  "name": "PuCoupleProposeOk",
+  "hash": "6f5484d5",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuCoupleRecallMove": {
+  "name": "PuCoupleRecallMove",
+  "hash": "78d5e4e7",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuCsReadInventory": {
+  "name": "PuCsReadInventory",
+  "hash": "1d95a9f1",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuDeclineSharedQuest": {
+  "name": "PuDeclineSharedQuest",
+  "hash": "236e1b4c",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:wstr",
+   "+14:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PuDevLog": {
+  "name": "PuDevLog",
+  "hash": "1f31cad4",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuDuel": {
+  "name": "PuDuel",
+  "hash": "0eb7711d",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuDuelInvite": {
+  "name": "PuDuelInvite",
+  "hash": "6ae033e6",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuEndTrade": {
+  "name": "PuEndTrade",
+  "hash": "3b2e04ee",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuEnterDungeon": {
+  "name": "PuEnterDungeon",
+  "hash": "425a1707",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuEnterPortal": {
+  "name": "PuEnterPortal",
+  "hash": "7242139f",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuEnterRoom": {
+  "name": "PuEnterRoom",
+  "hash": "3c71060e",
+  "obj_size": 32,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr",
+   "+18:wstr",
+   "+1c:u32"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuEsaleRemoveCachedData": {
+  "name": "PuEsaleRemoveCachedData",
+  "hash": "20f88937",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuExitSpecialDungeon": {
+  "name": "PuExitSpecialDungeon",
+  "hash": "65a09ec4",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuExtendVehicle": {
+  "name": "PuExtendVehicle",
+  "hash": "4570410d",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuFeRecommendCheck": {
+  "name": "PuFeRecommendCheck",
+  "hash": "58d860d0",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuFeRoseNpcSell": {
+  "name": "PuFeRoseNpcSell",
+  "hash": "18f03a40",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGemSynth": {
+  "name": "PuGemSynth",
+  "hash": "499894d2",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGmCommand": {
+  "name": "PuGmCommand",
+  "hash": "2ccb45e0",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGmWarpPos": {
+  "name": "PuGmWarpPos",
+  "hash": "088cdc81",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGmWarpZone": {
+  "name": "PuGmWarpZone",
+  "hash": "486a6a5f",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGuildAcceptInvite": {
+  "name": "PuGuildAcceptInvite",
+  "hash": "2c902bff",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildApplyConfirm": {
+  "name": "PuGuildApplyConfirm",
+  "hash": "48fda6c0",
+  "obj_size": 24,
+  "default": [
+   "+c:b12"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuGuildBan": {
+  "name": "PuGuildBan",
+  "hash": "0ede7081",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildChangeGrade": {
+  "name": "PuGuildChangeGrade",
+  "hash": "38c2a0b9",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGuildChangeGradeName": {
+  "name": "PuGuildChangeGradeName",
+  "hash": "6537dd04",
+  "obj_size": 36,
+  "default": [
+   "+c:wstr",
+   "+10:wstr",
+   "+14:wstr",
+   "+18:wstr",
+   "+1c:wstr",
+   "+20:wstr"
+  ],
+  "default_len": 28,
+  "observed": {}
+ },
+ "PuGuildChangeIsHide": {
+  "name": "PuGuildChangeIsHide",
+  "hash": "002e9a0a",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGuildChangeIsPromote": {
+  "name": "PuGuildChangeIsPromote",
+  "hash": "7c8b5d98",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildChangeMaster": {
+  "name": "PuGuildChangeMaster",
+  "hash": "68522be0",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildChangeNotice": {
+  "name": "PuGuildChangeNotice",
+  "hash": "5e85e4d6",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildChangePromote": {
+  "name": "PuGuildChangePromote",
+  "hash": "03197782",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildClose": {
+  "name": "PuGuildClose",
+  "hash": "2ad4c36a",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuGuildCreate": {
+  "name": "PuGuildCreate",
+  "hash": "0b3e16aa",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildCreateAgreement": {
+  "name": "PuGuildCreateAgreement",
+  "hash": "1aab5360",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildFightJoin": {
+  "name": "PuGuildFightJoin",
+  "hash": "12cd57ec",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PuGuildFighterCancel": {
+  "name": "PuGuildFighterCancel",
+  "hash": "3ed7fe69",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuGuildInvite": {
+  "name": "PuGuildInvite",
+  "hash": "1b7b3ad7",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuGuildLeave": {
+  "name": "PuGuildLeave",
+  "hash": "41928ce9",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuGuildRejectInvite": {
+  "name": "PuGuildRejectInvite",
+  "hash": "6a0fceb6",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuHsReport": {
+  "name": "PuHsReport",
+  "hash": "70b27664",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuInvenUseFuncItem": {
+  "name": "PuInvenUseFuncItem",
+  "hash": "03161be9",
+  "obj_size": 40,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+18:u64",
+   "+20:wstr"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuInviteTrade2": {
+  "name": "PuInviteTrade2",
+  "hash": "23d0fcdc",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuLeaveLog_LevelInfo": {
+  "name": "PuLeaveLog_LevelInfo",
+  "hash": "413fe8a5",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuLeaveLog_Login": {
+  "name": "PuLeaveLog_Login",
+  "hash": "6750761c",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuLeaveLog_Position": {
+  "name": "PuLeaveLog_Position",
+  "hash": "314e90f6",
+  "obj_size": 44,
+  "default": [
+   "+c:b32"
+  ],
+  "default_len": 36,
+  "observed": {}
+ },
+ "PuLeaveLog_SkillStat": {
+  "name": "PuLeaveLog_SkillStat",
+  "hash": "689a5498",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuLeaveLog_Stat": {
+  "name": "PuLeaveLog_Stat",
+  "hash": "13f14021",
+  "obj_size": 60,
+  "default": [
+   "+c:b48"
+  ],
+  "default_len": 52,
+  "observed": {}
+ },
+ "PuLeaveLog_Survey": {
+  "name": "PuLeaveLog_Survey",
+  "hash": "1bd2b3a7",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuLeaveLog_UserCustom": {
+  "name": "PuLeaveLog_UserCustom",
+  "hash": "59e17609",
+  "obj_size": 48,
+  "default": [
+   "+10:u64",
+   "+18:u64",
+   "+20:u32",
+   "+24:u32",
+   "+28:u8",
+   "+29:u8",
+   "+2c:wstr"
+  ],
+  "default_len": 34,
+  "observed": {}
+ },
+ "PuLeaveRoom": {
+  "name": "PuLeaveRoom",
+  "hash": "6747e6ed",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuLockTrade": {
+  "name": "PuLockTrade",
+  "hash": "459e74b4",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuMapOpen": {
+  "name": "PuMapOpen",
+  "hash": "1b6c0f61",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuNpcInteractAction": {
+  "name": "PuNpcInteractAction",
+  "hash": "43d70b08",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuNpcInteractHello": {
+  "name": "PuNpcInteractHello",
+  "hash": "0e516e20",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuNpcInteractQuery": {
+  "name": "PuNpcInteractQuery",
+  "hash": "56a16616",
+  "obj_size": 20,
+  "default": [
+   "+c:u32",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuNpcInteractSelect": {
+  "name": "PuNpcInteractSelect",
+  "hash": "6493d88e",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuNpcInteractService": {
+  "name": "PuNpcInteractService",
+  "hash": "4a51bae3",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuNpcMapPosNotify": {
+  "name": "PuNpcMapPosNotify",
+  "hash": "12634a7d",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuPartyAcceptInvite": {
+  "name": "PuPartyAcceptInvite",
+  "hash": "16db08b2",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuPartyAcceptJoinRequest": {
+  "name": "PuPartyAcceptJoinRequest",
+  "hash": "7732dc7c",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartyBanMember": {
+  "name": "PuPartyBanMember",
+  "hash": "503cc168",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartyInviteMember1": {
+  "name": "PuPartyInviteMember1",
+  "hash": "1ee08ecd",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartyJoinRequest": {
+  "name": "PuPartyJoinRequest",
+  "hash": "432eff24",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartyLeave": {
+  "name": "PuPartyLeave",
+  "hash": "3e3736f6",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuPartyMemberRecall": {
+  "name": "PuPartyMemberRecall",
+  "hash": "339b78ec",
+  "obj_size": 40,
+  "default": [
+   "+c:b28"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PuPartyRejectInvite": {
+  "name": "PuPartyRejectInvite",
+  "hash": "545aab69",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartyRejectJoinRequest": {
+  "name": "PuPartyRejectJoinRequest",
+  "hash": "27b73e85",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartySetLeader": {
+  "name": "PuPartySetLeader",
+  "hash": "22b8b24a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartySetLootMethod": {
+  "name": "PuPartySetLootMethod",
+  "hash": "3554428a",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPartySetType": {
+  "name": "PuPartySetType",
+  "hash": "6538473b",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPetAutoFeedSet": {
+  "name": "PuPetAutoFeedSet",
+  "hash": "001ad05b",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPetSayOneself": {
+  "name": "PuPetSayOneself",
+  "hash": "3926f141",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuPetSkill": {
+  "name": "PuPetSkill",
+  "hash": "1290c357",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuPlanetAreaChange": {
+  "name": "PuPlanetAreaChange",
+  "hash": "10d61c7a",
+  "obj_size": 28,
+  "default": [
+   "elem:cnt"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPlanetBoardBadReport": {
+  "name": "PuPlanetBoardBadReport",
+  "hash": "45a03d10",
+  "obj_size": 24,
+  "default": [
+   "+c:u32",
+   "+10:u32",
+   "+14:wstr"
+  ],
+  "default_len": 16,
+  "observed": {}
+ },
+ "PuPlanetEnter": {
+  "name": "PuPlanetEnter",
+  "hash": "680c417b",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuPlanetEnterByCname": {
+  "name": "PuPlanetEnterByCname",
+  "hash": "6b9ce43c",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPlanetFurniAction": {
+  "name": "PuPlanetFurniAction",
+  "hash": "600453f7",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuPlanetFurniChange": {
+  "name": "PuPlanetFurniChange",
+  "hash": "6e67bed1",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuPlanetFurniLift": {
+  "name": "PuPlanetFurniLift",
+  "hash": "075d260c",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuPlanetGradeUp": {
+  "name": "PuPlanetGradeUp",
+  "hash": "267103f5",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuReplyForHitchVehicle": {
+  "name": "PuReplyForHitchVehicle",
+  "hash": "58bd3b78",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuReplyForInviteSubRider": {
+  "name": "PuReplyForInviteSubRider",
+  "hash": "73c82427",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuReportDump": {
+  "name": "PuReportDump",
+  "hash": "0479222d",
+  "obj_size": 32,
+  "default": [
+   "+10:u64",
+   "elem:u8"
+  ],
+  "default_len": 13,
+  "observed": {}
+ },
+ "PuRequestMonsterCard": {
+  "name": "PuRequestMonsterCard",
+  "hash": "00f3c5c0",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuRoomBanPlayer": {
+  "name": "PuRoomBanPlayer",
+  "hash": "73258dd0",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuRoomChangeMapAck": {
+  "name": "PuRoomChangeMapAck",
+  "hash": "2b5bdbdd",
+  "obj_size": 32,
+  "default": [
+   "+c:b20"
+  ],
+  "default_len": 24,
+  "observed": {}
+ },
+ "PuRoomInvite": {
+  "name": "PuRoomInvite",
+  "hash": "5fe03f49",
+  "obj_size": 16,
+  "default": [
+   "+c:wstr"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuRoomInviteRejected": {
+  "name": "PuRoomInviteRejected",
+  "hash": "14dd0e67",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuRoomPlayerChange": {
+  "name": "PuRoomPlayerChange",
+  "hash": "764cb4b1",
+  "obj_size": 40,
+  "default": [
+   "+c:cnt",
+   "+10:wstr",
+   "+14:u8",
+   "+18:cnt",
+   "+1c:u8",
+   "+1d:u8",
+   "+20:cnt",
+   "+24:cnt"
+  ],
+  "default_len": 27,
+  "observed": {}
+ },
+ "PuRoomRecordScore": {
+  "name": "PuRoomRecordScore",
+  "hash": "35e7d001",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuRoomStart": {
+  "name": "PuRoomStart",
+  "hash": "07c41f42",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuRoomTryChangeMap": {
+  "name": "PuRoomTryChangeMap",
+  "hash": "7abc6991",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuSaveKeyActionMap": {
+  "name": "PuSaveKeyActionMap",
+  "hash": "11e10c09",
+  "obj_size": 16,
+  "default": [
+   "elem:u8"
+  ],
+  "default_len": 5,
+  "observed": {}
+ },
+ "PuSecTypeRaidReport": {
+  "name": "PuSecTypeRaidReport",
+  "hash": "49523e24",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuStarEmblemRegister": {
+  "name": "PuStarEmblemRegister",
+  "hash": "71ef42f4",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuStarEmblemTake": {
+  "name": "PuStarEmblemTake",
+  "hash": "3829e7d8",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuStuckOut": {
+  "name": "PuStuckOut",
+  "hash": "50779297",
+  "obj_size": 28,
+  "default": [
+   "+c:b16"
+  ],
+  "default_len": 20,
+  "observed": {}
+ },
+ "PuSubRiderDisembark": {
+  "name": "PuSubRiderDisembark",
+  "hash": "07e07d8f",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuTickInverse": {
+  "name": "PuTickInverse",
+  "hash": "163ff6ce",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuTransferChannel": {
+  "name": "PuTransferChannel",
+  "hash": "44103373",
+  "obj_size": 16,
+  "default": [
+   "+c:u32"
+  ],
+  "default_len": 8,
+  "observed": {}
+ },
+ "PuTryExpireItem": {
+  "name": "PuTryExpireItem",
+  "hash": "1de77508",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuTryExpireTitle": {
+  "name": "PuTryExpireTitle",
+  "hash": "43bcd283",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuTryExpireVehicle": {
+  "name": "PuTryExpireVehicle",
+  "hash": "67612eb7",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuTryUnlockItem": {
+  "name": "PuTryUnlockItem",
+  "hash": "37fd844d",
+  "obj_size": 12,
+  "default": [
+   "+c:b0"
+  ],
+  "default_len": 4,
+  "observed": {}
+ },
+ "PuWarpPointRun": {
+  "name": "PuWarpPointRun",
+  "hash": "4240f868",
+  "obj_size": 20,
+  "default": [
+   "+c:u64"
+  ],
+  "default_len": 12,
+  "observed": {}
+ },
+ "PuWarpZone": {
+  "name": "PuWarpZone",
+  "hash": "20d166f9",
+  "obj_size": 40,
+  "default": [
+   "+c:b28"
+  ],
+  "default_len": 32,
+  "observed": {}
+ },
+ "PuWhisperBlocked": {
+  "name": "PuWhisperBlocked",
+  "hash": "5bef630f",
+  "obj_size": 20,
+  "default": [
+   "+c:wstr",
+   "+10:wstr"
+  ],
+  "default_len": 12,
+  "observed": {}
+ }
+}

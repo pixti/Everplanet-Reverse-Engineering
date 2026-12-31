@@ -1,0 +1,12 @@
+LIBRARY nmcogame
+EXPORTS
+    NMCO_CallNMFunc              @1
+    NMCO_MemoryFree             @2
+    NMCO_SetLocale              @3
+    NMCO_SetLocaleAndRegion     @4
+    NMCO_SetPatchOption         @5
+    NMCO_SetUseFriendModuleOption @6
+    NMCO_SetUseNGMOption        @7
+    NMCO_SetVersionFileUrl      @8
+    NMCO_SetVersionFileUrlA     @9
+    NMCO_SetVersionFileUrlW     @10
