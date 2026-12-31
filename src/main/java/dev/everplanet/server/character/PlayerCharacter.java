@@ -228,6 +228,7 @@ public final class PlayerCharacter {
         c.cardBook.load(s.cardBook, s.cardSlots);
         c.cardBook.setOpened(Boolean.TRUE.equals(s.cardBookOpened) || !c.cardBook.all().isEmpty());
         c.safePin = s.safePin;
+        c.safePinFails = s.safePinFails == null ? 0 : s.safePinFails;
         c.buddymons.load(s.buddymons);
         c.wallet.load(s);
         c.consignments.load(s);
@@ -345,6 +346,7 @@ public final class PlayerCharacter {
         s.cardSlots = cardBook.capacity() > CardBook.BASE_SLOTS ? cardBook.capacity() : null;
         s.cardBookOpened = cardBook.opened() ? Boolean.TRUE : null;
         s.safePin = safePin;
+        s.safePinFails = safePinFails > 0 ? safePinFails : null;
         s.buddymons = buddymons.saved();
         s.attendance = mailbox.savedDays();
         wallet.save(s);
@@ -788,6 +790,11 @@ public final class PlayerCharacter {
     /** counts a wrong safe PIN; returns the count (reset by a right one). */
     public synchronized int safePinFailed(boolean wrong) {
         safePinFails = wrong ? safePinFails + 1 : 0;
+        return safePinFails;
+    }
+
+    /** the wrong safe PIN tries in a row (0 after a right one or a new PIN). */
+    public synchronized int safePinFails() {
         return safePinFails;
     }
 

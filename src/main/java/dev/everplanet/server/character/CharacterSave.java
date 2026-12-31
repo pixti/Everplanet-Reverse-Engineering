@@ -95,6 +95,12 @@ public class CharacterSave {
     public Boolean cardBookOpened;
     /** 금고 비밀번호: hex of the 32-byte value the client sends (PqSafePinRegister), null = none (WORK.md 4.105). */
     public String safePin;
+    /**
+     * wrong safe PIN tries in a row (WORK.md 4.105: the K check window 0x7f0940 shows 'SafePinMismatchLocked' at n = 5), so
+     * the lock survives a relog; null = none.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public Integer safePinFails;
     /** Java only: the 버디몬 (Buddymons). */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public SavedBuddymons buddymons;

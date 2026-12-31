@@ -105,7 +105,9 @@ public final class ActiveCharacter {
 
     /**
      * PqChaRename: renames a roster character (the live one in memory, any other in its file). 0 = done, NAME_TAKEN for
-     * a blank / used name, 1 when the character is not on the roster.
+     * a blank / used name, 1 when the character is not on the roster. The new name follows the character creation rules
+     * ({@link Account#create}: stripped, 1 .. {@link Account#MAX_NAME_LENGTH} characters, unique) - a rename must not make a
+     * name that PqChaCreate refuses.
      */
     public long rename(long charId, String name) {
         lock.lock();
@@ -113,7 +115,8 @@ public final class ActiveCharacter {
             if (account().find(charId) == null) {
                 return 1;
             }
-            if (name == null || name.isBlank() || account().nameTaken(name)) {
+            name = name == null ? "" : name.strip();
+            if (name.isEmpty() || name.length() > Account.MAX_NAME_LENGTH || account().nameTaken(name)) {
                 return dev.everplanet.server.character.CharacterListSerializer.NAME_TAKEN;
             }
             if (charId == current.charId()) {

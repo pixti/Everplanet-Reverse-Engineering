@@ -258,13 +258,21 @@ public final class Towers {
                     "gen(special dungeon reward refused: " + (resultSent ? "taken already" : "no result") + ")");
             return;
         }
-        rewarded = true;
         List<byte[]> ents = new ArrayList<>();
+        List<Long> given = new ArrayList<>();
+        List<Long> kept = new ArrayList<>();
         for (long it : pending) {
-            ents.addAll(s.player().inventory().add(it, 1).entries());
+            var added = s.player().inventory().add(it, 1);
+            ents.addAll(added.entries());
+            (added.added() > 0 ? given : kept).add(it);
         }
+        // an item the full bags could not take stays pending for a later request: the reward counts as taken only when
+        // every item was given (server invariant - before this, a full bag lost the items). The answer form is unchanged.
+        pending.clear();
+        pending.addAll(kept);
+        rewarded = kept.isEmpty();
         s.send("PrGetSpecialDungeonReward", StatArchive.inventoryBlock(PacketWriter.message("PrGetSpecialDungeonReward").u32(0), ents, null).toBytes(),
-                "gen(tower reward " + pending + ")");
+                "gen(tower reward " + given + (kept.isEmpty() ? "" : ", bags full - kept for a later request: " + kept) + ")");
         s.save("tower reward");
     }
 

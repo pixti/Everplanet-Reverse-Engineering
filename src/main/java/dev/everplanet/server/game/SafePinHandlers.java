@@ -25,6 +25,8 @@ public final class SafePinHandlers {
     static final int MISMATCH = 170;
     static final int NOT_READY = 171;
     static final int ALREADY = 172;
+    /** wrong tries at which the K check window 0x7f0940 says 'BankPin.SafePinMismatchLocked' (code 170, n = 5). */
+    static final int LOCK_TRIES = 5;
 
     public void register(MessageDispatcher d) {
         d.register("PqSafePinRegister", (c, b) -> {
@@ -61,10 +63,17 @@ public final class SafePinHandlers {
             answer(s, cls, cls.equals("PrSafePinCheck") ? 0 : NOT_READY, 0, "no PIN registered");
             return;
         }
+        if (pc.safePinFails() >= LOCK_TRIES) {
+            // the client already showed 'SafePinMismatchLocked' (170 with n = 5, K 0x7f0940): a locked PIN stays locked until
+            // PqSafePinInit - a right PIN after the lock message must not open the vault
+            answer(s, cls, MISMATCH, LOCK_TRIES, "locked after " + pc.safePinFails() + " wrong tries");
+            return;
+        }
         boolean ok = have.equals(given);
         int fails = pc.safePinFailed(!ok);
         if (!ok) {
-            answer(s, cls, MISMATCH, Math.min(fails, 5), "wrong PIN (" + fails + ")");
+            s.save("safe pin wrong try");                   // the count is kept with the PIN (a relog does not unlock)
+            answer(s, cls, MISMATCH, Math.min(fails, LOCK_TRIES), "wrong PIN (" + fails + ")");
             return;
         }
         if ("unregister".equals(then)) {
