@@ -218,7 +218,13 @@ class CharacterGoldenTest {
             assertEquals(w.path("item").isNull() ? null : w.path("item").asLong(), r.item(), e.getKey());
             assertEquals(w.path("count").asInt(), r.count());
             assertEquals(w.path("dur").isNull() ? null : w.path("dur").asInt(), r.durability());
-            assertEquals(w.path("end").isNull() ? null : w.path("end").asInt(), r.end(), "end " + e.getKey());
+            // WORK.md 4.113: Java walks sub 0x100..0x400 (K 0x4520e0 / 0x452490 / 0x452250) where Python gives up (end null);
+            // these golden keys are whole records, so the Java end must then be the record length
+            Integer end = w.path("end").isNull() ? null : w.path("end").asInt();
+            if (end == null && r.sub() != null && (r.sub() & 0x700) != 0) {
+                end = e.getKey().length() / 2;
+            }
+            assertEquals(end, r.end(), "end " + e.getKey());
         });
         for (JsonNode c : golden.path("repair")) {
             RepairCost.Result r = data48.repairCost().cost(HexFormat.of().parseHex(c.path("record").asText()));

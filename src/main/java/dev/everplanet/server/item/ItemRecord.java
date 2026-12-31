@@ -15,15 +15,21 @@ import java.util.List;
  * <pre>
  * [u8 flags] 1: [u32 item]  2: [vint count] (else 1)  4: equipment object  8: [u64 serial]
  *            0x10: [u16][u16]  0x20: [4 B]  0x40: [4 B]  0x80: [vint]
- * equipment object: [u16 sub] 1: [u32 preset]  2: [u8]  4: [i16 durability]  8: [u8]  0x10: [u8]
- *            0x20: variable  0x40: sockets [u8][u8 n] n x [u8 idx][u32 gem]  0x80: [u32 +0x3c]  0x100/0x200/0x400: variable
+ * equipment object (K 0x452e90, CONFIRMED static - WORK.md 4.113): [u16 sub] 1: [u32 preset]  2: [u8]  4: [i16 durability]
+ *            8: [u8 enhancement level]  0x10: [u8 safety count]
+ *            0x20: [i32 n >= 0] n x [u32][u8][f32] (K 0x4531b0 / writer 0x453350)
+ *            0x40: sockets [u8][i8 n] n x [u8 idx][u32 gem] (K 0x451fc0)  0x80: [u32 +0x3c]
+ *            0x100 / 0x200 / 0x400: three independent line sections in this order (K 0x4520e0 / 0x452490 / 0x452250):
+ *            [u8 mask], per set bit i below 6 / 3 / 4: [u8 index] + [1 B value] when index != 0;
+ *            0x200 mask bit 3 adds a 10 B block [u8][u32][i8][u32] (K 0x45250d). Bits 0x800.. are not read (0 B).
  * </pre>
- * Durability follows only fixed-size fields, so it can be located and patched in any record. Fields after a
- * variable-size part (sub 0x20 / 0x100..0x400) are unknown: {@code gems} / {@code end} are then null.
+ * Durability follows only fixed-size fields, so it can be located and patched in any record. {@code gems} / {@code x3c}
+ * / {@code end} are null when the record cannot be walked (truncated / malformed, or a socket count K would read as
+ * negative).
  *
  * @param durabilityOffset byte offset of the i16 durability, or -1
  * @param gems             socket gem items, or null when they cannot be located
- * @param end              record length, or null when a variable-size field is present
+ * @param end              record length, or null when the record cannot be walked
  */
 public record ItemRecord(int flags, Long item, int count, Integer sub, Integer durability, int durabilityOffset,
                          Long preset, List<Long> gems, Long x3c, Integer end) {
@@ -63,21 +69,26 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         if ((sub & 0x10) != 0) {
             r.u8();
         }
-        if ((sub & 0x20) != 0) {
+        int[] at;
+        try {
+            at = scan(rec);
+        } catch (IllegalArgumentException e) {
+            at = null;
+        }
+        if (at == null || (sub & 0x40) != 0 && (rec[at[6] + 1] & 0xff) > 0x7f) {
             return new ItemRecord(flags, item, count, sub, dur, durOff, preset, null, null, null);
         }
         List<Long> gems = new ArrayList<>();
         if ((sub & 0x40) != 0) {
-            r.u8();
-            int n = r.u8();
+            PacketReader g = new PacketReader(rec, at[6] + 1);
+            int n = g.u8();
             for (int i = 0; i < n; i++) {
-                r.u8();
-                gems.add(r.u32());
+                g.u8();
+                gems.add(g.u32());
             }
         }
-        long x3c = (sub & 0x80) != 0 ? r.u32() : 0;
-        Integer end = (sub & 0x700) == 0 ? tail(rec, r.position(), flags) : null;
-        return new ItemRecord(flags, item, count, sub, dur, durOff, preset, List.copyOf(gems), x3c, end);
+        long x3c = (sub & 0x80) != 0 ? new PacketReader(rec, at[7]).u32() : 0;
+        return new ItemRecord(flags, item, count, sub, dur, durOff, preset, List.copyOf(gems), x3c, at[10]);
     }
 
     /** end of the record after the equipment object: serial 8, [u16][u16], 4 B, 4 B, vint. */
@@ -149,44 +160,151 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         }
     }
 
-    /**
-     * byte offsets inside the equipment object: [0] = sub word, then the start of the fields 1, 2, 4, 8, 0x10 and
-     * 0x40, and [7] = the end of the socket field (positions of absent fields = where they would be inserted). Null
-     * when the record has no equipment object or a variable-size field (sub 0x20) comes before the sockets.
-     */
-    private static int[] layout(byte[] rec) {
-        PacketReader r = new PacketReader(rec);
-        int flags = r.u8();
+    private static IllegalArgumentException truncated(int p, int n, int length) {
+        return new IllegalArgumentException("item record truncated: need " + n + " B at offset " + p + ", length " + length);
+    }
+
+    private static int need(byte[] rec, int p, int n) {
+        if (p < 0 || n > rec.length - p) {
+            throw truncated(p, n, rec.length);
+        }
+        return p;
+    }
+
+    private static int u8At(byte[] rec, int p) {
+        return rec[need(rec, p, 1)] & 0xff;
+    }
+
+    /** position after [u8 flags] 1: [u32 item] 2: [vint count] (K reader 0x4a8be0); truncation -> IllegalArgumentException. */
+    private static int headerEnd(byte[] rec) {
+        int flags = u8At(rec, 0);
+        int p = 1;
         if ((flags & 1) != 0) {
-            r.u32();
+            p = need(rec, p, 4) + 4;
         }
         if ((flags & 2) != 0) {
-            r.vint();
+            int n = vintLength((byte) u8At(rec, p));
+            p = need(rec, p, n) + n;
         }
+        return p;
+    }
+
+    /**
+     * one line section of the equipment object (K readers 0x4520e0 sub 0x100 / 0x452490 sub 0x200 / 0x452250 sub 0x400,
+     * CONFIRMED static): [u8 mask], then for each set bit i below {@code lines}: [u8 index] and, when the index is not 0,
+     * a 1 B value (mask bits at or above {@code lines} are not read).
+     */
+    private static int lines(byte[] rec, int p, int lines) {
+        int mask = u8At(rec, p++);
+        for (int i = 0; i < lines; i++) {
+            if ((mask >> i & 1) != 0 && u8At(rec, p++) != 0) {
+                p = need(rec, p, 1) + 1;
+            }
+        }
+        return p;
+    }
+
+    /**
+     * walks a record as the K reader does (0x4a8be0 + equipment object 0x452e90, CONFIRMED static - WORK.md 4.113).
+     * Offsets: [0] = sub word, [1..5] = start of the sub fields 1, 2, 4, 8, 0x10, [9] = start of the 0x20 list (= after
+     * 0x10), [6] = start of the socket field 0x40 (after 0x20), [7] = end of the sockets = the 0x80 field, [8] = end of
+     * the equipment object (after 0x100 / 0x200 / 0x400), [10] = end of the record (after the serial, the dates, the
+     * flags word and the 0x80 vint). Absent fields sit where they would be inserted. K semantics throughout: sub bits
+     * 0x800.. take no bytes, a socket count byte above 0x7f is a negative i8 = no entries (0x452013). Null without an
+     * equipment object; IllegalArgumentException when the record is truncated or the 0x20 count is negative (K throws).
+     */
+    private static int[] scan(byte[] rec) {
+        int p = headerEnd(rec);
+        int flags = rec[0] & 0xff;
         if ((flags & 4) == 0) {
             return null;
         }
-        int[] at = new int[8];
-        at[0] = r.position();
-        int sub = r.u16();
+        int[] at = new int[11];
+        at[0] = need(rec, p, 2);
+        int sub = (rec[p] & 0xff) | (rec[p + 1] & 0xff) << 8;
+        p += 2;
         int[] sizes = {4, 1, 2, 1, 1};
         int[] bits = {1, 2, 4, 8, 0x10};
-        int p = r.position();
         for (int i = 0; i < bits.length; i++) {
             at[i + 1] = p;
             if ((sub & bits[i]) != 0) {
-                p += sizes[i];
+                p = need(rec, p, sizes[i]) + sizes[i];
             }
         }
-        if ((sub & 0x20) != 0) {
-            return null;
+        at[9] = p;
+        if ((sub & 0x20) != 0) {                                 // K 0x4531b0: [i32 n >= 0] n x [u32][u8][f32]
+            int n = new PacketReader(rec, need(rec, p, 4)).i32();
+            if (n < 0) {
+                throw new IllegalArgumentException("item record sub 0x20 count " + n + " < 0 at offset " + p + " (K 0x4531b0 throws)");
+            }
+            if (n > (rec.length - p - 4) / 9) {
+                throw truncated(p + 4, 9 * n, rec.length);
+            }
+            p += 4 + 9 * n;
         }
         at[6] = p;
-        if ((sub & 0x40) != 0) {
-            int n = rec[p + 1] & 0xff;
-            p += 2 + 5 * n;
+        if ((sub & 0x40) != 0) {                                 // K 0x451fc0: [u8 header][i8 n], n <= 0 -> no entries
+            int n = (byte) u8At(rec, need(rec, p, 2) + 1);
+            p = need(rec, p, 2 + 5 * Math.max(n, 0)) + 2 + 5 * Math.max(n, 0);
         }
         at[7] = p;
+        if ((sub & 0x80) != 0) {
+            p = need(rec, p, 4) + 4;
+        }
+        if ((sub & 0x100) != 0) {
+            p = lines(rec, p, 6);
+        }
+        if ((sub & 0x200) != 0) {
+            int mask = u8At(rec, p);
+            p = lines(rec, p, 3);
+            if ((mask & 8) != 0) {                               // K 0x45250d..0x452553: [u8][u32][i8][u32]
+                p = need(rec, p, 10) + 10;
+            }
+        }
+        if ((sub & 0x400) != 0) {
+            p = lines(rec, p, 4);
+        }
+        at[8] = p;
+        int end = p + ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x10) != 0 ? 4 : 0) + ((flags & 0x20) != 0 ? 4 : 0) + ((flags & 0x40) != 0 ? 4 : 0);
+        if ((flags & 0x80) != 0) {
+            end += vintLength((byte) u8At(rec, end));
+        }
+        at[10] = need(rec, p, end - p) + (end - p);
+        return at;
+    }
+
+    /**
+     * the offsets of {@link #scan} for a record the server may edit, or null when it has no equipment object or a part
+     * whose meaning is not known: sub bits 0x800.. (K reads none of them - unknown data, never guess) or a socket count
+     * byte above 0x7f (K reads it as a negative i8 = no gems, the edits below would write it as u8). Truncated records
+     * throw IllegalArgumentException.
+     */
+    private static int[] layout(byte[] rec) {
+        int[] at = scan(rec);
+        if (at == null) {
+            return null;
+        }
+        int sub = sub(rec, at);
+        if ((sub & ~0x7ff) != 0 || (sub & 0x40) != 0 && (rec[at[6] + 1] & 0xff) > 0x7f) {
+            return null;
+        }
+        return at;
+    }
+
+    /** {@link #layout} for the read-only getters: a record that cannot be walked reads as one without the field. */
+    private static int[] layoutOrNull(byte[] rec) {
+        try {
+            return layout(rec);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static int[] editLayout(byte[] rec) {
+        int[] at = layout(rec);
+        if (at == null) {
+            throw new IllegalArgumentException("not an equipment record with a known layout");
+        }
         return at;
     }
 
@@ -206,31 +324,38 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /** enhancement level = equipment object sub 0x08 byte (T3 2/2: 0 -> 1 after a successful PqEnhanceItem); 0 when absent. */
     public static int enhanceLevel(byte[] rec) {
-        int[] at = layout(rec);
+        int[] at = layoutOrNull(rec);
         if (at == null || (sub(rec, at) & 8) == 0) {
             return 0;
         }
         return rec[at[4]] & 0xff;
     }
 
-    /** a copy with a new enhancement level (the sub 0x08 byte is added when absent). */
+    /**
+     * a copy with a new enhancement level (the sub 0x08 byte is added when absent). A sub 0x20 list (object +0x14) is
+     * dropped with it: K 0x452a20 calls 0x4adcd0 - which clears +0x14 and refills it for the level at +0x10 - only when
+     * the level is above 0 and the list is empty, so an old list would keep the bonus of the old level (layout
+     * CONFIRMED static, meaning 'enhancement bonus stats' LIKELY - WORK.md 4.113).
+     */
     public static byte[] withEnhanceLevel(byte[] rec, int level) {
-        int[] at = layout(rec);
-        if (at == null) {
-            throw new IllegalArgumentException("not an equipment record with a fixed layout");
-        }
+        int[] at = editLayout(rec);
         int sub = sub(rec, at);
+        byte[] out = rec;
+        if ((sub & 0x20) != 0) {                                 // the list lies after the level byte: offsets before it stay
+            sub &= ~0x20;
+            out = splice(rec, at[9], at[6], new byte[0], sub, at[0]);
+        }
         if ((sub & 8) != 0) {
-            byte[] out = rec.clone();
+            out = out == rec ? rec.clone() : out;
             out[at[4]] = (byte) level;
             return out;
         }
-        return splice(rec, at[4], at[4], new byte[] {(byte) level}, sub | 8, at[0]);
+        return splice(out, at[4], at[4], new byte[] {(byte) level}, sub | 8, at[0]);
     }
 
     /** the socket field, or null when the item is not identified (no sub 0x40) or the layout is unknown. */
     public static Sockets sockets(byte[] rec) {
-        int[] at = layout(rec);
+        int[] at = layoutOrNull(rec);
         if (at == null || (sub(rec, at) & 0x40) == 0) {
             return null;
         }
@@ -245,16 +370,16 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return new Sockets(header, List.copyOf(gems));
     }
 
-    /** true when the record layout can take enhancement / socket edits. */
+    /** true when the record layout can take enhancement / socket edits (false for truncated / unknown records). */
     public static boolean editable(byte[] rec) {
-        return layout(rec) != null;
+        return layoutOrNull(rec) != null;
     }
 
     /** a copy with this socket field ([u8 header][u8 n] n x [u8 index][u32 gem]); added when absent. */
     public static byte[] withSockets(byte[] rec, Sockets s) {
-        int[] at = layout(rec);
-        if (at == null) {
-            throw new IllegalArgumentException("not an equipment record with a fixed layout");
+        int[] at = editLayout(rec);
+        if (s.gems().size() > 0x7f) {
+            throw new IllegalArgumentException(s.gems().size() + " gems: K reads the count as i8 (0x452013)");
         }
         PacketWriter w = new PacketWriter(2 + 5 * s.gems().size()).u8(s.header()).u8(s.gems().size());
         for (int i = 0; i < s.gems().size(); i++) {
@@ -270,7 +395,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
      * the tooltip 0xa90b99 prints it signed when the flags word bit 0x80 is set, else 'Enhance.unidentifiedSafetyCount'). -1 when absent.
      */
     public static int safetyCount(byte[] rec) {
-        int[] at = layout(rec);
+        int[] at = layoutOrNull(rec);
         if (at == null || (sub(rec, at) & 0x10) == 0) {
             return -1;
         }
@@ -279,10 +404,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /** a copy with this safety count (the sub 0x10 byte added when absent). */
     public static byte[] withSafetyCount(byte[] rec, int count) {
-        int[] at = layout(rec);
-        if (at == null) {
-            throw new IllegalArgumentException("not an equipment record with a fixed layout");
-        }
+        int[] at = editLayout(rec);
         int sub = sub(rec, at);
         if ((sub & 0x10) != 0) {
             byte[] out = rec.clone();
@@ -300,7 +422,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
      * scroll whose b50 stats apply (K 0x871ca8 looks +0x3c up in the item table for 'EnchantItem.confirm00'); 0 when none.
      */
     public static long enchantment(byte[] rec) {
-        int[] at = layout(rec);
+        int[] at = layoutOrNull(rec);
         if (at == null || (sub(rec, at) & 0x80) == 0) {
             return 0;
         }
@@ -309,10 +431,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /** a copy enchanted with this scroll item (sub 0x80 field added or replaced). */
     public static byte[] withEnchantment(byte[] rec, long scroll) {
-        int[] at = layout(rec);
-        if (at == null) {
-            throw new IllegalArgumentException("not an equipment record with a fixed layout");
-        }
+        int[] at = editLayout(rec);
         int sub = sub(rec, at);
         byte[] field = new PacketWriter(4).u32(scroll).toBytes();
         return splice(rec, at[7], at[7] + ((sub & 0x80) != 0 ? 4 : 0), field, sub | 0x80, at[0]);
@@ -320,13 +439,10 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /** a copy without the socket field (sub 0x40) and the safety count (sub 0x10): an unidentified record again. */
     public static byte[] withoutIdentification(byte[] rec) {
-        int[] at = layout(rec);
-        if (at == null) {
-            throw new IllegalArgumentException("not an equipment record with a fixed layout");
-        }
+        int[] at = editLayout(rec);
         int sub = sub(rec, at);
         byte[] out = (sub & 0x40) != 0 ? splice(rec, at[6], at[7], new byte[0], sub & ~0x40, at[0]) : rec;
-        int[] at2 = layout(out);
+        int[] at2 = editLayout(out);
         int sub2 = sub(out, at2);
         return (sub2 & 0x10) != 0 ? splice(out, at2[5], at2[5] + 1, new byte[0], sub2 & ~0x10, at2[0]) : out;
     }
@@ -416,29 +532,21 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return DATE_BASE.plusDays(packed & 0xffff).atStartOfDay().plusSeconds((long) (packed >>> 16) * 4);
     }
 
-    /** byte offset where the 0x10 field is (or would be inserted): after the equipment object and the serial; -1 = unknown. */
+    /**
+     * byte offset where the 0x10 field is (or would be inserted): after the equipment object (K 0x452e90, including the
+     * sub 0x20 / 0x100..0x400 parts) and the serial; -1 = the record cannot be walked (truncated / malformed).
+     */
     private static int expiryOffset(byte[] rec) {
-        PacketReader r = new PacketReader(rec);
-        int flags = r.u8();
-        if ((flags & 1) != 0) {
-            r.u32();
-        }
-        if ((flags & 2) != 0) {
-            r.vint();
-        }
-        int p = r.position();
-        if ((flags & 4) != 0) {
-            int[] at = layout(rec);
-            if (at == null) {
-                return -1;
+        int p;
+        try {
+            p = headerEnd(rec);
+            if ((rec[0] & 4) != 0) {
+                p = scan(rec)[8];
             }
-            int sub = sub(rec, at);
-            if ((sub & 0x700) != 0) {
-                return -1;
-            }
-            p = at[7] + ((sub & 0x80) != 0 ? 4 : 0);
+        } catch (IllegalArgumentException e) {
+            return -1;
         }
-        return p + ((flags & 8) != 0 ? 8 : 0);
+        return p + ((rec[0] & 8) != 0 ? 8 : 0);
     }
 
     /** the packed expiry date of a record (flag 0x10), or null without one (or with an unknown layout). */
@@ -501,6 +609,11 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     public static final int FLAG_BOUND = 1;
     public static final int FLAG_LOCKED = 0x20;
+    /**
+     * flags word bit 0x10 'rndStatIdentified' (K bit name table 0xe62d18: binded, unboundCountBit0..2, rndStatIdentified,
+     * locked, ...; LIKELY - T1 identified equipment carried 0x91, T3 0x10). Named only; the server does not set it yet.
+     */
+    public static final int FLAG_RNDSTAT_IDENTIFIED = 0x10;
 
     /** times this item was unbound (flags word bits 1..3). */
     public static int unbindCount(byte[] rec) {

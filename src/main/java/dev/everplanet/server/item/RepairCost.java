@@ -92,7 +92,10 @@ public final class RepairCost {
             return Result.ok(0);
         }
         if (r.gems() == null) {
-            return Result.refused("equipment sub field 0x20 present: sockets / +0x3c not located (layout UNKNOWN)");
+            return Result.refused("record cannot be walked (truncated / malformed): sockets / +0x3c not located");
+        }
+        if ((r.sub() & 0x20) != 0) {
+            return Result.refused("equipment sub 0x20 enhancement bonus list present: its effect on the repair cost is not analysed (UNKNOWN)");
         }
         if (!r.gems().isEmpty() || (r.x3c() != null && r.x3c() != 0)) {
             return Result.refused("socket gems " + r.gems() + " / +0x3c=" + r.x3c() + ": those cost factors are not captured (UNKNOWN)");
