@@ -1508,6 +1508,16 @@ REVIEW §26.5. 이 절은 커밋 메시지와 주석에서 옮긴 기록이다.
 - 그대로 둔 것: 금고 PIN 초기화가 잠금까지 즉시 푸는 것 (4.105 의 의도), 형식이 틀린 Dd 요청에 답하지 않는 것 (정상 클라는 보내지 않고 응답 형식의 근거가 없음).
 - 남은 것 → STATUS 3.2 '4.117 후속'.
 
+### 4.118 K 전용 아이템 인식 · 가득 찬 가방의 보석 분리와 분해 (K ItemTable + K 결과 코드, 2026-12-31, `681ea3d`) — 자동 테스트만, 실기 미확인
+- **K 전용 아이템**: K ItemTable 에만 있는 아이템이 335개, 그 가운데 장비 (b52 > 0) 가 146개다 (예: 201011675 기세의 불사 갑옷). 내구도 · 레벨 · 등급 · 직업을 T1 표에서만 읽어 장비로 보지 않았다 (내구도 0, 장비 객체 없이 지급, 강화 거절).
+  → T1 에 행이 없으면 K 행을 쓴다 (`ItemData.itemRow`). 두 표에 모두 있는 22,943개는 읽는 필드가 b23 3개를 빼고 모두 같아서 (테스트로 고정) **기존 아이템은 바뀌지 않는다**.
+  - 이미 장비 객체 없이 저장된 것은 불러올 때 객체와 최대 내구도를 채운다 (시리얼 · 날짜 · 플래그는 유지). 실제 내구도는 기록된 적이 없어 최대값으로 둔다.
+  - `known()` 도 K 표를 본다 → 관리 `item` 명령과 퀘스트 보상이 K 전용 아이템을 버리지 않는다.
+- **보석 분리**: 보석 가방에 자리가 없으면 별가루만 쓰고 보석이 사라졌다 → 564 `NoEmptySlotInBag` 로 먼저 거절. 별가루를 써서 같은 가방에 자리가 날 경우도 거절한다 (한 칸 비우면 된다).
+- **분해**: 별가루가 다 들어갈 자리가 없으면 장비만 사라졌다 → 489 `InvenFull` 로 거절.
+- 테스트: `KOnlyEquipmentTest` 3 · `FullBagTest` 2. 수정 전 코드에서 4개가 실패하는 것을 확인했다 (나머지 하나는 두 표가 같은지 보는 것).
+- 같은 꼴로 남은 것 (`add(…)` 결과를 확인하지 않음, 가방이 가득 찼을 때의 손실 여부는 아직 조사하지 않음): `gemSynth`, `ItemHandlers` 의 아이템 사용 지급, `MagicStoneHandlers` 분해, `PetHandlers`.
+
 ---
 
 ## 5. 테스트 구성
@@ -1533,6 +1543,7 @@ REVIEW §26.5. 이 절은 커밋 메시지와 주석에서 옮긴 기록이다.
 | `GameLockConcurrencyTest`, `BrainScriptsTest` | 게임 락 (4.115), Lua 격리 (4.116) |
 | `ItemRecordTest`, `ItemRecordEdgeTest`, `StatArchiveParserTest` | 장비 기록 (4.113 · 4.117), StatArchive 문법 (4.114) |
 | `ScrollHandlersTest` | 장비 주문서 5종의 응답 · 거절 · 소모 (4.117) |
+| `KOnlyEquipmentTest`, `FullBagTest` | K 전용 장비, 가방이 가득 찼을 때 보석 분리 · 분해 (4.118) |
 | `RenamePin2Test`, `WarpDeviceTest`, `SafePinTest`, `FunEventTest`, `FunEventDataTest`, `TitleScrollTest`, `TowerTest` | 4.103–4.108 의 응답 바이트와 거절 (4.110) |
 
 golden 재생성: `F:\dev\EverPlanet` 에서 `py -3.13 tools/java_golden_export.py` (기준 프로젝트의 Python 함수를 직접 호출, 충돌 부분은 numpy 필요).
