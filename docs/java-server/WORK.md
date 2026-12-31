@@ -1129,7 +1129,7 @@ T1·T2 = 태국 공식 서버 캡처, T3 = 커뮤니티 서버 캡처(K 클라 �
   이전엔 무응답이라 감별 창이 대기 상태로 남을 수 있었음 (4.88 에서 '형식 미상' 으로 보류했던 것).
 - **PrSchoolSkillLearn**: K 0x7ab390 은 코드 ≠ 0 이면 아무것도 안 함 (문구 · 대기 상태 없음) → 표에 없는 스킬 · 최대 레벨 요청에 `[u32 1][빈 archive]` (값 1 은 GUESS, 화면 영향 없음).
   요구 레벨 (b17 v[2], LIKELY) 은 여전히 기록만 하고 강제하지 않음.
-- **PrQuestAccept**: K 0x7a5d10 에 결과 필드가 없음 (archive 적용 뒤 +0xc / +0x10 / +0x14 로 바로 퀘스트 추가) → 거절 응답 꼴이 존재하지 않음.
+- **PrQuestAccept**: K 0x7a5d10 에 결과 필드가 없음 (archive 적용 뒤 +0xc / +0x10 / +0x14 로 바로 퀘스트 추가) → 거절 응답 꼴이 존재하지 않음. **[틀림 — 4.119 에서 정정]**
   Java 의 무응답 경로는 클라가 보내지 않는 요청 (표에 없음 · 한국 숨김 · 다른 NPC) 뿐이라 그대로 둠.
 - 테스트 `RefusalAnswersTest` (빈 칸 감별, 없는 스킬), `CraftHandlersTest` 거절 바이트. 146 테스트.
 
@@ -1518,6 +1518,34 @@ REVIEW §26.5. 이 절은 커밋 메시지와 주석에서 옮긴 기록이다.
 - 테스트: `KOnlyEquipmentTest` 3 · `FullBagTest` 2. 수정 전 코드에서 4개가 실패하는 것을 확인했다 (나머지 하나는 두 표가 같은지 보는 것).
 - 같은 꼴로 남은 것 (`add(…)` 결과를 확인하지 않음, 가방이 가득 찼을 때의 손실 여부는 아직 조사하지 않음): `gemSynth`, `ItemHandlers` 의 아이템 사용 지급, `MagicStoneHandlers` 분해, `PetHandlers`.
 
+### 4.119 가득 찬 가방의 지급 손실 · 묶음 표시 · 손상된 기록 · 제작 응답 (K 정적 분석, 2026-12-31, `fa3b041`) — 자동 테스트만, 실기 미확인
+- **원인**: `Inventory.add` 는 자리가 없으면 들어간 만큼만 알려 주는데, 지급하는 쪽이 재료를 먼저 빼고 그 결과를 확인하지 않았다 (호출부 전수 조사: 손실 14곳 + 리액터 · 채집 스크립트 지급).
+- **거절할 수 있는 요청**: 가방 사본 (`Inventory.trial`) 에 같은 순서로 빼고 넣어 보고, 하나라도 안 들어가면 아무것도 바꾸지 않고 거절한다.
+
+| 기능 | 거절 코드 | 근거 (K 처리기) |
+|---|---|---|
+| 보석 합성 `PdGemSynth [코드][결과]` | 탭 코드 150–154 | 0x7b5470 → 창 0x8e56b0 이 코드 문구를 띄움 |
+| 되사기 `PrShopRebuy` | 탭 코드 | 0x7aafb0 |
+| 마석 분해 / 치장 분해 | 탭 코드 / 494 | 0x7bc540 / 0x850530 (숫자는 클라가 채움) |
+| 업적 보상 `PrAchvReceiveReward [업적][코드]` | 탭 코드 | 0x7b44e0 → 0x6d4e30 |
+| 퀘스트 수락 `PrQuestAccept [퀘스트][코드][아이템]` | 246 | 0x7a5d10 → 0x6d2350, 아이템의 탭 이름을 문구에 넣음 |
+| 퀘스트 보고 `PrQuestReport [NPC][퀘스트][코드][아이템]` | 267 | 0x7a6660 → 0x6d2ac0, 위와 같음 |
+| 수확 `PrPlanetAreaCommand [코드]` | 탭 코드 | 0x7a86f0. 작물은 밭에 남는다 |
+| 제작 `PrProduceFromRecipe` | 45 | 0x7afbf0 |
+| 버디몬 생산 · 선물 | 1 | 0x7be1d0 · 0x7be150. 코드 ≠ 0 이면 문구 없이 무시 |
+| 아이템 사용 `PrInvenUse` | 코드 칸 없음 | 0x7a52e0. T3 거절 꼴 + 안내 문구 `PdZoneEffect` (문구는 GUESS) |
+
+- **거절할 요청이 없는 지급** (리액터 · NPC 대화 · 몬스터 스크립트, 채집, 던전 상자, 플래닛 우물): 남은 것을 우편으로 보낸다 (`MailHandlers.postRest`). 옵션이 붙은 장비는 기록 그대로 보관한다 (`posts[].record`). **GUESS**: 원 서버의 규칙은 UNKNOWN, 잃지 않는 것을 우선했다. 우편함 255칸도 가득 차면 로그만 남기고 사라진다.
+- **4.91 정정 (DISPROVEN)**: "PrQuestAccept 에 결과 필드가 없다" 는 틀렸다. +0x10 이 결과 코드이고 0 이 아니면 퀘스트를 추가하지 않는다.
+- **제작 응답**: `PrProduceFromRecipe` 의 첫 u32 는 **0 이 성공**이다 (0 일 때만 archive 적용 + 획득음). 지금까지 성공에 1 을 보냈으므로 K 클라는 제작 결과를 반영하지 않았을 것이다 (LIKELY, 실기 미확인). 거절은 41–45.
+- **마석**: `PrMagicStoneUpgrade` · `PrDecomposeMagicStone` 의 거절 응답이 K 리더 (0x61b760 · 0x614080) 보다 8 · 1 바이트 짧았다 → 길이를 맞췄다. 묶음 (최대 5개) 에서 하나를 강화하면 묶음 전체가 한 개로 바뀌던 것도 고쳤다: 하나만 떼어 다른 칸에 둔다 (칸 선택은 GUESS).
+- **④ 잠긴 강화 주문서**: 주문서 자체가 잠겨 있어도 소모되던 것을 148 로 거절한다.
+- **⑤ 묶음의 귀속 · 잠금 표시**: 일부를 쓰거나 나누면 표시가 사라졌다 → 개수만 바꿔 유지하고, 표시가 있는 묶음과 없는 묶음은 섞지 않는다. 강화 주문서 (ItemClass 101 · 102 · 113 · 117) 는 겹치지 않으므로 실제로는 보호 증가 주문서 (99) 와 물약 같은 일반 묶음의 문제였다.
+- **③ 손상된 기록**: 읽을 수 없는 아이템 기록 하나 때문에 캐릭터 전체를 불러오지 못했다 → 그 기록만 세이브의 `broken_records` 로 옮겨 원본을 보존하고 경고를 남긴다. 나중에 읽을 수 있게 되고 칸이 비어 있으면 되돌린다.
+- 테스트: `FullBagGrantsTest` 13 · `StackMarksTest` 5 · `BrokenRecordsTest` 4 · `ScrollHandlersTest` 보강. 수정 전 코드에서 15개가 실패하는 것을 확인했다 (`BrokenRecordsTest` 와 `FullBagGrantsTest` 3개는 새 API 를 쓰거나 나중에 추가해 대조하지 못함). 던전 상자 · 채집 · 우물 · 버디몬 선물은 전용 테스트가 없다.
+- `GameLockConcurrencyTest` 가 가끔 실패하던 것은 테스트의 경쟁 조건이었다 (마지막 저장과 내용이 같으면 `save` 가 false) → 반환값 대신 파일 내용만 본다.
+- 남은 것: 되사기는 돈이 모자라도 거절하지 않는다 (돈이 0 이 됨).
+
 ---
 
 ## 5. 테스트 구성
@@ -1544,6 +1572,7 @@ REVIEW §26.5. 이 절은 커밋 메시지와 주석에서 옮긴 기록이다.
 | `ItemRecordTest`, `ItemRecordEdgeTest`, `StatArchiveParserTest` | 장비 기록 (4.113 · 4.117), StatArchive 문법 (4.114) |
 | `ScrollHandlersTest` | 장비 주문서 5종의 응답 · 거절 · 소모 (4.117) |
 | `KOnlyEquipmentTest`, `FullBagTest` | K 전용 장비, 가방이 가득 찼을 때 보석 분리 · 분해 (4.118) |
+| `FullBagGrantsTest`, `StackMarksTest`, `BrokenRecordsTest` | 가득 찬 가방의 지급 거절 · 우편, 묶음의 귀속 · 잠금 표시, 손상된 기록 격리 (4.119) |
 | `RenamePin2Test`, `WarpDeviceTest`, `SafePinTest`, `FunEventTest`, `FunEventDataTest`, `TitleScrollTest`, `TowerTest` | 4.103–4.108 의 응답 바이트와 거절 (4.110) |
 
 golden 재생성: `F:\dev\EverPlanet` 에서 `py -3.13 tools/java_golden_export.py` (기준 프로젝트의 Python 함수를 직접 호출, 충돌 부분은 numpy 필요).
