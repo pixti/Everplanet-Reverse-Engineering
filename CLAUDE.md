@@ -35,8 +35,8 @@
 6. 작업은 작게 나누고 결과를 문서로 남긴다. 기존 분석과 충돌하면 충돌 사실을 기록한다. 공개·다인원 서비스는 목표가 아니다.
 
 ## 4. 빌드 · 테스트 · 실행
-**환경 (2026-11-08 기준)**
-- JDK는 `C:\Program Files\Java\jdk-27.0.1.0.3`(PATH의 `java`) 하나뿐이다. `build.gradle`이 `options.release = 21`로 컴파일하고, Gradle 9.7.1이 JDK 27에서 정상 동작한다.
+**환경 (2026-12-31 기준)**
+- JDK는 `C:\Program Files\Java\jdk-27.0.1.1`(PATH의 `java`) 하나뿐이다. `build.gradle`이 `options.release = 21`로 컴파일하고, Gradle wrapper는 9.9.4다(JDK 27은 Gradle 9.8.0부터 지원, 9.7.1은 `Unsupported class file major version 71`로 실패).
 - 컴파일 옵션이 `-Xlint:all -Werror`라서 **경고 하나로도 빌드가 실패한다**(미사용 import, raw type, deprecation 등).
 - git은 저장소 소유자 SID가 달라 `dubious ownership`이 난다. **전역 설정을 바꾸지 말고** 매번 `git -c safe.directory=F:/dev/EverPlanet_Server …`로 실행한다.
 - 커밋 신원은 전역 git 설정을 그대로 쓴다. `F:/dev/EverPlanet` 도 같은 소유자 문제가 있어 `-c safe.directory=F:/dev/EverPlanet`이 필요하다.

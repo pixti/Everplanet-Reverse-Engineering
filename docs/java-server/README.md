@@ -6,7 +6,7 @@
 처음에는 Python 서버(`tools/local_server/ep_server.py`)를 바이트 단위로 이식했다. 지금 기준은 Python 이 아니라 K 클라이고, Python 출력은 이식한 부분의 golden 테스트에만 남아 있다. 의도적으로 다르게 만든 곳은 WORK 3.2.
 
 ## 기술 스택
-- Java 21 (바이트코드·API 수준, JDK 21 이상에서 실행), Gradle wrapper 9.7.1
+- Java 21 (바이트코드·API 수준, JDK 21 이상에서 실행), Gradle wrapper 9.9.4
 - 네트워크: `java.net` 블로킹 소켓 + 연결당 가상 스레드 (Netty·Spring 미사용)
 - Jackson (JSON 데이터), LuaJ (보스 AI 스크립트), JUnit 5, `java.util.logging`
 
