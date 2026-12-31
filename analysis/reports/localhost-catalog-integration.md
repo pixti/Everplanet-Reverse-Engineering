@@ -1,5 +1,7 @@
 # localhost ↔ Catalog 연결 — 사전 조사 (2026-09-30, 코드 수정 전)
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 대상: `tools/local_server/` (ep_server.py, profile_t1.py, messages.py, extract_t1_*.py, fixtures/). 회귀 기준: `ep_selftest.py` **ALL OK** (수정 전 실행), fixture sha256 저장.
 
 ## 1. 현재 하드코딩 / fixture 위치

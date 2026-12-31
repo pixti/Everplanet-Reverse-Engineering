@@ -3,6 +3,8 @@
 T1 프리서버 실플레이 관찰과 캐릭터 상태 변화 분석을 모으는 곳입니다.
 목표는 **플레이어 행동 → 캐릭터 상태 → 게임 데이터 → 계산 규칙 → 서버 상태 → 패킷 → K 클라 반응**의 연결을 하나씩 복원하는 것입니다.
 
+> `planets/` · `dungeons/` · `events/` · `arenas/` · `INDEX.md` 는 게임 데이터 표가 들어 있어 git 에 넣지 않는다 (로컬에만 있음). 손으로 쓴 관찰 기록도 그 안에 있으니 지우지 말 것.
+
 ## 폴더 구성
 
 | 위치 | 내용 |
@@ -17,7 +19,7 @@ T1 프리서버 실플레이 관찰과 캐릭터 상태 변화 분석을 모으�
 | [features/](features/) | 기능 단위 기록 ([마이플래닛](features/myplanet.md), [여행 거점 수신기](features/travel-receiver.md), [열기구·우주선](features/balloon.md), [부서지는 구조물](features/breakable.md), [전직](features/job-change.md)) — 진입 → UI → 상호작용 → 상태 → 나가기 |
 | [state/](state/) | 캐릭터 능력치 · 몬스터 상태 · 데미지 공식 판정표 (CONFIRMED ~ DISPROVEN) |
 | [next-captures.md](next-captures.md) | **다음 캡처 할 일** (우선순위별) |
-| [localhost-status.md](localhost-status.md) | 기능별 K / T1 / T2 / Localhost 비교와 구현 우선순위 |
+| [localhost-status.md](localhost-status.md) | (지난 기록) Python 서버 시절의 기능 비교. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md) |
 
 ### 행성
 | | 행성 | 지역 수 | 마을 |
@@ -39,7 +41,7 @@ T1 프리서버 실플레이 관찰과 캐릭터 상태 변화 분석을 모으�
 - 새 범주(예: 작업맵 `n255`) → `tools/world_atlas.py` 의 `CATEGORIES` 표에 한 줄 추가 (그룹 id 정규식, 폴더, 제목)
 - 폴더 배치 규칙 → `layout()` (행성 지역 / 던전 / 단일 맵 범주)
 - 지역 문서에 새 데이터 표 → `map_doc()` (AUTO 블록 안) / 새 관찰 표 → `OBS_TEMPLATE` (새로 만드는 문서에만 적용, 기존 문서는 손으로 추가)
-- 분석 주제 문서 → `state/` 에 새 md, 기능 비교 → `localhost-status.md`
+- 분석 주제 문서 → `state/` 에 새 md, 기능 상태 → `docs/STATUS.md`
 
 ## 기록하는 방법
 
@@ -84,4 +86,4 @@ T1 프리서버 실플레이 관찰과 캐릭터 상태 변화 분석을 모으�
 4. 이동속도 → 캐릭터 상태 효과
 5. 멀티플레이 기반 → 6. 파티 · 친구 · 거래 · 길드 → 7. 던전 · 이벤트 · PvP → 8. 제작 · 강화 · 창고 · 펫 · 칭호 · 업적 · 캐시샵
 
-선행 조건이 새로 드러나면 순서를 바꾸고 이유를 [localhost-status.md](localhost-status.md) 에 적습니다.
+선행 조건이 새로 드러나면 순서를 바꾸고 이유를 [docs/STATUS.md](../../docs/STATUS.md) 에 적습니다.

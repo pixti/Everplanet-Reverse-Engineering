@@ -4,8 +4,9 @@
 너는 **계획 담당**이다. 대기 태스크가 바닥났다. 다음 우선순위 태스크를 최대 {{BATCH}} 개 제안하라. 코드는 고치지 마라.
 
 ## 읽을 것
-- `{{PROJECT}}\README.md` - 프로젝트 원칙 · 단계 · 성공 기준
-- `{{PROJECT}}\docs\java-server\WORK.md` - §1 현황판, §7 다음 작업, §4 에서 "실기 · 테스트 미실행" / "GUESS" / "미구현" 으로 표시된 항목 (크므로 grep 으로)
+- `{{PROJECT}}\docs\PRINCIPLES.md` - 프로젝트 원칙 · 성공 기준
+- `{{PROJECT}}\docs\STATUS.md` - 현황판과 할 일 (3장. 순서대로 고른다)
+- `{{PROJECT}}\docs\java-server\WORK.md` - §4 에서 "실기 · 테스트 미실행" / "GUESS" / "미구현" 으로 표시된 항목 (크므로 grep 으로)
 - `{{PROJECT}}\analysis\` 와 `{{PROJECT}}\devdata\csv\` 의 목록을 서버 코드 `{{SERVER}}\src` 와 대조해 미구현 항목 찾기
 - 완료 목록 `{{BOARD}}\DONE.md`, 차단 목록 `{{BOARD}}\BLOCKED.md`, 기존 대기열 `{{BOARD}}\QUEUE.md` - 중복 제안 금지, 차단된 것을 같은 방식으로 다시 제안하지 마라
 

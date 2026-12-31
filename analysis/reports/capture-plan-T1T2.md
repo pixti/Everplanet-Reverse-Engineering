@@ -1,5 +1,7 @@
 # 실서버 관찰 캡처 계획 — T1 / T2 (2026-09-29, 계획만, 실행·코드 수정 없음)
 
+> **[지난 기록]** 끝난 캡처의 계획서다. 세션 목록은 [net/sessions.md](../net/sessions.md).
+
 방향 전환: T1 localhost 복원(PIN2 / PrLogin +0x28 실험)은 중단. 실제 정상 서버 세션을 read-only 로 캡처해
 "게임 행동 ↔ 패킷/서버 응답" 을 확정하고, 이후 localhost 복원에 사용한다.
 금지: GameClient/Data/GameDb/T2 파일 수정, EP_INTEGRITY 변경, 패킷 주입·변조, localhost 서버, +0x28 실험, PIN2 우회, 기존 캡처 덮어쓰기.

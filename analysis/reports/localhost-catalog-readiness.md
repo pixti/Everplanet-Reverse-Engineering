@@ -1,5 +1,7 @@
 # localhost ↔ Catalog 준비 상태 평가 (2026-09-30, Catalog 정리 후 / 코드 무변경)
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 전제: 목표는 "모든 게임 데이터를 실제 서버처럼 구현" 이 아니라 **T1 capture fixture + Catalog validation + Catalog lookup** 구조로의 일반화. 응답 패킷은 계속 capture-confirmed bytes 우선, **Catalog 만으로 새 응답 패킷을 만들지 않는다.** 이전 계획 `localhost-catalog-integration.md` (A-0 … C-1) 을 이번 정리 결과로 갱신한 것. ep_server.py / fixture 는 이 평가까지 수정하지 않았다.
 
 ## 1. Catalog 를 연결할 수 있는 곳 (lookup / validation 전용)

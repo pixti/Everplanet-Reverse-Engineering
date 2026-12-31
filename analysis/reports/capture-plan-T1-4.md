@@ -1,5 +1,7 @@
 # T1-4 실서버 캡처 계획 — 상점 되사기 / 구매·판매 변형 / 259 NPC (2026-09-30, 계획만)
 
+> **[지난 기록]** 끝난 캡처의 계획서다. 세션 목록은 [net/sessions.md](../net/sessions.md).
+
 목적: localhost 에서 **원본이 없어 멈춘 기능**의 T1 실서버 원본 요청·응답 확보. 추측 구현 대신 원본 재생 범위를 넓히기 위한 캡처.
 근거: `analysis/reports/t1-quest-shop.md` 8·9장, WORK.md 2026-09-30 12:16.
 원칙 (기존과 동일): read-only (주입·변조 없음), GameClient/Data/GameDb 무수정, 기존 T1-1/T1-2/T1-3 세션 폴더 덮어쓰기 금지 (새 폴더 자동 생성), localhost 서버와 동시 실행 금지.

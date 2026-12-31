@@ -1,5 +1,7 @@
 # T3 2차 캡처 이후 구현 가능성 정리 — 2026-10-09
 
+> **[지난 기록]** 2026-10-09 의 판정이다. 대부분 Java 서버에 구현됐다 ([WORK 4장](../../docs/java-server/WORK.md)). 형식 근거로만 쓴다.
+
 근거: [t3-comparison.md](t3-comparison.md) '2차 캡처' 5~7장, 세션 `analysis/net/T3-20261008-232823` (decoded.jsonl), 캐시샵 `analysis/cashshop/t3-products.*`.
 기준: **형식** = 요청·응답 바이트를 캡처로 확보했는가 / **규칙** = 결과 값(확률·수치·조건)을 원작 데이터나 실기로 정할 수 있는가.
 "우리 서버" = tools/local_server (2026-10-09 기준 핸들러 유무는 `on_<클래스>` 존재로 확인).

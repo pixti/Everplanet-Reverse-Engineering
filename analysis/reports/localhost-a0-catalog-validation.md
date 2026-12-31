@@ -1,5 +1,7 @@
 # localhost A-0 — Catalog read-only validation (2026-09-30)
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 원칙: **Catalog** = 게임 데이터가 무엇인가 (lookup / validation) · **Fixture** = 실제 T1 서버가 보낸 packet (응답 byte) · **Server** = fixture 재현. A-0 은 Catalog 를 서버 시작 시 검증 로그로만 연결하며, 응답 생성·fixture 수정은 없다.
 증거 파일: `analysis/localhost-a0/` (before/after sha256, selftest 출력, packets-before/after.json, compare-before-after.json, packet_regression.py).
 

@@ -1,5 +1,7 @@
 # T1 localhost Game Server 누락 기능 원인 분석 (2026-09-29) — 분석만, 코드 변경 없음
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 비교 대상
 - **T1-1 실서버 캡처** `analysis/net/T1-20260929-030325` (원본 불변, sha256 일치)
 - **localhost 실행** 21:05 — 서버 `tools/local_server/logs/ep-20260929-210511.log`, 클라 `client-20260929-210525.log`

@@ -1,5 +1,7 @@
 # T3 2차 캡처 계획 — 2026-10-08
 
+> **[지난 기록]** 끝난 T3 2차 캡처의 계획서다. 결과는 [t3-comparison.md](t3-comparison.md).
+
 목적: localhost 에서 원본 근거가 없어 **UNKNOWN / 미구현** 으로 남은 것을 T3 (K 클라 + 제3자 서버) 에서 관찰.
 원칙 동일: T3 = 참고 자료 (정답 아님). 1차 = [t3-comparison.md](t3-comparison.md) (`analysis/net/T3-20261005-190924`).
 

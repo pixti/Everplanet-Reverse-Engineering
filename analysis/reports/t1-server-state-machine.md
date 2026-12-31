@@ -1,5 +1,7 @@
 # T1 기준 localhost 서버 상태 머신 설계 (2026-09-29) — 분석만, 코드·실행 없음
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 기준 자료
 - **T1-1 실서버 캡처** `analysis/net/T1-20260929-030325` (EverPlanet_Free_Server 런처·클라, read-only, 1876 pkt, decode 1876/1876). 값은 events.jsonl 원본 평문 hex 와 decoded.jsonl.
 - 기존 localhost 실험 W1~W4 (WORK.md 39절 2026-09-29), `analysis/reports/pin2-gate.md`, `world-server-plan.md`, `net-message-schema.md`, T2 비교 (`t2-action-mapping.md`, `t1-coverage.md`).

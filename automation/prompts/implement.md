@@ -13,12 +13,12 @@
 
 ## 1. 먼저 읽을 것
 1. `{{PROJECT}}\CLAUDE.md` (있으면) - 불변 규칙과 폴더 구조
-2. `{{PROJECT}}\README.md` 의 AI 작업 원칙 절
+2. `{{PROJECT}}\docs\PRINCIPLES.md` - 원칙 · 근거 수준 · 자료 세트
 3. 아래 2절의 태스크 명세
 4. {{PREV_REVIEW_NOTE}}
 5. {{BRIEF_NOTE}}
 
-`{{PROJECT}}\docs\java-server\WORK.md` (20만 바이트 이상)와 `{{PROJECT}}\REVIEW.md` 는 통째로 읽지 말고 grep 으로 관련 절만 찾아 읽어라.
+`{{PROJECT}}\docs\java-server\WORK.md` (20만 바이트 이상)와 `{{PROJECT}}\docs\archive\REVIEW-2026-11-07.md` 는 통째로 읽지 말고 grep 으로 관련 절만 찾아 읽어라.
 
 ## 2. 태스크 명세
 ```text
@@ -26,7 +26,7 @@
 ```
 
 ## 3. 규칙 (위반하면 오케스트레이터가 자동으로 FAIL 처리한다)
-- git 은 오케스트레이터 전담이다. checkout / switch / reset / rebase / branch / tag / stash / push 금지. 현재 브랜치에서만 작업하라 (commit 은 해도 되고 안 해도 된다).
+- git 은 오케스트레이터 전담이다. checkout / switch / reset / rebase / branch / tag / stash / push 금지. 현재 브랜치에서만 작업하라 (commit 은 해도 되고 안 해도 된다). 커밋 메시지에 `Co-Authored-By` 나 AI 작성자 표시를 넣지 마라.
 - 기존 테스트 파일 삭제, `@Disabled` / `@Ignore` / 가정으로 건너뛰기 추가, 기대값을 구현 출력에 맞춰 바꾸기 금지. `src/test/resources/golden/` 수정 금지.
 - 테스트 수는 줄면 안 된다. 새 동작에는 JUnit 5 테스트를 추가하라. 기대값은 구현에서 베끼지 말고 analysis/ 의 오프셋·레이아웃, devdata/csv 의 값 등 **원본 근거**에서 가져와라.
 - `{{PROJECT}}` 루트의 원본 클라이언트 파일과 Data/ 는 읽기만 한다.

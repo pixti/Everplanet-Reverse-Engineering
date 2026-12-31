@@ -1,5 +1,7 @@
 # localhost World Server 구현 계획 (T1 GameClient, 2026-09-29) — 계획만, 코드/실행 없음
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 목표: T1 GameClient 가 원본 서버 없이 `127.0.0.1:13393` 월드 서버에 접속해 **캐릭터 목록 → 캐릭터 선택 → 맵 261 진입**.
 기준 데이터: T2 실서버 캡처 `analysis/net/T2-20260928-205605` (events.jsonl = 패킷별 원본 평문 hex, decoded.jsonl = 필드 해석).
 근거 문서: `t2-live-protocol.md` §3·§5·§9, `net-message-schema.md` §3.2·§4·§5, WORK.md 39절 (2026-09-29 항목).

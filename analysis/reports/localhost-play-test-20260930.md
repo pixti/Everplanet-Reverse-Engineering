@@ -1,5 +1,7 @@
 # localhost 실제 플레이 시험 기록 (2026-09-30, T1 reference 클라이언트)
 
+> **[지난 기록]** Python 서버 시절의 계획 · 조사 문서다. "localhost" 는 옛 Python 서버를 뜻한다. 지금 상태는 [docs/STATUS.md](../../docs/STATUS.md).
+
 구분: **reference / regression 시험** — 클라이언트 = `EverPlanet_Free_Server\GameClient.exe` (T1 Thai, build 1828). 최종 대상 아님.
 서버 로그: `tools/local_server/logs/ep-play-1.log`. 결과 판정은 사용자 보고 + 서버 로그.
 
