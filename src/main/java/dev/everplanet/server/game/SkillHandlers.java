@@ -9,11 +9,11 @@ import dev.everplanet.server.network.MessageDispatcher;
 import dev.everplanet.server.protocol.GameMessages;
 import dev.everplanet.server.protocol.PacketReader;
 import dev.everplanet.server.protocol.StatArchive;
+import dev.everplanet.server.protocol.StatArchiveParser;
 import dev.everplanet.server.skill.BuffData;
 import dev.everplanet.server.skill.SkillData;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -69,66 +69,60 @@ public final class SkillHandlers {
 
     // ---- Dd hits (client-computed damage) ---------------------------------------------------------------------------------
 
-    /** the per-target archives of a Dd request; [] for a swing without a target. */
-    static List<byte[]> ddArchives(byte[] req) {
-        return archives(req, 38);
+    /** Dd 0x611b90 / ForceMove 0x611a70 / Buff 0x6114c0 (K writers): the offset of the u32 target archive count. */
+    static final int DD_COUNT_AT = 38;
+    static final int FORCE_MOVE_COUNT_AT = 21;
+    static final int BUFF_COUNT_AT = 20;
+
+    /**
+     * one target archive of a skill request: its bytes and their parse (offsets relative to {@code arc}). {@link #id} =
+     * the entity id (bit 81, null = no target), {@link #delta} = the hit element's flags-2 vint (the HP change the
+     * client computed; 0 when the element or the value is absent, e.g. Buff flags 0x41).
+     */
+    record Target(byte[] arc, StatArchiveParser.Parsed p) {
+        Long id() {
+            return p.entityId();
+        }
+
+        int delta() {
+            return p.hit() == null || p.hit().v2() == null ? 0 : p.hit().v2();
+        }
     }
 
-    /** per-target archives after the u32 count at {@code countAt} (Dd 38, ForceMove 21). */
-    static List<byte[]> archives(byte[] req, int countAt) {
-        List<byte[]> out = new ArrayList<>();
-        if (req.length < countAt + 5 || req[countAt] == 0) {
-            return out;
-        }
-        int n = req[countAt] & 0xff;
-        int p = countAt + 4;
-        List<Integer> starts = new ArrayList<>();
-        while (starts.size() < n && p + 30 <= req.length) {
-            starts.add(p);
-            int q = indexOf(req, Arrays.copyOfRange(req, p + 1, p + 15), p + 20);   // next archive's mask (byte 0 may differ)
-            if (q < 0) {
-                break;
-            }
-            p = q - 1;
-        }
-        for (int k = 0; k < starts.size(); k++) {
-            int st = starts.get(k);
-            int en = k + 1 < starts.size() ? starts.get(k + 1) : req.length - 1;
-            out.add(Arrays.copyOfRange(req, st, en));
+    /**
+     * the per-target archives of a skill request (Dd {@link #DD_COUNT_AT}, ForceMove {@link #FORCE_MOVE_COUNT_AT}, Buff
+     * {@link #BUFF_COUNT_AT}): [u32 n] (K list 0x61d4f0 / 0x61d360), n archives parsed by the K grammar (reader 0x57ce80),
+     * then the request's last u8; [] for a swing without a target. Throws {@link StatArchiveParser.FormatException}.
+     */
+    static List<Target> archives(byte[] req, int countAt) {
+        List<Target> out = new ArrayList<>();
+        for (StatArchiveParser.Parsed p : StatArchiveParser.parseList(req, countAt, 1)) {
+            byte[] arc = p.slice(req);
+            out.add(new Target(arc, StatArchiveParser.parse(arc, 0)));
         }
         return out;
     }
 
-    private static int indexOf(byte[] data, byte[] pat, int from) {
-        outer:
-        for (int i = Math.max(0, from); i <= data.length - pat.length; i++) {
-            for (int j = 0; j < pat.length; j++) {
-                if (data[i + j] != pat[j]) {
-                    continue outer;
-                }
-            }
-            return i;
+    /** {@link #archives}, or null after a log line when the request's archives are not in the K layout (nothing guessed). */
+    private static List<Target> archives(GameSession s, byte[] req, int countAt, String kind) {
+        try {
+            return archives(req, countAt);
+        } catch (StatArchiveParser.FormatException e) {
+            s.log(kind + " request (" + req.length + " B): target archives not in the K layout - " + e.getMessage() + "; targets not processed");
+            return null;
         }
-        return -1;
-    }
-
-    static long target(byte[] arc) {
-        return new PacketReader(arc, 16).u32();
-    }
-
-    static int delta(byte[] arc) {
-        return new PacketReader(arc, 29).vint();
     }
 
     void dd(GameSession s, byte[] body) {
         s.buffs().autoDismount("attack (PuCharUseSkill_Dd)");
-        List<byte[]> arcs = ddArchives(body);
+        List<Target> parsed = archives(s, body, DD_COUNT_AT, "Dd");
+        List<Target> arcs = parsed == null ? List.of() : parsed;      // malformed: handled as a swing without a target
         if (!arcs.isEmpty()) {
             if (s.player().isDead()) {           // T1: a dead player's client sent no attack (2/2)
                 s.vitals().deadDesync("attack");
             } else {
-                for (byte[] arc : arcs) {
-                    hit(s, body, arc);
+                for (Target t : arcs) {
+                    hit(s, body, t);
                 }
             }
         }
@@ -140,10 +134,15 @@ public final class SkillHandlers {
         }
     }
 
-    private void hit(GameSession s, byte[] body, byte[] arc) {
-        long tgt = target(arc);
+    private void hit(GameSession s, byte[] body, Target t) {
+        if (t.id() == null) {
+            s.log("Dd archive without a target id (mask bit 81) - not answered");
+            return;
+        }
+        long tgt = t.id();
+        byte[] arc = t.arc();
         if (s.breakables().containsKey(tgt)) {
-            calibrate(s, body, null, -delta(arc));
+            calibrate(s, body, null, -t.delta());
             s.reactors().breakableHit(tgt, arc);
             return;
         }
@@ -156,7 +155,7 @@ public final class SkillHandlers {
             s.log(String.format("Dd target 0x%08X already dead - not answered", tgt));
             return;
         }
-        int dlt = delta(arc);
+        int dlt = t.delta();
         calibrate(s, body, m, -dlt);
         m.hp = Math.max(0, m.hp + dlt);
         double[] from = null;
@@ -500,12 +499,18 @@ public final class SkillHandlers {
         long sk = skill64 & 0xffffffffL;
         int lvl = (int) Math.max(1, skill64 >>> 32);
         double[] pull = s.data().skills().pull(sk, lvl);
-        List<byte[]> arcs = archives(body, 21);
+        List<Target> parsed = archives(s, body, FORCE_MOVE_COUNT_AT, "ForceMove");
+        List<Target> arcs = parsed == null ? List.of() : parsed;
         PacketReader r = new PacketReader(body, 17);
         double[] from = {r.u16(), r.u16()};
         SkillData.BuffSet buffs = s.data().skills().skillBuffSet(sk, lvl);
-        for (byte[] arc : arcs) {
-            long tgt = target(arc);
+        for (Target t : arcs) {
+            if (t.id() == null) {
+                s.log("ForceMove archive without a target id (mask bit 81) - not answered");
+                continue;
+            }
+            long tgt = t.id();
+            byte[] arc = t.arc();
             LiveMonster m = s.zoneMonsters().get(tgt);
             if (m == null || m.hp <= 0) {
                 s.log(String.format("ForceMove target 0x%08X: no living monster of the current zone - not answered", tgt));
@@ -907,12 +912,19 @@ public final class SkillHandlers {
         long pid = s.playerId();
         // the sender (T1 0x459d20) adds one archive per target it gathered in range (loop 0x459fdc): read them all
         List<Long> targets = new ArrayList<>();
-        for (byte[] arc : archives(body, 20)) {
-            targets.add(target(arc));
-        }
-        if (targets.isEmpty()) {
-            targets.add(pid);
-        }
+        List<Target> arcs = archives(s, body, BUFF_COUNT_AT, "Buff");
+        if (arcs != null) {
+            for (Target t : arcs) {
+                if (t.id() != null) {
+                    targets.add(t.id());
+                } else {
+                    s.log("Buff archive without a target id (mask bit 81) - skipped");
+                }
+            }
+            if (arcs.isEmpty()) {
+                targets.add(pid);
+            }
+        }                                    // malformed (null): no target is guessed, only the cast is answered
         for (long target : targets) {
             LiveMonster mon = target == pid || target == 0 ? null : s.zoneMonsters().get(target);
             if (mon != null) {

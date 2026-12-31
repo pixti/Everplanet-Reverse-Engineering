@@ -35,9 +35,13 @@ class SkillPeriodicTest {
         System.arraycopy(sk, 0, b, 4, 8);
         byte[] t = new PacketWriter(4).u32(target).toBytes();
         System.arraycopy(t, 0, b, 42 + 16, 4);
-        b[42 + 29] = 0x20;          // vint -1: one HP off, the monster lives through the bleed
-        b[42 + 30] = 0x00;
-        return b;
+        // the captured delta is the 2-byte vint 68 01 (-41): replace it by the 1-byte vint 20 (-1, one HP off: the monster
+        // lives through the bleed), so the request is one byte shorter. Leaving a 00 behind would shift every later field.
+        byte[] out = new byte[b.length - 1];
+        System.arraycopy(b, 0, out, 0, 42 + 29);
+        out[42 + 29] = 0x20;
+        System.arraycopy(b, 42 + 31, out, 42 + 30, b.length - (42 + 31));
+        return out;
     }
 
     private static boolean hasSkill(byte[] f, long skill) {

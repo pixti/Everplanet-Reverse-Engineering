@@ -6,13 +6,17 @@ import java.util.List;
 
 /**
  * The StatArchive family: PdStatArchive / PdChangeLevel bodies and the inventory blocks inside Pr* answers
- * (Python reference messages.py; client reader 0x975ab0). A 15-byte mask says which fields follow, in mask bit order.
+ * (Python reference messages.py; client reader T1 0x975ab0 = K 0x57ce80, writer K 0x57d2f0). A 15-byte mask says which
+ * fields follow; the fields come in the K reader's CODE order, not in mask bit order (bit 81 the entity id is read first,
+ * bit 79 after bit 105 ...: {@link StatArchiveParser} has the whole order).
  *
  * <pre>
  * mask byte 0: 0x01 level, 0x02 HP, 0x04 MP, 0x08 FP (u16)       byte 10: 0x02 entity id, 0x80 EXP in level
  * byte 11: 0x01 [u32 0][u32 used SP], 0x02 buff elements, 0x04 cooldown, 0x08 title, 0x40 vitality, 0x80 warp uses
- * byte 12: 0x02 revive uses, 0x04 inventory entries, 0x10 durability event, 0x40 cast record, 0x60 damage / heal record,
- *          0x80 granted EXP     byte 13: 0x01 base EXP
+ * byte 12: 0x02 revive uses, 0x04 inventory entries, 0x10 durability event, 0x20 hit time (u32, bit 101 K 0x57d166),
+ *          0x40 hit / cast / heal record (bit 102, K 0x57d17c -> 0x578750; the damage / heal records set both = 0x60),
+ *          0x80 granted EXP (vint, bit 103)
+ * byte 13: 0x01 five vints (bit 104, a loop of 5 at K 0x57d1a3; the builders write [u32 0] = four vint 0, then the base EXP)
  * </pre>
  * Every builder below was rebuilt byte-identical from a capture by the reference selftest unless noted.
  */
@@ -348,33 +352,43 @@ public final class StatArchive {
         return archive(HIT_MASK).u32(player).vint(hp).u32(0).u32(39).u8(9).vint(-amount).u8(0).u8(1).u8(HIT_DOT_TICK).u16(amount).toBytes();
     }
 
-    /** a client-computed Dd hit answered: the request's archive with HP set (mask byte 0 |= 0x02, vint new HP). */
+    /**
+     * a client-computed Dd hit answered: the request's archive with HP set (mask byte 0 |= 0x02, vint new HP where the K
+     * reader 0x57cf2f reads it: after the bits 81 / 82 / 83 / 0 fields; an HP already there is replaced).
+     */
     public static byte[] ddHit(byte[] requestArchive, int hp) {
         return ddHit(requestArchive, hp, -1, 0, 0);
     }
 
     /**
-     * the same with a knockback (distance > 0): the hit element's flags (archive bytes 24..28, after [u8 0][target][u32
-     * hit ms]) get 0x200 and the element ends with [i8 direction 0..7][f32 world distance][u32 new move sequence]
-     * (reader T1 0x57215d: +0x40 i8, +0x44 f32, +0x48 u32, absent = -1 / 0.0; T3 tail 04 00004040 01000000).
+     * the same with a knockback (distance > 0): the hit element's flags get 0x200 and its [i8 direction 0..7][f32 world
+     * distance][u32 new move sequence] (reader T1 0x57215d: +0x40 i8, +0x44 f32, +0x48 u32, absent = -1 / 0.0; T3 tail
+     * 04 00004040 01000000) goes where K reads it: after the 0x80 / 0x100 data and BEFORE the 0x400 / 0x800 data (K
+     * 0x578750 tests 0x200 at 0x57893d, 0x400 at 0x578987, 0x800 at 0x5789e7). Appending it at the end of the archive
+     * (the old form) made the client read it as the 0x800 data of a request with flags 0x867 (T1 8 captured). Positions
+     * come from {@link StatArchiveParser#parse} - a layout it rejects throws its FormatException; without a hit element
+     * there is no knockback to carry and only the HP is set. Bytes after the parsed archive end are copied unchanged
+     * (callers pass exact slices from {@link StatArchiveParser#parseList}).
      */
     public static byte[] ddHit(byte[] requestArchive, int hp, int dir, double knockback, int seq) {
+        StatArchiveParser.Parsed a = StatArchiveParser.parse(requestArchive, 0);
+        StatArchiveParser.Hit hit = a.hit();
+        boolean push = knockback > 0 && hit != null;
         byte[] m = Arrays.copyOf(requestArchive, 15);
         m[0] |= 0x02;
-        byte[] rest = Arrays.copyOfRange(requestArchive, 20, requestArchive.length);
-        boolean push = knockback > 0 && rest.length >= 8;
-        if (push) {
-            rest[5] |= 0x02;                                       // u32 flags at rest[4..8] |= 0x200
+        PacketWriter w = PacketWriter.message("PdStatArchive").bytes(m).bytes(Arrays.copyOfRange(requestArchive, 15, a.hpAt())).vint(hp);
+        if (!push) {
+            return w.bytes(Arrays.copyOfRange(requestArchive, a.hpEnd(), requestArchive.length)).toBytes();
         }
-        PacketWriter w = PacketWriter.message("PdStatArchive").bytes(m).bytes(Arrays.copyOfRange(requestArchive, 15, 20)).vint(hp).bytes(rest);
-        if (push) {
-            w.u8(dir & 0xff).f32((float) knockback).u32(seq);
-        }
-        return w.toBytes();
+        int kbEnd = hit.knockbackAt() + ((hit.flags() & 0x200) != 0 ? 9 : 0);    // a tail already there is replaced
+        return w.bytes(Arrays.copyOfRange(requestArchive, a.hpEnd(), hit.at())).u32(hit.flags() | 0x200)
+                .bytes(Arrays.copyOfRange(requestArchive, hit.at() + 4, hit.knockbackAt()))
+                .u8(dir & 0xff).f32((float) knockback).u32(seq)
+                .bytes(Arrays.copyOfRange(requestArchive, kbEnd, requestArchive.length)).toBytes();
     }
 
     /**
-     * heal result record (T3 3/3): [mask byte0 HP 0x02 / MP 0x04, byte10 0x02, byte12 0x60][0][player][vint value][u32 0]
+     * heal result record (T3 3/3): [mask byte0 HP 0x02 / MP 0x04, byte10 0x02, byte12 0x60 = bits 101 + 102][0][player][vint value][u32 0]
      * [u32 0x41 | bit][u8 3][vint amount][u32 caster][u8 seq][u32 skill][u8 level][u8 ff].
      */
     public static byte[] healRecord(long player, int value, boolean hpStat, int amount, long caster, int seq, long skill64) {
@@ -441,7 +455,8 @@ public final class StatArchive {
 
     /**
      * kill / level-up: [mask][u8 0][u8 level if levelled][u32 EXP in level][u32 0][u32 used SP if levelled][u32 vitality]
-     * [vint granted][u32 0][vint base] (CONFIRMED against all 36 B captures).
+     * [vint granted (bit 103)][bit 104: five vints (K 0x57d1a3) = the u32 0 (four vint 0) + vint base] (CONFIRMED against
+     * all 36 B captures; the bytes are the same either way, only bit 104 is five values, not 'u32 0 + base').
      */
     public static byte[] changeLevel(long exp, long vitality, long gained, long base, Integer level, Integer usedSp) {
         byte[] m = CHANGE_LEVEL_MASK.clone();
@@ -471,7 +486,10 @@ public final class StatArchive {
         return inventoryBlock(PacketWriter.message("PdChangeLevel"), entries, null).toBytes();
     }
 
-    /** PrQuestReport [u32 npc][u32 quest][u32 0][u32 0] + PdChangeLevel layout with the reward entries (mask byte12 0x04). */
+    /**
+     * PrQuestReport [u32 npc][u32 quest][u32 0][u32 0] + PdChangeLevel layout with the reward entries (mask byte12 0x04);
+     * the trailing [vint granted][u32 0][vint base] = bit 103 + the five vints of bit 104 as in {@link #changeLevel}.
+     */
     public static byte[] questReport(long npc, long quest, long exp, long vitality, long gained, long base, List<byte[]> entries,
                                      Integer level, Integer usedSp) {
         byte[] m = CHANGE_LEVEL_MASK.clone();

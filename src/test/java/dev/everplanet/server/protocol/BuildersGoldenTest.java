@@ -38,7 +38,12 @@ class BuildersGoldenTest {
         return HexFormat.of().parseHex(hex);
     }
 
-    private static final byte[] ARC = h("020000000000000000000200000000" + "00" + "b9a40170" + "0a000000" + "00000000" + "01" + "5f" + "aabbcc");
+    /**
+     * a Dd-style archive: mask bit 81 (target) only, then bytes past the archive end (StatArchiveParser) that ddHit copies
+     * unchanged. Mask byte 0 was 0x02 (HP already set) before ddHit followed the K reader: ddHit now replaces an HP that is
+     * there; the client never sends one (1,564 / 1,564 captured), and the Python golden output is the same for both.
+     */
+    private static final byte[] ARC = h("000000000000000000000200000000" + "00" + "b9a40170" + "0a000000" + "00000000" + "01" + "5f" + "aabbcc");
     private static final List<byte[]> ENTS = List.of(InventoryEntry.money(-200), InventoryEntry.set(406, 203010001, 5),
             InventoryEntry.set(200, 201526001, 1), InventoryEntry.remove(406, 1), InventoryEntry.bank(50),
             InventoryEntry.move(200, 16, -1, 201526001, 0), InventoryEntry.update(16, h("05f10a030c04001e00")));
