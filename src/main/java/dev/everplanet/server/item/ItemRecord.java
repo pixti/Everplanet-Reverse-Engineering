@@ -23,6 +23,8 @@ import java.util.List;
  *            [u8 mask], per set bit i below 6 / 3 / 4: [u8 index] + [1 B value] when index != 0;
  *            0x200 mask bit 3 adds a 10 B block [u8][u32][i8][u32] (K 0x45250d). Bits 0x800.. are not read (0 B).
  * </pre>
+ * Without flag 1 the record is the flags byte alone, whatever the other bits say (K 0x4a8be0).
+ *
  * Durability follows only fixed-size fields, so it can be located and patched in any record. {@code gems} / {@code x3c}
  * / {@code end} are null when the record cannot be walked (truncated / malformed, or a socket count K would read as
  * negative).
@@ -34,15 +36,19 @@ import java.util.List;
 public record ItemRecord(int flags, Long item, int count, Integer sub, Integer durability, int durabilityOffset,
                          Long preset, List<Long> gems, Long x3c, Integer end) {
 
-    /** parses the record at the start of {@code rec} (the array may continue past it). */
+    /**
+     * parses the record at the start of {@code rec} (the array may continue past it). A record cut inside the flags, item,
+     * count or the fixed equipment fields throws PacketFormatException; one cut later has {@code end} null.
+     */
     public static ItemRecord parse(byte[] rec) {
         PacketReader r = new PacketReader(rec);
         int flags = r.u8();
         Long item = null;
         int count = 1;
-        if ((flags & 1) != 0) {
-            item = r.u32();
+        if ((flags & 1) == 0) {
+            return new ItemRecord(flags, null, count, null, null, -1, null, null, null, 1);
         }
+        item = r.u32();
         if ((flags & 2) != 0) {
             count = r.vint();
         }
@@ -91,10 +97,41 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return new ItemRecord(flags, item, count, sub, dur, durOff, preset, List.copyOf(gems), x3c, at[10]);
     }
 
-    /** end of the record after the equipment object: serial 8, [u16][u16], 4 B, 4 B, vint. */
-    private static int tail(byte[] rec, int p, int flags) {
-        p += ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x10) != 0 ? 4 : 0) + ((flags & 0x20) != 0 ? 4 : 0) + ((flags & 0x40) != 0 ? 4 : 0);
-        return (flags & 0x80) != 0 ? p + vintLength(rec[p]) : p;
+    /** end of the record after the equipment object: serial 8, [u16][u16], 4 B, 4 B, vint; null when it is cut short. */
+    private static Integer tail(byte[] rec, int p, int flags) {
+        try {
+            return tailEnd(rec, p, flags);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** {@link #tail}, but a truncated record throws IllegalArgumentException. */
+    private static int tailEnd(byte[] rec, int p, int flags) {
+        int n = ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x10) != 0 ? 4 : 0) + ((flags & 0x20) != 0 ? 4 : 0) + ((flags & 0x40) != 0 ? 4 : 0);
+        p = need(rec, p, n) + n;
+        if ((flags & 0x80) != 0) {
+            n = vintLength((byte) u8At(rec, p));
+            p = need(rec, p, n) + n;
+        }
+        return p;
+    }
+
+    /**
+     * the position after [u8 flags][u32 item][vint count] of a whole record that has an item (K reads nothing after the
+     * flags byte without flag 1): where the equipment object is, or would be inserted. IllegalArgumentException otherwise.
+     */
+    private static int objectOffset(byte[] rec) {
+        int p = headerEnd(rec);
+        if ((rec[0] & 1) == 0) {
+            throw new IllegalArgumentException("item record without an item (flags " + (rec[0] & 0xff) + ")");
+        }
+        if ((rec[0] & 4) != 0) {
+            scan(rec);
+        } else {
+            tailEnd(rec, p, rec[0] & 0xff);
+        }
+        return p;
     }
 
     static int vintLength(byte b0) {
@@ -175,13 +212,16 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return rec[need(rec, p, 1)] & 0xff;
     }
 
-    /** position after [u8 flags] 1: [u32 item] 2: [vint count] (K reader 0x4a8be0); truncation -> IllegalArgumentException. */
+    /**
+     * position after [u8 flags] 1: [u32 item] 2: [vint count] (K reader 0x4a8be0: without flag 1 the record ends after the
+     * flags); truncation -> IllegalArgumentException.
+     */
     private static int headerEnd(byte[] rec) {
         int flags = u8At(rec, 0);
-        int p = 1;
-        if ((flags & 1) != 0) {
-            p = need(rec, p, 4) + 4;
+        if ((flags & 1) == 0) {
+            return 1;
         }
+        int p = need(rec, 1, 4) + 4;
         if ((flags & 2) != 0) {
             int n = vintLength((byte) u8At(rec, p));
             p = need(rec, p, n) + n;
@@ -216,7 +256,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
     private static int[] scan(byte[] rec) {
         int p = headerEnd(rec);
         int flags = rec[0] & 0xff;
-        if ((flags & 4) == 0) {
+        if ((flags & 5) != 5) {                                  // no item (K stops after the flags) or no equipment object
             return null;
         }
         int[] at = new int[11];
@@ -265,11 +305,7 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
             p = lines(rec, p, 4);
         }
         at[8] = p;
-        int end = p + ((flags & 8) != 0 ? 8 : 0) + ((flags & 0x10) != 0 ? 4 : 0) + ((flags & 0x20) != 0 ? 4 : 0) + ((flags & 0x40) != 0 ? 4 : 0);
-        if ((flags & 0x80) != 0) {
-            end += vintLength((byte) u8At(rec, end));
-        }
-        at[10] = need(rec, p, end - p) + (end - p);
+        at[10] = tailEnd(rec, p, flags);
         return at;
     }
 
@@ -402,8 +438,14 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
         return rec[at[5]];
     }
 
-    /** a copy with this safety count (the sub 0x10 byte added when absent). */
+    /** the highest safety count: K prints the byte signed (tooltip 0xa90b99). */
+    public static final int MAX_SAFETY_COUNT = 127;
+
+    /** a copy with this safety count 0..{@link #MAX_SAFETY_COUNT} (the sub 0x10 byte added when absent). */
     public static byte[] withSafetyCount(byte[] rec, int count) {
+        if (count < 0 || count > MAX_SAFETY_COUNT) {
+            throw new IllegalArgumentException("safety count " + count + " outside 0.." + MAX_SAFETY_COUNT);
+        }
         int[] at = editLayout(rec);
         int sub = sub(rec, at);
         if ((sub & 0x10) != 0) {
@@ -476,13 +518,10 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /** a copy with an empty equipment object ([u16 sub 0]) after the count, for a record without one. */
     public static byte[] withEmptyObject(byte[] rec) {
+        int p = objectOffset(rec);
         int flags = rec[0] & 0xff;
         if ((flags & 4) != 0) {
             return rec;
-        }
-        int p = 1 + ((flags & 1) != 0 ? 4 : 0);
-        if ((flags & 2) != 0) {
-            p += vintLength(rec[p]);
         }
         byte[] out = new byte[rec.length + 2];
         System.arraycopy(rec, 0, out, 0, p);
@@ -496,13 +535,10 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
      * items: [01][item] / with a date [11][item][date]) get one: [u16 sub 0x40][header][1][0][u32 stone] after the count.
      */
     public static byte[] withMagicStone(byte[] rec, long stone) {
+        int p = objectOffset(rec);
         int flags = rec[0] & 0xff;
         if ((flags & 4) != 0) {
             return withSockets(rec, new Sockets(STONE_SOCKET_HEADER, List.of(stone)));
-        }
-        int p = 1 + ((flags & 1) != 0 ? 4 : 0);
-        if ((flags & 2) != 0) {
-            p += vintLength(rec[p]);
         }
         byte[] obj = new PacketWriter(9).u16(0x40).u8(STONE_SOCKET_HEADER).u8(1).u8(0).u32(stone).toBytes();
         byte[] out = new byte[rec.length + obj.length];
@@ -534,12 +570,12 @@ public record ItemRecord(int flags, Long item, int count, Integer sub, Integer d
 
     /**
      * byte offset where the 0x10 field is (or would be inserted): after the equipment object (K 0x452e90, including the
-     * sub 0x20 / 0x100..0x400 parts) and the serial; -1 = the record cannot be walked (truncated / malformed).
+     * sub 0x20 / 0x100..0x400 parts) and the serial; -1 = no item, or the record cannot be walked to its end.
      */
     private static int expiryOffset(byte[] rec) {
         int p;
         try {
-            p = headerEnd(rec);
+            p = objectOffset(rec);
             if ((rec[0] & 4) != 0) {
                 p = scan(rec)[8];
             }

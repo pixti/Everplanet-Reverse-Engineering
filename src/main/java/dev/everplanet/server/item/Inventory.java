@@ -98,7 +98,7 @@ public final class Inventory {
             byte[] rec = hex.parseHex(h);
             ItemRecord r = ItemRecord.parse(rec);
             if (r.item() != null && r.item() != 0) {
-                if ((rec[0] & 4) == 0 && data.maxDurability(r.item()) <= 0 && data.takesMagicStone(r.item())) {
+                if ((rec[0] & 4) == 0 && r.end() != null && data.maxDurability(r.item()) <= 0 && data.takesMagicStone(r.item())) {
                     rec = ItemRecord.withEmptyObject(rec);        // saves from before 4.101: the stone socket needs the object
                 }
                 inv.slots.put(Integer.parseInt(k), new Stack(r.item(), r.count(), rec));
