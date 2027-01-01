@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -103,7 +102,7 @@ public final class Account {
             Files.createDirectories(store.dir());
             Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
             CharacterStore.MAPPER.writeValue(tmp.toFile(), roster);
-            Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            SaveFiles.replace(tmp, path);
         } catch (IOException e) {
             throw new UncheckedIOException("account file " + path + " not written", e);
         }

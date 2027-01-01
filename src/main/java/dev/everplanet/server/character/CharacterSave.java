@@ -25,7 +25,10 @@ import java.util.TreeMap;
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public class CharacterSave {
 
-    public int version = 1;
+    /** the save layout this server writes; a higher number in a file is only reported ({@link CharacterStore#read}). */
+    static final int VERSION = 1;
+
+    public int version = VERSION;
     public long charId;
     public String name;
     public Integer job;

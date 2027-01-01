@@ -7,6 +7,8 @@ import dev.everplanet.server.character.ChaSelectSerializer;
 import dev.everplanet.server.character.PlayerCharacter;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
@@ -53,6 +55,7 @@ public final class ActiveCharacter {
         CharacterSave s = store.read(charId);
         boolean fromFile = s != null;
         if (s == null) {
+            store.keepUnreadable(charId, LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")));
             s = data.chaSelect().defaultSave();
             LOG.info("SAVE none for " + charId + " -> template character (captured T1-1 PrChaSelect values)"
                     + (store.enabled() ? "" : " [saving disabled]"));

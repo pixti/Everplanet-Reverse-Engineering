@@ -629,9 +629,14 @@ public final class ItemHandlers {
             s.send("PrShopRebuy", GameMessages.shopRebuyRefused(code), "gen(shop rebuy " + it[0] + " x" + it[1] + " refused " + code + ": no bag room)");
             return;
         }
+        long money = (long) (s.data().items().priceUnit(it[0]) / 4) * it[1];
+        if (money > inv.money()) {
+            s.send("PrShopRebuy", GameMessages.shopRebuyRefused(ResultCodes.NOT_ENOUGH_MONEY),
+                    "gen(shop rebuy " + it[0] + " x" + it[1] + " refused 18: " + money + " > " + inv.money() + ")");
+            return;
+        }
         inv.takeRebuy(idx);
-        Inventory.AddResult ar = inv.add(it[0], (int) it[1]);
-        long money = (long) (s.data().items().priceUnit(it[0]) / 4) * ar.added();
+        Inventory.AddResult ar = inv.add(it[0], (int) it[1]);     // everything fits (checked above)
         List<byte[]> ents = new ArrayList<>(ar.entries());
         ents.add(inv.moneyDelta(-money));
         s.send("PrShopRebuy", GameMessages.shopRebuy(it[0], ar.added(), ents), String.format("gen(shop rebuy %d x%d -%d)", it[0], ar.added(), money));

@@ -261,12 +261,12 @@ public final class MailHandlers {
                 : slots.stream().anyMatch(sl -> pc.inventory().itemAt(sl) == null) ? "empty slot in " + slots : null;
         if (refusal == null && slots.stream().anyMatch(sl -> pc.inventory().locked(sl, now))) {
             // a locked item cannot be traded (ItemLock text) - K code 595 itemLock_CannotLockedItemChange (LIKELY)
-            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(ResultCodes.ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE).toBytes(),
+            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(ResultCodes.ITEM_LOCK_CANNOT_LOCKED_ITEM_CHANGE).zeros(16).toBytes(),
                     "gen(post send refused 595: a locked item in " + slots + ")");
             return;
         }
         if (refusal != null) {
-            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(1).toBytes(), "gen(post send refused: " + refusal + ", result 1 GUESS)");
+            s.send("PrPostSend", PacketWriter.message("PrPostSend").u32(1).zeros(16).toBytes(), "gen(post send refused: " + refusal + ", result 1 GUESS)");
             return;
         }
         List<byte[]> ents = new ArrayList<>();

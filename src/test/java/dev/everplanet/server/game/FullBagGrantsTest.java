@@ -43,6 +43,8 @@ class FullBagGrantsTest {
     /** 원천 회복 물약 교환권 -> 3 x 203025003. */
     private static final long TICKET = 203051001;
     private static final long POTION = 203025003;
+    /** a potion the shop pays for. */
+    private static final long HP_POTION = 203010001;
 
     private GameScenario sc;
     private PlayerCharacter pc;
@@ -159,6 +161,25 @@ class FullBagGrantsTest {
         free(400, 1);
         assertEquals(0, code(answer(sc.send(PacketWriter.message("PqShopRebuy").u32(0)), "PrShopRebuy")));
         assertEquals(1, inv.countOf(POTION));
+    }
+
+    @Test
+    @DisplayName("[K 0x7aafb0] shop rebuy without the money: 18, nothing bought, the entry stays; the exact price is enough")
+    void rebuyWithoutMoney() throws IOException {
+        inv.put(400, HP_POTION, 2, null);
+        sc.send(PacketWriter.message("PqShopSell").u32(400).u32(2));
+        long price = 2L * (s.data().items().priceUnit(HP_POTION) / 4);
+        assertTrue(price > 1, "price " + price);
+        inv.moneyDelta(-inv.money());
+        inv.moneyDelta(price - 1);
+        String before = state();
+        assertEquals(hash("PrShopRebuy") + u32(18) + "00" + NONE + "00".repeat(5),
+                hex(answer(sc.send(PacketWriter.message("PqShopRebuy").u32(0)), "PrShopRebuy")));
+        assertEquals(before, state());
+        inv.moneyDelta(1);
+        assertEquals(0, code(answer(sc.send(PacketWriter.message("PqShopRebuy").u32(0)), "PrShopRebuy")));
+        assertEquals(2, inv.countOf(HP_POTION));
+        assertEquals(0, inv.money());
     }
 
     @Test
@@ -329,6 +350,69 @@ class FullBagGrantsTest {
                 .filter(e -> hex(rec).equals(hexOrNull(e.getKey()))).findFirst().map(Map.Entry::getKey).orElse(-1);
         assertTrue(slot >= 200, "the sword kept its options");
         assertEquals(List.of(0L, 0L), pc.mailbox().all().stream().map(p -> p.item()).toList());
+    }
+
+    private List<String> posts() {
+        return pc.mailbox().all().stream().map(p -> p.item() + "x" + p.count()).toList();
+    }
+
+    @Test
+    @DisplayName("PiGatherResource with full bags: the gathered item is in the post box")
+    void gather() throws IOException {
+        fill();
+        var a = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                "{\"@\":\"PiGatherResource\",\"v\":[\"\",0,0,1,0,0,1," + POTION + ",2,10]}");
+        s.reactors().action(null, a);
+        assertEquals(0, inv.countOf(POTION));
+        assertEquals(List.of(POTION + "x2"), posts());
+    }
+
+    @Test
+    @DisplayName("the planet spring with full bags: the WellList item is in the post box")
+    void spring() throws IOException {
+        fill();
+        var a = new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"@\":\"PiPlanetDailyGift\",\"v\":[\"\",0,0,-1]}");
+        s.reactors().action(null, a);
+        long[] gift = s.services().planets().dailyGift(-1, s.services().planets().initialLevel(), s.rng());
+        assertEquals(List.of(gift[0] + "x" + gift[1]), posts());
+        assertEquals(0, inv.countOf(gift[0]));
+    }
+
+    @Test
+    @DisplayName("the clear chest of a dungeon with full bags: money at once, the star seed and the equipment by post")
+    void dungeonChest() throws IOException {
+        pc.setProgress(48, 0);
+        sc.send(PacketWriter.message("PuEnterDungeon").u32(0).u32(3).u32(1));
+        sc.send(PacketWriter.message("PuChaMoveZoneAck").u32(2));
+        var reward = s.services().dungeons().reward(3, 1);
+        assertNotNull(reward.seed());
+        fill();
+        long money = inv.money();
+        String items = state().substring(state().indexOf(' '));
+        s.dungeons().giveReward();
+        assertTrue(inv.money() >= money + reward.moneyMin(), "money " + money + " -> " + inv.money());
+        assertEquals(items, state().substring(state().indexOf(' ')));
+        assertTrue(posts().contains(reward.seed() + "x1"), posts().toString());
+        int n = posts().size();
+        s.dungeons().giveReward();
+        assertEquals(n, posts().size(), "one reward a run");
+    }
+
+    @Test
+    @DisplayName("a pet present without room is refused and can be taken later the same day")
+    void petPresent() throws IOException {
+        int slot = sc.admin("pet_add", "pet", 1, "grade", 5).get("data").asInt();
+        pc.buddymons().setRepresentative(slot);
+        var w = s.data().pets().rules().playRewards().get(0);
+        pc.buddymons().at(slot).intimacy = w.intimacy();
+        String before = fill();
+        assertEquals(hash("PrPetPresentGet") + u32(1) + NONE,
+                hex(answer(sc.send(PacketWriter.message("PqPetPresentGet").u32(0)), "PrPetPresentGet")));
+        assertEquals(before, state());
+        free(inv.bagFor(w.item()), 1);
+        assertEquals(0, code(answer(sc.send(PacketWriter.message("PqPetPresentGet").u32(0)), "PrPetPresentGet")));
+        assertEquals(w.count(), inv.countOf(w.item()));
+        assertEquals(1, code(answer(sc.send(PacketWriter.message("PqPetPresentGet").u32(0)), "PrPetPresentGet")), "once a day");
     }
 
     private String hexOrNull(int slot) {

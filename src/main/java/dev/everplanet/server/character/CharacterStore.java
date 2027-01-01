@@ -10,7 +10,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
@@ -65,12 +64,36 @@ public final class CharacterStore {
         }
         try {
             CharacterSave save = MAPPER.readValue(p.toFile(), CharacterSave.class);
+            if (save.version > CharacterSave.VERSION) {
+                LOG.warning("SAVE " + p.getFileName() + " has version " + save.version + ", this server writes " + CharacterSave.VERSION
+                        + ": made by a newer server? Unknown keys are kept as they are");
+            }
             save.isolateBroken().forEach(l -> LOG.warning("SAVE " + p.getFileName() + " " + l));
             return save;
         } catch (IOException e) {
             LOG.warning("SAVE " + p + " unreadable: " + e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * Keeps a copy of a save file that exists but cannot be read, before the caller goes on with a template character whose
+     * next save replaces that file. Returns the copy, or null when there is no such file. Fails when the copy cannot be made:
+     * better no start than a lost character.
+     */
+    public Path keepUnreadable(long charId, String stamp) {
+        Path p = path(charId);
+        if (!enabled || !Files.isRegularFile(p)) {
+            return null;
+        }
+        Path copy = p.resolveSibling(p.getFileName() + ".unreadable-" + stamp);
+        try {
+            Files.copy(p, copy);
+        } catch (IOException e) {
+            throw new UncheckedIOException("save file " + p + " is unreadable and could not be copied", e);
+        }
+        LOG.warning("SAVE " + p.getFileName() + " is unreadable - kept as " + copy.getFileName());
+        return copy;
     }
 
     /** writes the save if it changed since the last write; returns true when a file was written. */
@@ -107,7 +130,7 @@ public final class CharacterStore {
                 Path p = path(save.charId);
                 Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
                 Files.writeString(tmp, text);
-                Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                SaveFiles.replace(tmp, p);
                 lastWritten = text;
             }
             LOG.info(String.format("SAVE write %s (%s): L%d exp %d money %d, %d records, quests active %s done %d, map %s",
