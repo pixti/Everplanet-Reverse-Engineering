@@ -6,8 +6,8 @@
 
 형식:
 <!--
-## 4.120 | 제목
-- deps: 4.119                  (선행 태스크, 없으면 -)
+## 4.124 | 제목
+- deps: 4.123                  (선행 태스크, 없으면 -)
 - verify: AUTO                 (AUTO = 자동 검증으로 완료 / LIVE = 병합 후 board\LIVE_TEST.md 에 실기 확인 항목으로 남음)
 - evidence: analysis/net/x.md, devdata/csv/ItemTable.csv
 - accept:
@@ -15,21 +15,5 @@
 -->
 
 아래는 docs/archive/REVIEW-2026-11-07.md 의 [지시서 5] 를 쪼갠 초안이다 - 실행 전에 검토할 것.
-4.110 은 끝났다 (WORK.md 4.110 · 4.117). 4.113~4.119 는 WORK.md 에서 이미 쓴 번호다.
-
-## 4.111 | 몬스터 추격·귀환 목적지에 이동 격자(MoveGrids) 검사 적용
-- deps: -
-- verify: LIVE
-- evidence: src/main/java/dev/everplanet/server/world/MoveGrids.java, src/main/java/dev/everplanet/server/game/MonsterAi.java, analysis/world/grids
-- accept:
-  - MonsterAi 의 추격(aggro)과 귀환(leash) 목적지 선정이 배회와 같은 방식으로 MoveGrids 의 이동 가능 셀만 고른다
-  - 격자 덤프가 있는 맵에서 물/허공(255)·벽(1) 셀이 목적지로 선택되지 않음을 검증하는 JUnit 테스트가 있다
-  - 격자 덤프가 없는 맵에서는 기존 동작을 유지한다 (테스트로 확인)
-
-## 4.112 | 서버 측 장비·버프 합산 스탯 계산기
-- deps: 4.111
-- verify: AUTO
-- evidence: src/main/java/dev/everplanet/server/game/SkillHandlers.java, src/main/java/dev/everplanet/server/game/Vitals.java, src/main/java/dev/everplanet/server/item/Equipment.java, devdata/csv
-- accept:
-  - 장착 무기·방어구, 강화 수치, 마석, 주문서 인챈트, 칭호, 버프의 공격력·주스탯을 합산하는 계산기 클래스가 있고, 각 요소별 JUnit 테스트의 기대값은 devdata/csv 의 실제 아이템 값에서 계산된다
-  - 범위 스킬 · 주기 피해 · 미니언 · 가디언 · 반사 · 치유 계산이 baseAttr 대신 이 계산기를 사용한다
+4.110 은 끝났다 (WORK.md 4.110 · 4.117). 4.111 은 WORK.md 4.122, 4.112 는 4.123 에서 끝냈다 (4.112 의 "장비 표 합산" 전제는 캡처와 맞지 않아 클라 보고값으로 바꿈).
+4.113~4.123 은 WORK.md 에서 이미 쓴 번호다. 지금 대기 중인 태스크는 없다.
