@@ -282,7 +282,7 @@ public final class SkillHandlers {
             if ((t.reflect() > 0 || t.reflectDamage() != 0) && m.hp > 0) {
                 String an = attrName(t.attr());
                 int amount = t.reflectDamage() != 0 ? (int) Math.abs(t.reflectDamage())
-                        : (int) Math.floor(an != null ? s.data().progression().baseAttr(pc.job(), pc.level(), an) * t.reflect() : dmg * t.reflect());
+                        : (int) Math.floor(an != null ? Attributes.value(s, an) * t.reflect() : dmg * t.reflect());
                 if (amount > 0) {
                     amount = Math.min(m.hp, amount);
                     m.hp -= amount;
@@ -439,7 +439,7 @@ public final class SkillHandlers {
             }
             String col = SkillData.attrColumn(t.hit().attr());
             double raw = (t.hit().percent() ? m.maxHp * Math.abs(t.hit().amount()) / 100.0 : Math.abs(t.hit().amount()))
-                    + (col == null ? 0 : s.data().progression().baseAttr(pc.job(), pc.level(), col) * t.hit().attrRatio());
+                    + (col == null ? 0 : Attributes.value(s, col) * t.hit().attrRatio());
             int dmg = Math.min(m.hp, (int) Math.max(1, Math.rint(raw)));
             m.hp -= dmg;
             s.send("PdStatArchive", StatArchive.dotTickBy(m.inst, m.hp, dmg, s.playerId()),
@@ -581,13 +581,13 @@ public final class SkillHandlers {
 
     /**
      * weapon x bit 0 + attribute (bit 3) x bit 4 + bonus - the reading of SrDamage the skill texts give (WORK.md 4.71).
-     * Weapon attack = the ItemStatCalcDb estimate of the player's level, the attribute = the base AttrTable value
-     * (equipment not counted on the server).
+     * Weapon attack = the ItemStatCalcDb estimate of the player's level, the attribute = {@link Attributes}
+     * (the client's reported sum).
      */
     static double termsDamage(GameSession s, SkillData.DamageTerms t) {
         var pc = s.player();
         String col = SkillData.attrColumn(t.attr());
-        double attr = col == null ? 0 : s.data().progression().baseAttr(pc.job(), pc.level(), col);
+        double attr = col == null ? 0 : Attributes.value(s, col);
         return t.weapon() * HitFormula.weaponAttackEstimate(pc.level()) + attr * t.attrRatio() + t.bonus();
     }
 
@@ -1124,7 +1124,7 @@ public final class SkillHandlers {
         }
         var m = s.vitals().statMax();
         SkillData.HealAmounts am = SkillData.healAmounts(h, m.hp(), m.mp());
-        int itl = s.data().progression().baseAttr(pc.job(), pc.level(), "itl");
+        int itl = Attributes.value(s, "itl");
         int bonus = (int) Math.floor(itl * s.data().skills().healAttrRatio(sk, lvl));
         int hp = (int) am.hp() + (am.hp() > 0 ? bonus : 0);
         int mp = (int) am.mp();

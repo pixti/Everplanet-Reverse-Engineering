@@ -91,8 +91,7 @@ final class LinkedBuffs {
         if (col == null) {
             return 0;
         }
-        var pc = s.player();
-        return s.data().progression().baseAttr(pc.job(), pc.level(), col) * d.attrRatio();
+        return Attributes.value(s, col) * d.attrRatio();
     }
 
     private void dot(LiveMonster m, long buff, BuffData.Delta d) {

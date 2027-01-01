@@ -30,7 +30,7 @@ public final class TestClient implements AutoCloseable {
 
     public TestClient(int port) throws IOException {
         socket = new Socket("127.0.0.1", port);
-        socket.setSoTimeout(5000);
+        socket.setSoTimeout(20_000);           // only bounds a hang: the first use of big tables takes seconds on a busy machine
         in = new BufferedInputStream(socket.getInputStream());
         out = socket.getOutputStream();
     }

@@ -291,7 +291,8 @@ public final class Vitals {
 
     /**
      * PuLeaveLog_LevelInfo: the client's stat report (UTF-16 {@code <LNFO l=.. mhp=.. mmp=.. pdef=.. .../>}). Kept: the
-     * maxima (revive HP / MP), pdef / pdod / pbc / pdcb / pmd (hit formula inputs). HP above the client's max is clipped
+     * maxima (revive HP / MP), pdef / pdod / pbc / pdcb / pmd (hit formula inputs), the
+     * attributes ({@link Attributes}). HP above the client's max is clipped
      * and sent (the server formula has no equipment / buffs). No answer (T1 sends none).
      */
     public void onLevelInfo(byte[] body) {
@@ -336,6 +337,13 @@ public final class Vitals {
             c.setPdef(Integer.parseInt(d.get("pdef")));
         } catch (NumberFormatException | NullPointerException ignored) {
             // not reported: keep the last value
+        }
+        for (String k : Attributes.CODES.keySet()) {
+            try {
+                Attributes.reported(s, k, level, Integer.parseInt(d.get(k)));
+            } catch (NumberFormatException ignored) {
+                // not reported
+            }
         }
         for (String k : List.of("pdod", "pbc", "pdcb", "pmd")) {
             try {
