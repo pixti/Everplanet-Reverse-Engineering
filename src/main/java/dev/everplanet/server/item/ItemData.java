@@ -499,4 +499,23 @@ public final class ItemData {
     public double durabilityConst(String key) {
         return durabilityConst.get().getOrDefault(key, 0.0);
     }
+
+    /** stat codes of {@link #baseStat} (K stat name table 0xe62518, index + 1). */
+    public static final int STAT_MAIN_WEAPON_DPS = 8;
+    public static final int STAT_SUB_WEAPON_DPS = 11;
+
+    /** one base stat of an item: ItemTable b49 [n][(stat code, 0, f32) ...], null when the item does not have it. */
+    public Double baseStat(long item, int code) {
+        JsonNode r = kRow(item);
+        JsonNode b = r == null ? null : r.get("b49");
+        if (b == null || Json.size(b) < 1) {
+            return null;
+        }
+        for (int i = 1; i + 2 < Json.size(b); i += 3) {
+            if (Json.intOr(b.get(i), 0) == code) {
+                return (double) Float.intBitsToFloat((int) Json.asLong(b.get(i + 2)));
+            }
+        }
+        return null;
+    }
 }

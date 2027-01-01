@@ -87,6 +87,22 @@ class AttributesTest {
     }
 
     @Test
+    @DisplayName("weapon attack = the worn weapon's ItemTable value (+ the sub weapon's), the level estimate without one")
+    void weapon() {
+        be("archer", 10);
+        pc.inventory().snapshot().keySet().stream().filter(k -> k == 17).forEach(k -> pc.inventory().remove(k, 1));
+        pc.inventory().put(16, 201333603, 1, null);                 // 깨달음의 단궁 L10
+        assertEquals(60.48, SkillHandlers.weaponAttack(s), 0.01);
+        pc.inventory().put(16, 201515001, 1, null);                 // 수습 뱀파이어 망치
+        assertEquals(41.6, SkillHandlers.weaponAttack(s), 0.01);
+        assertEquals(2 * 41.6 + 7, SkillHandlers.termsDamage(s, new SkillData.DamageTerms(2, 7, 0, 0)), 0.01);
+        pc.inventory().put(17, 201172001, 1, null);                 // 호수 꽃 시집: subWeaponDps
+        assertEquals(41.6 + Float.intBitsToFloat(1108722319), SkillHandlers.weaponAttack(s), 0.01);
+        pc.inventory().put(16, 203010001, 1, null);                 // no weapon
+        assertEquals(3.2 * 10 + 28.8, SkillHandlers.weaponAttack(s), 1e-9);
+    }
+
+    @Test
     @DisplayName("[T3] equipment / passives: the rest of the report stays over a level up and a save")
     void rest() throws IOException {
         be("archer", 70);

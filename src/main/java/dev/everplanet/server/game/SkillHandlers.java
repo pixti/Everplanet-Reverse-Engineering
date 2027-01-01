@@ -40,6 +40,7 @@ public final class SkillHandlers {
     /** server area damage calibration until the first client Dd hit (L48 hammer swing 2160002 L15: 292..433 observed). */
     private static final double DD_CALIB_DEFAULT = 0.35;
     private static final double HOT_TICK_S = 1.0;
+    private static final int MAIN_WEAPON_SLOT = 16;
     private static final int SUB_WEAPON_SLOT = 17;
     private static final int FP_MAX = 800;
 
@@ -581,14 +582,26 @@ public final class SkillHandlers {
 
     /**
      * weapon x bit 0 + attribute (bit 3) x bit 4 + bonus - the reading of SrDamage the skill texts give (WORK.md 4.71).
-     * Weapon attack = the ItemStatCalcDb estimate of the player's level, the attribute = {@link Attributes}
+     * Weapon attack = {@link #weaponAttack}, the attribute = {@link Attributes}
      * (the client's reported sum).
      */
     static double termsDamage(GameSession s, SkillData.DamageTerms t) {
-        var pc = s.player();
         String col = SkillData.attrColumn(t.attr());
         double attr = col == null ? 0 : Attributes.value(s, col);
-        return t.weapon() * HitFormula.weaponAttackEstimate(pc.level()) + attr * t.attrRatio() + t.bonus();
+        return t.weapon() * weaponAttack(s) + attr * t.attrRatio() + t.bonus();
+    }
+
+    /**
+     * mainWeaponDps + subWeaponDps of the worn weapons, the original formula's input (0xa030f0), from the ItemTable; the
+     * ItemStatCalcDb estimate of the level without a weapon. Enhancement and presets are not in it: their rule is UNKNOWN.
+     */
+    static double weaponAttack(GameSession s) {
+        var inv = s.player().inventory();
+        Long main = inv.itemAt(MAIN_WEAPON_SLOT);
+        Long sub = inv.itemAt(SUB_WEAPON_SLOT);
+        Double m = main == null ? null : s.data().items().baseStat(main, ItemData.STAT_MAIN_WEAPON_DPS);
+        Double b = sub == null ? null : s.data().items().baseStat(sub, ItemData.STAT_SUB_WEAPON_DPS);
+        return m == null || m <= 0 ? HitFormula.weaponAttackEstimate(s.player().level()) : m + (b == null ? 0 : b);
     }
 
     void areaEvent(GameSession s, byte[] body) {
