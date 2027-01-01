@@ -61,6 +61,8 @@ public final class ClientConnection implements Runnable {
     // read and written only on the connection's scheduler thread
     private ConnectionRole role;
     private int syncTicks;
+    /** the answer class of the running request while it was not sent yet (only requests {@link FailureAnswers} knows). */
+    private volatile String awaited;
 
     public ClientConnection(Socket socket, ServerContext context, MessageDispatcher dispatcher, MessageNames names) {
         this.socket = socket;
@@ -195,6 +197,7 @@ public final class ClientConnection implements Runnable {
                     HexFormat.ofDelimiter(" ").formatHex(body, 4, Math.min(body.length, 36))));
             return;
         }
+        awaited = FailureAnswers.answerOf(name);
         try {
             h.handle(this, body);
         } catch (IOException | UncheckedIOException e) {
@@ -202,10 +205,28 @@ public final class ClientConnection implements Runnable {
             close();
         } catch (PacketFormatException e) {
             // a malformed request (cut short, impossible length): the client's fault, not a server error
-            LOG.info(() -> String.format("c%d malformed %s: %s (not answered, connection kept)", id, name, e.getMessage()));
+            LOG.info(() -> String.format("c%d malformed %s: %s (connection kept)", id, name, e.getMessage()));
+            refuseUnanswered(name);
         } catch (RuntimeException e) {
             // one bad request must not drop the client's connection
             LOG.log(Level.WARNING, String.format("c%d ERROR in %s handler (connection kept)", id, name), e);
+            refuseUnanswered(name);
+        } finally {
+            awaited = null;
+        }
+    }
+
+    /** the handler failed: a client still waiting for the answer gets a refusal where its form is known (REVIEW 26.6). */
+    private void refuseUnanswered(String request) {
+        String answer = awaited;
+        if (answer == null) {
+            return;
+        }
+        try {
+            send(answer, FailureAnswers.refusal(request), "gen(refused 1: the handler failed)");
+        } catch (IOException e) {
+            LOG.info(() -> String.format("c%d send failed after %s: %s", id, request, e.getMessage()));
+            close();
         }
     }
 
@@ -263,6 +284,9 @@ public final class ClientConnection implements Runnable {
         }
         sendLock.lock();
         try {
+            if (className.equals(awaited)) {
+                awaited = null;
+            }
             out.write(Frames.encode(body));
             out.flush();
         } finally {
