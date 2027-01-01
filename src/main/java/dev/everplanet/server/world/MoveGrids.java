@@ -43,6 +43,24 @@ public final class MoveGrids {
             return cell(grid, px, py) == 0;
         }
 
+        /**
+         * the point a move from (x0, y0) to (x1, y1) may end at: (x1, y1) itself when its cell is free, else the free point
+         * nearest to it on the line back to the start (the client ignores a move whose end cell is not free, K 0x475f20);
+         * null when no point of the line is free.
+         */
+        public int[] endTowards(int grid, double x0, double y0, double x1, double y1) {
+            int n = Math.max(1, (int) Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+            for (int i = n; i >= 0; i--) {
+                double f = (double) i / n;
+                int x = (int) Math.rint(x0 + (x1 - x0) * f);
+                int y = (int) Math.rint(y0 + (y1 - y0) * f);
+                if (free(grid, x, y)) {
+                    return new int[] {x, y};
+                }
+            }
+            return null;
+        }
+
         /** every cell on the straight segment is 0 (sampled each quarter cell), start and end included. */
         public boolean straightFree(int grid, double x0, double y0, double x1, double y1) {
             double len = Math.hypot(x1 - x0, y1 - y0);

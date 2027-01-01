@@ -233,6 +233,16 @@ public final class MonsterAi {
         });
     }
 
+    /**
+     * where the client lets this monster walk on the way to (x1, y1): the point itself (also on a map without a dumped
+     * grid), else the nearest free point of the line, null = nowhere. Obstacles in between do not matter: the client's path
+     * finder goes around them (K 0x475b10).
+     */
+    private int[] gridEnd(LiveMonster m, int x0, int y0, int x1, int y1) {
+        var grids = s.services().moveGrids().of(s.curMap());
+        return grids == null ? new int[] {x1, y1} : grids.endTowards(s.services().moveGrids().gridOf(m.monsterId), x0, y0, x1, y1);
+    }
+
     private double chaseResend() {
         return s.options().homingChase() ? CHASE_RESEND_HOMING_S : CHASE_RESEND_SEGMENT_S;
     }
@@ -251,6 +261,7 @@ public final class MonsterAi {
             return;
         }
         double run = m.speed(m.run, now());
+        boolean wasMoving = m.seg != null || m.homing != null;
         double[] p0 = m.settle(now());
         int x0 = (int) p0[0];
         int y0 = (int) p0[1];
@@ -263,9 +274,23 @@ public final class MonsterAi {
                 y1 = legs.isEmpty() ? y0 : legs.get(0)[3];
             }
         }
+        int[] end = gridEnd(m, x0, y0, x1, y1);
+        // the target stands where this monster cannot walk (a player in the water, ...): the client ignores an approach to
+        // it and the monster stood still there while the server went on -> walk to the nearest free point instead (WORK.md
+        // 4.122; GUESS: what the original server sent then is UNKNOWN)
+        boolean shore = end == null || end[0] != x1 || end[1] != y1;
+        if (shore) {                                            // no nearer than the approach would have gone
+            double d = Math.hypot(x1 - x0, y1 - y0);
+            double f = d == 0 ? 0 : Math.max(0, d - chaseRange(m)) / d;
+            end = f == 0 ? null : gridEnd(m, x0, y0, r(x0 + (x1 - x0) * f), r(y0 + (y1 - y0) * f));
+        }
         m.state = LiveMonster.State.CHASE;
         m.chaseTime = now();
-        if (s.options().homingChase()) {
+        if (shore) {
+            if (end != null && Math.hypot(end[0] - x0, end[1] - y0) >= 4) {
+                m.seg = new LiveMonster.Segment(x0, y0, end[0], end[1], now(), run);
+            }
+        } else if (s.options().homingChase()) {
             LiveMonster.Homing.Blocker block = s.options().chaseCollision() ? (ax, ay, bx, by) -> {
                 List<int[]> legs = collision.monsterLegs(s.curMap(), r(ax), r(ay), r(bx), r(by));
                 boolean hit = legs.size() != 1 || legs.get(0)[2] != r(bx) || legs.get(0)[3] != r(by);
@@ -280,6 +305,14 @@ public final class MonsterAi {
             s.send("PdIntelChangeState", GameMessages.intelChangeState(m.inst, 5, pid), String.format("gen(monster 0x%08X combat state 5)", m.inst));
             stateLog(m, 5, "chase start");
             startAttacks(m);
+        }
+        if (shore) {
+            if (m.seg != null) {
+                s.quiet("PcIntelMoveTo", GameMessages.moveTo(m.inst, m.moveSeq, x0, y0, end[0], end[1], run));
+            } else if (wasMoving) {
+                s.quiet("PcIntelMoveStop", GameMessages.moveStop(m.inst, m.moveSeq, x0, y0));
+            }
+            return;
         }
         byte[] ap = GameMessages.moveApproach(m.inst, m.moveSeq, x0, y0, pid, x1, y1, run, chaseRange(m));
         if (first) {
@@ -656,7 +689,14 @@ public final class MonsterAi {
         double[] p0 = m.settle(now());
         int hx = r(m.home[0]);
         int hy = r(m.home[1]);
-        List<int[]> legs = collision.monsterLegs(s.curMap(), (int) p0[0], (int) p0[1], hx, hy);
+        List<int[]> legs;
+        if (s.services().moveGrids().of(s.curMap()) != null) {
+            // one leg: the client finds its own way; a blocked home is replaced by the nearest free point (WORK.md 4.122)
+            int[] end = gridEnd(m, (int) p0[0], (int) p0[1], hx, hy);
+            legs = List.of(new int[] {(int) p0[0], (int) p0[1], end == null ? (int) p0[0] : end[0], end == null ? (int) p0[1] : end[1]});
+        } else {
+            legs = collision.monsterLegs(s.curMap(), (int) p0[0], (int) p0[1], hx, hy);
+        }
         if (legs.isEmpty()) {
             legs = List.of(new int[] {(int) p0[0], (int) p0[1], hx, hy});
         }
